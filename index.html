@@ -143,7 +143,10 @@ body.project-list header,body.project-list main,body.project-list footer{display
 .ui3-window-thumb{width:78px;height:46px;background:#fff;border-radius:4px;overflow:hidden;display:block;flex-shrink:0}
 .ui3-window-thumb canvas{width:100%;height:100%;display:block}
 #ui3PagePanel,#ui3WindowPanel{touch-action:pan-x}
-</style></head>
+</style><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#202124">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
 <body class="project-list">
 <div id="projectScreen">
 <h2>編集作品を選択</h2><div><button id="newProjectBtn">＋ 新規制作</button></div>
@@ -3543,7 +3546,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// fixed145 is replaced by the build script.
+// fixed146 is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -3616,7 +3619,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (fixed145)\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (fixed146)\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -3644,6 +3647,7 @@ async function ui3ZipExport(){
 .ui3-link-context-menu button{font-size:18px;padding:5px 12px}
 </style>
 <style id="ui3-fixed40-style">button{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important}.ui3-layer-actions{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);gap:6px;z-index:5}.ui3-layer-actions.open{display:flex}.ui3-layer-actions button{padding:6px 10px;border-radius:8px;border:1px solid #777;background:#444;color:#fff;font-size:13px}.ui3-layer-actions button.danger{background:#a33;border-color:#d66}</style>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <script data-goatcounter="https://33336.goatcounter.com/count"
  async src="//gc.zgo.at/count.js"></script>
 </body>
