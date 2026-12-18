@@ -3536,6 +3536,100 @@ async function ui3ZipExport(){
   if(jm){if(jb&&jb.nextSibling)jm.insertBefore(ui3ZipBtn,jb.nextSibling);else jm.appendChild(ui3ZipBtn);}
   ui3ZipBtn.onclick=()=>{ui3ZipExport();}; }
 
+// ---------- report (fixed142): バグ・要望を送る ----------
+// A mailto form on the project-list screen (under the UI3 · STABLE badge).
+// No server: 送信 opens the user's mail app with recipient/subject/body
+// prefilled, addressed to Shion's dedicated UI3 mailbox (fixed144; was
+// Muse's mailbox in fixed142/143), so his main address never appears in
+// the tool. The sender's address does reach the mailbox (it is ordinary
+// email) — the form's privacy note says what it is used for.
+// fixed145 is replaced by the build script.
+(function(){
+  const REPORT_TO='ui3exclusive@gmail.com';
+  const screen=document.getElementById('projectScreen');
+  if(!screen)return;
+  const btn=document.createElement('button');
+  btn.id='ui3ReportBtn';
+  btn.textContent='バグ・要望を送る';
+  btn.style.cssText='position:absolute;top:44px;right:12px;z-index:20;padding:5px 9px;border-radius:8px;background:#343536;color:#eee;border:1px solid #666;font-size:12px;cursor:pointer';
+  screen.appendChild(btn);
+
+  let overlay=null;
+  function close(){if(overlay){overlay.remove();overlay=null;}}
+  function open(){
+    close();
+    let kind='バグ';
+    overlay=document.createElement('div');
+    overlay.id='ui3ReportForm';
+    overlay.style.cssText='position:fixed;inset:0;z-index:60000;background:#202124;color:#eee;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;gap:10px;overflow-y:auto';
+    const head=document.createElement('div');
+    head.style.cssText='display:flex;align-items:center;gap:10px';
+    const back=document.createElement('button');
+    back.textContent='戻る';
+    back.style.cssText='padding:6px 14px;border-radius:8px;background:#343536;color:#eee;border:1px solid #666;cursor:pointer';
+    back.onclick=close;
+    const title=document.createElement('strong');
+    title.textContent='バグ・要望を送る';
+    title.style.cssText='font-size:16px';
+    head.append(back,title);
+
+    const kindRow=document.createElement('div');
+    kindRow.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+    const kindBtns={};
+    for(const k of ['バグ','要望','使い方の質問']){
+      const b=document.createElement('button');
+      b.textContent=k;
+      b.dataset.kind=k;
+      b.style.cssText='padding:6px 12px;border-radius:999px;background:#343536;color:#eee;border:1px solid #666;cursor:pointer';
+      b.onclick=()=>{kind=k;paintKinds();};
+      kindBtns[k]=b;kindRow.appendChild(b);
+    }
+    function paintKinds(){
+      for(const k in kindBtns){
+        const on=k===kind;
+        kindBtns[k].style.background=on?'#1687ff':'#343536';
+        kindBtns[k].style.borderColor=on?'#1687ff':'#666';
+      }
+    }
+    paintKinds();
+
+    const subject=document.createElement('input');
+    subject.id='ui3ReportTitle';
+    subject.type='text';
+    subject.placeholder='タイトル（例：スクロールが止まる）';
+    subject.style.cssText='padding:10px;border-radius:8px;background:#fff;color:#111;border:1px solid #666;font-size:15px;box-sizing:border-box;width:100%';
+
+    const body=document.createElement('textarea');
+    body.id='ui3ReportBody';
+    body.placeholder='内容を書いてください。バグの場合は、どの画面で・何をしたら・どうなったかがあると直しやすいです。';
+    body.style.cssText='flex:1;min-height:160px;padding:10px;border-radius:8px;background:#fff;color:#111;border:1px solid #666;font-size:15px;box-sizing:border-box;width:100%;resize:vertical';
+
+    const note=document.createElement('div');
+    note.style.cssText='font-size:12px;color:#bbb;line-height:1.6';
+    note.textContent='「送信」を押すとメールアプリが開きます。宛先・件名・本文が入った状態になるので、そのまま送信してください。送信元のメールアドレスと端末情報（機種・ブラウザ）は、返信と不具合対応のためだけに使い、それ以外の目的には使いません。第三者に渡すこともありません。報告はGmailアドレスからのみ受け付けています。';
+
+    const send=document.createElement('button');
+    send.id='ui3ReportSend';
+    send.textContent='送信';
+    send.style.cssText='padding:12px;border-radius:10px;background:#1687ff;color:#fff;border:none;font-size:16px;font-weight:700;cursor:pointer';
+    send.onclick=()=>{
+      const text=body.value.trim();
+      if(!text){alert('内容を書いてください');body.focus();return;}
+      const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
+      const full=text+'\n\n---\nUI Design Tool 3 (fixed145)\n'+navigator.userAgent;
+      const a=document.createElement('a');
+      a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+
+    overlay.append(head,kindRow,subject,body,note,send);
+    document.body.appendChild(overlay);
+  }
+  btn.onclick=open;
+})();
+
 })();
 </script>
 <style id="ui3-fixed38-style">
