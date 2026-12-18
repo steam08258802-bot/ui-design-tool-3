@@ -1364,7 +1364,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
     if(Number(d.item.angle)){const _th=Number(d.item.angle)*Math.PI/180,_cs=Math.cos(_th),_sn=Math.sin(_th),_ax=h.includes('e')?0:h.includes('w')?o.w:o.w/2,_ay=h.includes('s')?0:h.includes('n')?o.h:o.h/2,_c0x=ui3RotCenter(o).x,_c0y=ui3RotCenter(o).y,_a0x=o.x+_ax,_a0y=o.y+_ay,_w0x=_c0x+(_a0x-_c0x)*_cs-(_a0y-_c0y)*_sn,_w0y=_c0y+(_a0x-_c0x)*_sn+(_a0y-_c0y)*_cs,_a1x=d.item.x+(o.w?_ax/o.w*d.item.w:0),_a1y=d.item.y+(o.h?_ay/o.h*d.item.h:0),_c1x=ui3RotCenter(d.item).x,_c1y=ui3RotCenter(d.item).y,_w1x=_c1x+(_a1x-_c1x)*_cs-(_a1y-_c1y)*_sn,_w1y=_c1y+(_a1x-_c1x)*_sn+(_a1y-_c1y)*_cs;d.item.x+=_w0x-_w1x;d.item.y+=_w0y-_w1y;}
     guides={x:gx===null?[]:[gx],y:gy===null?[]:[gy]};
   }
-  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
+  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
   window.addEventListener('pointerup',endPointer);
   function cancelPointer(e){
     if(!pointerMapHasId(e.pointerId))return;
@@ -2744,9 +2744,23 @@ canvas.addEventListener('pointerdown',e=>{
 // Members are displaced far away for the duration of this one press
 // rather than locked: the core hit test includes locked items (they
 // become the selection context for unlocking), so locking would still
-// select the member. Displacement is restored on the next tick; frame
-// drag propagation in between moves members by delta either way, so the
-// net position is unaffected.
+// select the member. Displacement spans ONLY the core's pointerdown hit
+// test: it is restored in the bubble phase of the same press (this
+// module loads after the core, so its bubble listener runs after the
+// core's canvas handler), with pointerup-capture and next-tick safety
+// restores. Anything later — frame drag propagation, saveHistory on
+// release, double-tap entering the internal editor (fixed141) — must
+// see true positions; a displaced member leaking into a snapshot would
+// be written back +100000px away.
+let ui3ScrollDisplaced=null;
+function ui3ScrollRestoreDisplaced(){
+  if(!ui3ScrollDisplaced)return;
+  const set=ui3ScrollDisplaced;ui3ScrollDisplaced=null;
+  for(const m of set)m.x=(Number(m.x)||0)-100000;
+}
+document.addEventListener('pointerdown',()=>{if(ui3ScrollDisplaced){ui3ScrollRestoreDisplaced();redraw();}});
+window.addEventListener('pointerup',()=>ui3ScrollRestoreDisplaced(),true);
+window.addEventListener('pointercancel',()=>ui3ScrollRestoreDisplaced(),true);
 document.addEventListener('pointerdown',e=>{
   if(ui3TestMode||ui3ScrollInner||e.target!==canvas)return;
   let p;try{p=point(e);}catch(_){return;}
@@ -2775,8 +2789,10 @@ document.addEventListener('pointerdown',e=>{
     }
   }
   if(hideSet.length){
+    ui3ScrollRestoreDisplaced();
+    ui3ScrollDisplaced=hideSet;
     for(const m of hideSet)m.x=(Number(m.x)||0)+100000;
-    setTimeout(()=>{for(const m of hideSet)m.x=(Number(m.x)||0)-100000;redraw();},0);
+    setTimeout(()=>{if(ui3ScrollDisplaced===hideSet){ui3ScrollRestoreDisplaced();redraw();}},0);
   }
   if(expandFrame){
     const F=expandFrame;
@@ -3251,6 +3267,7 @@ function ui3ScrollSyncInnerUI(){
   ui3ScrollRenderList();
 }
 async function ui3ScrollEnterInner(F){
+  ui3ScrollRestoreDisplaced();
   if(ui3TestMode||!F||!F.scroll||F.windowBody)return;
   ui3ScrollTransDepth++;try{await ui3ScrollEnterInner0(F);}finally{ui3ScrollTransDepth--;}
 }
