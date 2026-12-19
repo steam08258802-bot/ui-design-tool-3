@@ -2146,7 +2146,7 @@ function ui3ScrollFixZ(F){const mem=ui3ScrollMembers(F);if(!mem.length)return;le
 // ---- frame move/rotate propagation (members follow like a group) ----
 let ui3ScrollSnap=null,ui3ScrollPropBusy=false,ui3ScrollPropDirty=false;
 function ui3ScrollSnapSpace(){return (ui3ScrollExpand&&ui3ScrollExpand.kind==='page'&&ui3ScrollExpandShift)?ui3ScrollExpandShift:{x:0,y:0};}
-function ui3ScrollSnapshotFrames(){const sh=ui3ScrollSnapSpace();ui3ScrollSnap=items.filter(o=>o.scroll&&!o.windowBody).map(F=>({F,x:F.x+sh.x,y:F.y+sh.y,a:Number(F.angle)||0,mem:ui3ScrollMembers(F)}));}
+function ui3ScrollSnapshotFrames(){const sh=ui3ScrollSnapSpace();ui3ScrollSnap=items.filter(o=>o.scroll&&!o.windowBody).map(F=>({F,x:F.x+sh.x-((typeof ui3ScrollDisplaced!=='undefined'&&ui3ScrollDisplaced&&ui3ScrollDisplaced.includes(F))?100000:0),y:F.y+sh.y,a:Number(F.angle)||0,mem:ui3ScrollMembers(F)}));}
 function ui3ScrollPropagateStep(){
   if(!ui3ScrollSnap||ui3ScrollPropBusy)return;
   const sh=ui3ScrollSnapSpace();
@@ -2958,8 +2958,12 @@ canvas.addEventListener('pointerdown',e=>{
 // hidden from the core's hit test for this one press — at drawn AND
 // stored positions — so it selects/drags whatever is
 // visibly beneath: the frame, an ordinary part on top, or empty canvas.
-// A nested frame / window body that is visible at the press point stays
-// selectable itself. (Expand editing stays range-only: handles / border
+// A nested scroll frame is a member like any other (Shion, fixed153:
+// it could be selected and moved on the page); only a window body
+// visible at the press point stays selectable itself. Inside the
+// outer frame's internal editor the outer frame is not in items, so
+// the inner frame stays selectable / double-tappable there.
+// (Expand editing stays range-only: handles / border
 // via ui3ScrollContentHit, member presses select the frame.)
 // Members are displaced far away for the duration of this one press
 // rather than locked: the core hit test includes locked items (they
@@ -3004,7 +3008,7 @@ document.addEventListener('pointerdown',e=>{
     if(!F.scroll||F.windowBody)continue;
     for(const m of ui3ScrollMembers(F)){
       if(m===F||hideSet.includes(m))continue;
-      if((m.scroll||m.windowBody)&&!ui3ScrollIsExpandedFor(F)&&ui3ScrollPointInFrameViewport(F,p))continue;
+      if(m.windowBody&&!ui3ScrollIsExpandedFor(F)&&ui3ScrollPointInFrameViewport(F,p))continue;
       hideSet.push(m);
     }
   }
@@ -3908,7 +3912,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.3 (fixed152) is replaced by the build script.
+// v1.3 (fixed153) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -3981,7 +3985,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.3 (fixed152))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.3 (fixed153))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
