@@ -2046,8 +2046,26 @@ function ui3ScrollCorners(o){const cs=[{x:o.x,y:o.y},{x:o.x+(o.w||0),y:o.y},{x:o
 function ui3ScrollPointInRect(p,r){return p.x>=r.x-0.01&&p.x<=r.x+r.w+0.01&&p.y>=r.y-0.01&&p.y<=r.y+r.h+0.01;}
 function ui3ScrollFullyInside(o,rect,frame){ // o's world bbox fully inside rect (rect in frame-local unrotated space when frame given)
   for(const c of ui3ScrollCorners(o)){const q=frame?ui3ToItemSpace(frame,c):c;if(!ui3ScrollPointInRect(q,rect))return false;}return true;}
-function ui3ScrollPageMembers(arr){if(!ui3PageScroll)return [];const r={x:ui3PageScroll.dx,y:ui3PageScroll.dy,w:ui3PageScroll.w,h:ui3PageScroll.h};return (arr||items).filter(o=>ui3ScrollFullyInside(o,r,null));}
-function ui3ScrollGeometricMembers(F,arr){if(!F||!F.scroll)return [];const sc=F.scroll,r={x:F.x+sc.dx,y:F.y+sc.dy,w:sc.w,h:sc.h};return (arr||items).filter(o=>o!==F&&!ui3ScrollIsHostBackground(F,o,arr||items)&&ui3ScrollFullyInside(o,r,F));}
+function ui3ScrollIntersects(o,rect,frame){ // bbox overlap (partial sticking-out still counts)
+  const cs=ui3ScrollCorners(o).map(c=>frame?ui3ToItemSpace(frame,c):c);
+  const x0=Math.min(...cs.map(c=>c.x)),x1=Math.max(...cs.map(c=>c.x)),y0=Math.min(...cs.map(c=>c.y)),y1=Math.max(...cs.map(c=>c.y));
+  return x1>rect.x+0.01&&x0<rect.x+rect.w-0.01&&y1>rect.y+0.01&&y0<rect.y+rect.h-0.01;}
+function ui3ScrollPageMembers(arr){if(!ui3PageScroll)return [];const list=arr||items;
+  // Inside the scroll internal editor the temp page IS the edited set: every
+  // item there is content, even one sticking out of the range a little —
+  // the strict fully-inside rule made it stick like background (Shion,
+  // fixed151). Same for a window's scroll screen while its contents are
+  // edited. On an ordinary page the strict rule stays (a frame sticking
+  // out of the page content is not a page member, fixed134).
+  if(ui3ScrollInner&&list===items)return list.slice();
+  const r={x:ui3PageScroll.dx,y:ui3PageScroll.dy,w:ui3PageScroll.w,h:ui3PageScroll.h};
+  if(typeof ui3CurrentWindowId!=='undefined'&&ui3CurrentWindowId&&list===items)return list.filter(o=>ui3ScrollIntersects(o,r,null));
+  return list.filter(o=>ui3ScrollFullyInside(o,r,null));}
+function ui3ScrollGeometricMembers(F,arr){if(!F||!F.scroll)return [];const sc=F.scroll,r={x:F.x+sc.dx,y:F.y+sc.dy,w:sc.w,h:sc.h};
+  // freezing at scrollize stays strict (fully inside): a part merely
+  // crossing the content edge is not captured (fixed127). Partial
+  // sticking-out is handled for explicit members / internal editing.
+  return (arr||items).filter(o=>o!==F&&!ui3ScrollIsHostBackground(F,o,arr||items)&&ui3ScrollFullyInside(o,r,F));}
 // Shape-scroll membership is EXPLICIT (Shion, fixed121): the member set is frozen when
 // the scroll is switched on (and rewritten by the internal editor on exit). Shapes
 // placed or moved into the frame on the page afterwards do NOT join — contents are
@@ -2069,8 +2087,20 @@ function ui3ScrollIsHostBackground(F,o,arr){ // a part BEHIND the frame that ful
   const fx0=Math.min(...fc.map(c=>c.x)),fx1=Math.max(...fc.map(c=>c.x)),fy0=Math.min(...fc.map(c=>c.y)),fy1=Math.max(...fc.map(c=>c.y));
   return ox0<=fx0+0.01&&ox1>=fx1-0.01&&oy0<=fy0+0.01&&oy1>=fy1-0.01;}
 function ui3ScrollMembers(F,arr){if(!F||!F.scroll)return [];if(Array.isArray(F.scroll.members)){const set=new Set(F.scroll.members);return (arr||items).filter(o=>o!==F&&o.id&&set.has(o.id)&&!ui3ScrollIsHostBackground(F,o,arr||items));}return ui3ScrollGeometricMembers(F,arr);}
+function ui3ScrollDirectContainers(o,arr){return (arr||items).filter(F=>F&&F.scroll&&!F.windowBody&&F!==o&&ui3ScrollMembers(F,arr).includes(o));}
+function ui3ScrollContainerChain(o,arr){ // direct containers + their ancestors, innermost first
+  const chain=[],seen=new Set();
+  const walk=x=>{for(const F of ui3ScrollDirectContainers(x,arr)){if(seen.has(F))continue;seen.add(F);chain.push(F);walk(F);}};
+  walk(o);return chain;}
+function ui3ScrollTransitiveMembers(F,arr){ // direct members + contents of nested frames inside
+  const out=[],seen=new Set();
+  const walk=G=>{for(const m of ui3ScrollMembers(G,arr)){if(seen.has(m))continue;seen.add(m);out.push(m);if(m.scroll&&!m.windowBody)walk(m);}};
+  if(F&&F.scroll)walk(F);return out;}
+function ui3ScrollVisibleAt(o,p){ // p inside every container viewport in o's chain
+  for(const F of ui3ScrollContainerChain(o)){if(ui3ScrollIsExpandedFor(F))continue;if(!ui3ScrollPointInFrameViewport(F,p))return false;}
+  return true;}
 function ui3ScrollFreezeMembers(F){if(!F||!F.scroll||Array.isArray(F.scroll.members))return;const mem=ui3ScrollGeometricMembers(F);ui3ScrollEnsureIds(mem);F.scroll.members=mem.map(o=>o.id);}
-function ui3ScrollDataMembers(arr,sc){if(!sc)return [];const r={x:sc.dx,y:sc.dy,w:sc.w,h:sc.h};return (arr||[]).filter(o=>ui3ScrollFullyInside(o,r,null));}
+function ui3ScrollDataMembers(arr,sc){if(!sc)return [];const r={x:sc.dx,y:sc.dy,w:sc.w,h:sc.h};return (arr||[]).filter(o=>!o.windowBody&&ui3ScrollIntersects(o,r,null));}
 function ui3ScrollFrameShiftVec(F){const sc=F.scroll,v={x:(sc.dx||0)+(sc.ox||0),y:(sc.dy||0)+(sc.oy||0)};const a=Number(F.angle)||0;if(!a)return v;return ui3RotAround(0,0,v,a);}
 function ui3ScrollIsExpandedFor(F){return !!(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===F);}
 function ui3ScrollShiftOf(o,seen){ // total world translation applied when drawing o, or null
@@ -2105,7 +2135,7 @@ function ui3ScrollMemberHit(p){
     // p must be inside the viewports of o's frames to see o there
     let visible=true;
     if(ui3PageScroll&&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')&&ui3ScrollPageMembers().includes(o)){if(!(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH))visible=false;}
-    if(visible)for(const F of items){if(!F.scroll||F.windowBody||F===o||ui3ScrollIsExpandedFor(F))continue;if(ui3ScrollMembers(F).includes(o)&&!ui3ScrollPointInFrameViewport(F,p)){visible=false;break;}}
+    if(visible&&!ui3ScrollVisibleAt(o,p))visible=false;
     if(!visible)continue;
     const q=ui3ToItemSpace(o,{x:p.x+sh.x,y:p.y+sh.y});
     if(q.x>=o.x-0.01&&q.x<=o.x+(o.w||0)+0.01&&q.y>=o.y-0.01&&q.y<=o.y+(o.h||0)+0.01)return o;
@@ -2314,7 +2344,7 @@ redraw=function(){
   // a member scrolled partly out of its content must still count as a member,
   // otherwise its overflow is never erased (this broke clipping in test mode)
   const collapsedFrames=items.filter(F=>F.scroll&&!F.windowBody&&!ui3ScrollIsExpandedFor(F));
-  const memSet=new Set();for(const F of collapsedFrames)for(const m of ui3ScrollMembers(F))memSet.add(m);
+  const memSet=new Set();for(const F of collapsedFrames)for(const m of ui3ScrollTransitiveMembers(F))memSet.add(m);
   const shifted=[];
   for(const o of items){if(ui3ScrollDragSet&&ui3ScrollDragSet.has(o))continue;const sh=ui3ScrollShiftOf(o);if(sh){o.x-=sh.x;o.y-=sh.y;shifted.push([o,sh.x,sh.y]);}}
   let winShifted=[];
@@ -2329,13 +2359,27 @@ redraw=function(){
   // scrolled window's members spill outside the window — repaint the outside
   // with the top window closed so the spill is painted over by the page scene.
   const repaintWithout=(topRect)=>{
+    // Decide the clip holes BEFORE splicing members out: the container
+    // chain is resolved through the live items array, so after removal a
+    // nested frame looks parentless and punches its own hole (fixed152).
+    // Corners below use ui3ScrollCorners directly: member positions are
+    // already shifted to drawn coords for this paint, so subtracting the
+    // shift again (ui3ScrollFrameDrawnCorners) double-shifted nested
+    // frames and the erase clip landed in the wrong place (fixed152).
+    const holeFrames=collapsedFrames.filter(F=>!ui3ScrollContainerChain(F).some(A=>collapsedFrames.includes(A)));
     const removed=[];for(let i=items.length-1;i>=0;i--){if(memSet.has(items[i])){removed.push([i,items[i]]);items.splice(i,1);}}
     let popped=null;
     if(topRect)popped=ui3TestWindowStack.pop();
     try{
       ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
       ctx.beginPath();ctx.rect(0,0,ui3LW,ui3LH);
-      for(const F of collapsedFrames){const cs=ui3ScrollFrameDrawnCorners(F);ctx.moveTo(cs[0].x,cs[0].y);for(let i=1;i<4;i++)ctx.lineTo(cs[i].x,cs[i].y);ctx.closePath();}
+      // Only outermost collapsed frames punch a hole in the erase clip
+      // (Shion, fixed152): with evenodd, a nested frame's interior inside
+      // its ancestor toggles back INTO the clip, so this member-less
+      // repaint painted over the inner contents and they vanished on the
+      // page / in test mode. Inner overflow inside the ancestor is the
+      // per-frame repaintFrame pass's job below.
+      for(const F of holeFrames){const cs=ui3ScrollCorners(F);ctx.moveTo(cs[0].x,cs[0].y);for(let i=1;i<4;i++)ctx.lineTo(cs[i].x,cs[i].y);ctx.closePath();}
       if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item&&ui3ScrollExpand.item.scroll){const F=ui3ScrollExpand.item,sc=F.scroll,sh=ui3ScrollShiftOf(F)||{x:0,y:0};const local=[{x:F.x+sc.dx,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy+sc.h},{x:F.x+sc.dx,y:F.y+sc.dy+sc.h}];const world=local.map(q=>{const w=ui3ToWorld(F,q);return {x:w.x-sh.x,y:w.y-sh.y};});ctx.moveTo(world[0].x,world[0].y);for(let i=1;i<4;i++)ctx.lineTo(world[i].x,world[i].y);ctx.closePath();}
       if(ui3ScrollExpand&&ui3ScrollExpand.kind==='page'&&ui3PageScroll){const sc=ui3PageScroll;ctx.rect(sc.dx,sc.dy,sc.w,sc.h);}
       if(topRect)ctx.rect(topRect.x,topRect.y,topRect.w,topRect.h);
@@ -2344,8 +2388,51 @@ redraw=function(){
       ctx.restore();
     }finally{for(const [i,o] of removed.reverse())items.splice(i,0,o);if(popped!=null&&popped!==undefined)ui3TestWindowStack.push(popped);}
   };
+  // Nested frames (Shion, fixed151): one union erase pass cannot clip an
+  // inner frame's overflow that lands INSIDE the outer frame (the outer
+  // interior is excluded from the erase clip), so inner contents stayed
+  // visible outside their own frame in edit and test. Erase per frame:
+  // repaint the scene without that frame's transitive contents, clipped
+  // to (ancestors' visible area) minus the frame's own interior. The
+  // ring inside the outer frame is repainted with the outer contents
+  // present, so only the inner overflow is painted over.
+  const repaintFrame=(F)=>{
+    const trans=new Set(ui3ScrollTransitiveMembers(F));
+    if(!trans.size)return;
+    const removed=[];for(let i=items.length-1;i>=0;i--){if(trans.has(items[i])){removed.push([i,items[i]]);items.splice(i,1);}}
+    try{
+      ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+      let rx=0,ry=0,rw=ui3LW,rh=ui3LH;
+      for(const A of ui3ScrollContainerChain(F)){
+        if(ui3ScrollIsExpandedFor(A))continue;
+        const cs=ui3ScrollCorners(A);
+        const ax0=Math.min(...cs.map(c=>c.x)),ax1=Math.max(...cs.map(c=>c.x)),ay0=Math.min(...cs.map(c=>c.y)),ay1=Math.max(...cs.map(c=>c.y));
+        const nx=Math.max(rx,ax0),ny=Math.max(ry,ay0);
+        rw=Math.min(rx+rw,ax1)-nx;rh=Math.min(ry+rh,ay1)-ny;rx=nx;ry=ny;
+      }
+      if(rw>0&&rh>0){
+        // Intersect with the ancestors' area first, then subtract the
+        // frame interior: a single evenodd path is a symmetric
+        // difference, so the part of the frame sticking OUT of its
+        // ancestor toggled back into the clip and its border/content
+        // spill was repainted instead of erased (fixed152).
+        ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
+        ctx.beginPath();ctx.rect(0,0,ui3LW,ui3LH);
+        const cs=ui3ScrollCorners(F);ctx.moveTo(cs[0].x,cs[0].y);for(let i=1;i<4;i++)ctx.lineTo(cs[i].x,cs[i].y);ctx.closePath();
+        ctx.clip('evenodd');
+        ui3ScrollOrigRedraw();
+      }
+      ctx.restore();
+    }finally{for(const [i,o] of removed.reverse())items.splice(i,0,o);}
+  };
   ui3ScrollOrigRedraw();
-  if(memSet.size)repaintWithout(null);
+  if(memSet.size){
+    repaintWithout(null);
+    // inner frames last: their ring repaint must not be undone by an
+    // outer pass redrawing inner contents outside the inner frame
+    const depth=F=>ui3ScrollContainerChain(F).length;
+    for(const F of collapsedFrames.slice().sort((a,b)=>depth(a)-depth(b)))if(depth(F)>0)repaintFrame(F);
+  }
   if(ui3TestMode&&typeof ui3TestWindowStack!=='undefined'&&ui3TestWindowStack.length){
     try{const chain=ui3TestChain(),topLv=chain[chain.length-1];
       if(topLv&&topLv.win&&topLv.win.data&&topLv.win.data.scroll&&!Number(topLv.body.angle))repaintWithout(topLv.rect);
@@ -2470,7 +2557,7 @@ document.addEventListener('click',e=>{
   if(!e.target||!e.target.closest||!e.target.closest('#guiUnlinkBtn'))return;
   const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);
   let stripped=false;
-  for(const t of targets){if(t&&t.scroll){delete t.scroll;stripped=true;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===t)ui3ScrollExpand=null;}}
+  for(const t of targets){if(t&&t.scroll){delete t.scroll;ui3ScrollRestoreFrameDesign(t);stripped=true;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===t)ui3ScrollExpand=null;}}
   if(stripped)setTimeout(()=>{try{ui3SavePageSnapshot();persistProjects();}catch(_){}redraw();},0);
 },true);
 // ---- expand / collapse ----
@@ -2590,6 +2677,24 @@ ui3ScrollExpandBtn.onclick=()=>{const t=selected;if(!t)return;
   if(t.scroll&&!t.windowBody)ui3ScrollToggleExpandItem(t);
   else if(t.windowBody&&t.windowId)ui3ScrollToggleExpandWin(t.windowId);
   ui3ScrollTopBtnSig='';ui3ScrollSyncTopBtn();};
+// Scrollize look (Shion, fixed151): like windowize, the frame becomes
+// white with a dashed border. The previous fill/dash are stashed and
+// restored when the scroll comes off, unless the user recoloured the
+// frame meanwhile (that colour is the internal background now).
+function ui3ScrollApplyFrameDesign(t){
+  t.scrollPrevFill=(t.fill==null?'#d9d9d9':String(t.fill));
+  t.scrollPrevDash=[t.dashPx||0,t.dashColor||'#000000',t.dashType||'solid'];
+  const def=t.scrollPrevFill.toLowerCase()==='#d9d9d9';
+  t.scrollAppliedFill=def?'#ffffff':t.scrollPrevFill;
+  if(def)t.fill='#ffffff';
+  t.dashPx=2;t.dashColor='#000000';t.dashType='dash';
+}
+function ui3ScrollRestoreFrameDesign(t){
+  if(!t||t.scrollPrevFill===undefined)return;
+  if(t.fill===t.scrollAppliedFill)t.fill=t.scrollPrevFill;
+  if(Array.isArray(t.scrollPrevDash)){t.dashPx=t.scrollPrevDash[0];t.dashColor=t.scrollPrevDash[1];t.dashType=t.scrollPrevDash[2];}
+  delete t.scrollPrevFill;delete t.scrollPrevDash;delete t.scrollAppliedFill;
+}
 const ui3GuiScrollBtn=document.createElement('button');ui3GuiScrollBtn.id='ui3GuiScrollBtn';ui3GuiScrollBtn.textContent='スクロール';
 (function(){const sub=document.getElementById('guiSubMenu');if(sub)sub.appendChild(ui3GuiScrollBtn);})();
 ui3GuiScrollBtn.onclick=()=>{
@@ -2601,8 +2706,8 @@ ui3GuiScrollBtn.onclick=()=>{
       else{const cv=w.data.canvas||{},ww=Math.max(1,Number(cv.width)||1280),wh=Math.max(1,Number(cv.height)||720);w.data.scroll={dx:0,dy:0,w:Math.round(ww*Math.SQRT2),h:Math.round(wh*Math.SQRT2),ox:0,oy:0};if(typeof ui3StashText==='function')ui3StashText(t);}
       changed=true;}
     else if((t.type==='rect'||(t.type==='shape'&&t.shape!=='edge'))&&!t.locked){
-      if(t.scroll){delete t.scroll;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===t)ui3ScrollExpand=null;if(typeof ui3ReviveText==='function')ui3ReviveText(t);}
-      else{t.scroll={dx:0,dy:0,w:Math.round((t.w||0)*Math.SQRT2),h:Math.round((t.h||0)*Math.SQRT2),ox:0,oy:0};ui3ScrollEnsureIds([t]);ui3ScrollFreezeMembers(t);ui3ScrollFixZ(t);if(typeof ui3StashText==='function')ui3StashText(t);}
+      if(t.scroll){delete t.scroll;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===t)ui3ScrollExpand=null;ui3ScrollRestoreFrameDesign(t);if(typeof ui3ReviveText==='function')ui3ReviveText(t);}
+      else{t.scroll={dx:0,dy:0,w:Math.round((t.w||0)*Math.SQRT2),h:Math.round((t.h||0)*Math.SQRT2),ox:0,oy:0};ui3ScrollEnsureIds([t]);ui3ScrollFreezeMembers(t);ui3ScrollFixZ(t);ui3ScrollApplyFrameDesign(t);if(typeof ui3StashText==='function')ui3StashText(t);}
       changed=true;}
   }
   document.getElementById('guiSubMenu').hidden=true;hideObjectMenu();
@@ -2678,21 +2783,63 @@ function ui3ScrollVisibleHit(p){ // the topmost item actually VISIBLE at the dra
     if(!(q.x>=o.x-0.01&&q.x<=o.x+(o.w||0)+0.01&&q.y>=o.y-0.01&&q.y<=o.y+(o.h||0)+0.01))continue;
     if(sh){
       if(ui3PageScroll&&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')&&ui3ScrollPageMembers().includes(o)){if(!(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH))continue;}
-      let invis=false;
-      for(const F of items){if(!F.scroll||F.windowBody||F===o||ui3ScrollIsExpandedFor(F))continue;if(ui3ScrollMembers(F).includes(o)&&!ui3ScrollPointInFrameViewport(F,p)){invis=true;break;}}
-      if(invis)continue;
+      if(!ui3ScrollVisibleAt(o,p))continue;
     }
     return o;
   }
   return null;
 }
+let ui3ScrollTestHidden=null;
+function ui3ScrollRestoreTestHidden(){
+  if(!ui3ScrollTestHidden)return;
+  const set=ui3ScrollTestHidden;ui3ScrollTestHidden=null;
+  for(const m of set)m.x=(Number(m.x)||0)-100000;
+}
+document.addEventListener('pointerdown',()=>ui3ScrollRestoreTestHidden());
+window.addEventListener('pointerup',()=>ui3ScrollRestoreTestHidden(),true);
 function ui3ScrollLendDrawnCoords(o){ // temporarily place o (and its group) at drawn coords
-  const sh=ui3ScrollShiftOf(o);if(!sh)return;
+  const sh=ui3ScrollShiftOf(o);
+  // The container frame itself sits over its contents in item order
+  // (scrollize around a button, or contents added before the frame):
+  // the core's test hit test then returns the frame and the GUI button
+  // inside never fires (Shion, fixed151). Hide the container chain for
+  // this one press, restored in the bubble phase like displacement.
+  const chain=ui3ScrollContainerChain(o);
+  if(chain.length){ui3ScrollRestoreTestHidden();ui3ScrollTestHidden=chain;for(const m of chain)m.x=(Number(m.x)||0)+100000;
+    setTimeout(()=>{if(ui3ScrollTestHidden===chain)ui3ScrollRestoreTestHidden();},0);}
+  if(!sh)return;
   const set=new Map();const group=o.groupId?items.filter(x=>x.groupId===o.groupId):[o];
   for(const m of group){const s2=ui3ScrollShiftOf(m);if(s2)set.set(m,s2);}
   if(!set.size)set.set(o,sh);
   ui3ScrollDragSet=set;
   for(const [m,s2] of set){m.x-=s2.x;m.y-=s2.y;}
+}
+function ui3ScrollActionableHit(p){ // topmost actionable GUI part VISIBLE at p, or null
+  // A scroll frame drawn over its own contents (item order) must not
+  // swallow the tap meant for a GUI button inside it (Shion, fixed151:
+  // gui buttons inside a scroll did not fire). A plain part covering
+  // the button still blocks it (fixed133), containers do not.
+  for(let i=items.length-1;i>=0;i--){const o=items[i];
+    if(!(o.gui||o.windowId||o.targetPageId))continue;
+    const sh=ui3ScrollShiftOf(o);
+    const q=ui3ToItemSpace(o,{x:p.x+(sh?sh.x:0),y:p.y+(sh?sh.y:0)});
+    if(!(q.x>=o.x-0.01&&q.x<=o.x+(o.w||0)+0.01&&q.y>=o.y-0.01&&q.y<=o.y+(o.h||0)+0.01))continue;
+    if(sh&&!ui3ScrollVisibleAt(o,p))continue;
+    if(ui3PageScroll&&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')&&ui3ScrollPageMembers().includes(o)&&!(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH))continue;
+    let blocked=false;
+    for(let j=items.length-1;j>i;j--){const c=items[j];
+      if(c.scroll&&ui3ScrollTransitiveMembers(c).includes(o))continue; // its container
+      if(c===o)continue;
+      const csh=ui3ScrollShiftOf(c);
+      const cq=ui3ToItemSpace(c,{x:p.x+(csh?csh.x:0),y:p.y+(csh?csh.y:0)});
+      if(cq.x>=c.x-0.01&&cq.x<=c.x+(c.w||0)+0.01&&cq.y>=c.y-0.01&&cq.y<=c.y+(c.h||0)+0.01){
+        if(csh&&!ui3ScrollVisibleAt(c,p))continue;
+        blocked=true;break;
+      }
+    }
+    if(!blocked)return o;
+  }
+  return null;
 }
 // Test-mode claims live on a document capture listener: the core's own test handler sits on the
 // canvas and stopImmediatePropagation()s GUI taps before a canvas-level listener can run.
@@ -2770,9 +2917,11 @@ document.addEventListener('pointerdown',e=>{
   // If the owner is a scroll member, lend it drawn coords for this press: the
   // core's own hit test works in stored coords and would otherwise miss the
   // button where it is seen.
+  const actHit=ui3ScrollActionableHit(p);
+  if(actHit){ui3ScrollLendDrawnCoords(actHit);return;}
   const topHit=ui3ScrollVisibleHit(p);
   if(topHit&&(topHit.windowId||topHit.targetPageId||topHit.windowBody)){ui3ScrollLendDrawnCoords(topHit);return;}
-  for(let i=items.length-1;i>=0;i--){const F=items[i];if(!F.scroll||F.windowBody)continue;if(ui3ScrollPointInFrameViewport(F,p)){ui3ScrollBeginDrag(e,'item',F,p);e.stopPropagation();e.preventDefault();return;}}
+  for(let i=items.length-1;i>=0;i--){const F=items[i];if(!F.scroll||F.windowBody)continue;if(ui3ScrollPointInFrameViewport(F,p)&&ui3ScrollVisibleAt(F,p)){ui3ScrollBeginDrag(e,'item',F,p);e.stopPropagation();e.preventDefault();return;}}
   if(ui3PageScroll&&(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH)){ui3ScrollBeginDrag(e,'page',null,p);e.stopPropagation();e.preventDefault();}
 },true);
 canvas.addEventListener('pointerdown',e=>{
@@ -2833,7 +2982,7 @@ document.addEventListener('pointerdown',()=>{if(ui3ScrollDisplaced){ui3ScrollRes
 window.addEventListener('pointerup',()=>ui3ScrollRestoreDisplaced(),true);
 window.addEventListener('pointercancel',()=>ui3ScrollRestoreDisplaced(),true);
 document.addEventListener('pointerdown',e=>{
-  if(ui3TestMode||ui3ScrollInner||e.target!==canvas)return;
+  if(ui3TestMode||e.target!==canvas)return;
   let p;try{p=point(e);}catch(_){return;}
   if(ui3ScrollExpand&&ui3ScrollContentHit(p,true))return; // the range UI stays usable
   // Expand editing: a member press in the content area outside the frame
@@ -3359,17 +3508,30 @@ async function ui3ScrollEnterInner(F){
   ui3ScrollTransDepth++;try{await ui3ScrollEnterInner0(F);}finally{ui3ScrollTransDepth--;}
 }
 async function ui3ScrollEnterInner0(F){
-  if(ui3ScrollInner){if(items[ui3ScrollInner.frameIndex]===F)return;await ui3ScrollExitInner();} // moving to another scroll screen commits the current one first
+  if(ui3ScrollInner){
+    // a nested frame inside the open internal editor: commit the outer
+    // editing, then open the same frame (by id) on the restored page —
+    // the temp-page object itself does not survive the exit (fixed151)
+    const fid=F&&F.id;
+    await ui3ScrollExitInner();
+    if(fid){const live=items.find(o=>o.id===fid&&o.scroll&&!o.windowBody);if(live)F=live;}
+  }
   if(!items.includes(F))return;
   if(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')ui3ScrollSetExpandPage(false);
   ui3ScrollExpand=null;
   const sc=F.scroll,frameIndex=items.indexOf(F);
   const memberIdx=ui3ScrollMembers(F).map(m=>items.indexOf(m)).filter(i=>i>=0);
+  // contents of nested frames ride along too (fixed151): without them
+  // the inner frame opened empty in the outer internal editor and its
+  // contents neither displayed nor could be reached. They stay the
+  // inner frame's members, not the outer's (see exit).
+  const extraIdx=ui3ScrollTransitiveMembers(F).map(m=>items.indexOf(m)).filter(i=>i>=0&&!memberIdx.includes(i));
+  const allIdx=memberIdx.concat(extraIdx).sort((a,b)=>a-b);
   const pageData=ui3CaptureCurrentPage();
   const view={z:zoom,x:panX,y:panY}; // restored on exit, so the detour changes nothing outside
   const geom={x:F.x,y:F.y,w:F.w,h:F.h,angle:Number(F.angle)||0};
   const tItems=[];
-  for(const i of memberIdx){const raw=(pageData.items||[])[i];if(!raw)continue;const o=JSON.parse(JSON.stringify(raw));
+  for(const i of allIdx){const raw=(pageData.items||[])[i];if(!raw)continue;const o=JSON.parse(JSON.stringify(raw));
     // temp-page coords are the frame's local coords with the frame origin at (0,0):
     // the temp page's own scroll then carries the content rect exactly like a page's
     const cL=ui3ToItemSpace(geom,ui3RotCenter(raw));
@@ -3377,10 +3539,10 @@ async function ui3ScrollEnterInner0(F){
     o.angle=ui3NormAngle((Number(raw.angle)||0)-geom.angle);
     tItems.push(o);}
   try{saveHistory();}catch(_){}
-  ui3ScrollInner={frameIndex,memberIdx,pageData,geom,view};
+  ui3ScrollInner={frameIndex,memberIdx,extraIdx,pageData,geom,view};
   // the temp page is the FRAME's screen: its size and its own fill as the
   // background, never the host page/window's background (fixed149)
-  const temp={...pageData,canvas:{width:Math.max(1,Math.round(F.w)),height:Math.max(1,Math.round(F.h))},items:tItems,bgColor:(typeof F.fill==='string'&&F.fill)?F.fill:'#ffffff',bgGrad:null,bgImages:[],bgImage:null,scroll:{...sc}};
+  const temp={...pageData,canvas:{width:Math.max(1,Math.round(F.w)),height:Math.max(1,Math.round(F.h))},items:tItems,bgColor:(typeof F.fill==='string'&&F.fill)?F.fill:'#ffffff',bgGrad:F.grad?JSON.parse(JSON.stringify(F.grad)):null,bgImages:[],bgImage:null,scroll:{...sc}};
   ui3ScrollInnerBusy=true;try{await loadUi3PageData(temp);}finally{ui3ScrollInnerBusy=false;}
   selected=null;selectedItems=[];
   ui3ScrollSyncInnerUI();
@@ -3404,7 +3566,7 @@ async function ui3ScrollExitInner0(){
     o.angle=ui3NormAngle((Number(raw.angle)||0)+(S.geom.angle||0));
     return o;});
   ui3ScrollInnerBusy=true;try{await loadUi3PageData(S.pageData);}finally{ui3ScrollInnerBusy=false;}
-  const idset=new Set(S.memberIdx);let at=-1,frameNewIdx=-1;const kept=[];
+  const idset=new Set((S.memberIdx||[]).concat(S.extraIdx||[]));let at=-1,frameNewIdx=-1;const kept=[];
   items.forEach((o,i)=>{if(i===S.frameIndex)frameNewIdx=kept.length;if(idset.has(i)){if(at<0)at=kept.length;}else kept.push(o);});
   if(at<0)at=kept.length;
   items.length=0;for(const o of kept)items.push(o);
@@ -3413,7 +3575,16 @@ async function ui3ScrollExitInner0(){
   if(F){
     if(edited.canvas&&((Number(edited.canvas.width)||0)!==Math.round(S.geom.w)||(Number(edited.canvas.height)||0)!==Math.round(S.geom.h))){F.w=Number(edited.canvas.width)||F.w;F.h=Number(edited.canvas.height)||F.h;}
     if(newScroll)F.scroll=newScroll;else delete F.scroll;
-    if(F.scroll){ui3ScrollEnforceCover(F.scroll,F.w,F.h);ui3ScrollEnsureIds(back);F.scroll.members=back.map(o=>o.id);ui3ScrollFixZ(F);} // the edited set IS the member set (fixed121)
+    // background <-> shape colour are the same thing (Shion, fixed151):
+    // a background change inside lands on the frame's fill, exactly as
+    // the frame's fill became the temp background on entry
+    if(typeof edited.bgColor==='string'&&edited.bgColor)F.fill=edited.bgColor;
+    if(edited.bgGrad)F.grad=edited.bgGrad;else delete F.grad;
+    if(F.scroll){ui3ScrollEnforceCover(F.scroll,F.w,F.h);ui3ScrollEnsureIds(back);
+      const nestedIds=new Set();
+      for(const o of back)if(o.scroll&&!o.windowBody&&Array.isArray(o.scroll.members))for(const id of o.scroll.members)nestedIds.add(id);
+      F.scroll.members=back.filter(o=>!nestedIds.has(o.id)).map(o=>o.id); // edited set minus nested contents
+      ui3ScrollFixZ(F);}
   }
   selected=null;selectedItems=[];
   ui3ScrollInner=null;
@@ -3737,7 +3908,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.2 (fixed150) is replaced by the build script.
+// v1.3 (fixed152) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -3810,7 +3981,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.2 (fixed150))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.3 (fixed152))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -3871,6 +4042,14 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.3',[
+      '「リンク先」と「マイリスト」が重なって表示されなくなりました。片方を開くともう片方が閉じます。',
+      'スクロール画面の中身が範囲からはみ出していても、スクロールに付いてくるようになりました。',
+      'スクロール画面の中にスクロール画面を置いた入れ子でも、中身が枠からはみ出さず、正しく表示・スクロールできるようになりました。',
+      '動作テストで、スクロール画面の中のGUIボタンが押せるようになりました。',
+      'ウィンドウ本体の色変更が、その場で反映されるようになりました。',
+      'スクロール化すると、ウィンドウ化と同じ白地に破線の見た目になります。図形色の変更はスクロール内部の背景色の変更と連動します。'
+    ]],
     ['v1.2',[
       'ウィンドウの中に置いたスクロール画面が、枠からはみ出さずにスクロールできるようになりました。',
       'スクロール画面を開いている間、画面・ウィンドウ一覧のハイライトが付かなくなりました。スクロール一覧から開いた画面が一覧から消える不具合も直しました。',
@@ -4246,6 +4425,88 @@ function ui3DrawNestedScrollItems(list,drawOne){
   };
   for(const F of frames)if(!memSet.has(F))drawFrame(F,new Set());
 }
+
+// ---------- fixed151 (v1.3): Shion's 6-item list ----------
+// Items 2/3/4/6 (scroll membership, nesting, gui-in-scroll, frame
+// design) live in scroll_module.js; this module carries the panel
+// mutual exclusion (1) and the colour sync (5/6).
+
+// ---- item 1: リンク先 and My List are mutually exclusive ----
+// They overlapped each other; opening one closes only the other.
+(function(){
+  const linksBtn=document.getElementById('ui3LinksBtn');
+  if(linksBtn&&linksBtn.onclick){
+    const orig=linksBtn.onclick;
+    linksBtn.onclick=function(e){
+      const panel=document.getElementById('ui3LinkPanel');
+      const opening=!panel||panel.hidden;
+      if(opening&&typeof ui3MyListOpen!=='undefined'&&ui3MyListOpen&&typeof ui3MyListShow==='function')ui3MyListShow(false);
+      return orig.call(this,e);
+    };
+  }
+  if(typeof ui3MyListShow==='function'){
+    const origShow=ui3MyListShow;
+    ui3MyListShow=function(open){
+      if(open){
+        const lp=document.getElementById('ui3LinkPanel');
+        const pp=document.getElementById('ui3PickerPanel');
+        if(lp)lp.hidden=true;
+        if(pp)pp.hidden=true;
+      }
+      return origShow(open);
+    };
+  }
+})();
+
+// ---- items 5+6: shape colour <-> internal background, in real time ----
+// A window body's fill was only copied into the window's bgColor when
+// the window was opened (ui3SwitchWindow), and the body render paints
+// bgColor first — so recolouring the body showed nothing until later
+// (Shion, fixed151). Sync on every colour application instead. The
+// same two-way rule for scroll frames: their fill IS the internal
+// background (entry/exit sync lives in scroll_module); a background
+// change inside a window likewise lands on the body fill.
+function ui3SyncBodyColorFromFill(o){
+  if(!o||!o.windowBody||!o.windowId)return;
+  const w=ui3Windows.find(x=>x.id===o.windowId);
+  if(!w)return;
+  w.data=w.data||{};
+  if(o.grad)w.data.bgGrad=JSON.parse(JSON.stringify(o.grad));
+  else delete w.data.bgGrad;
+  if(typeof o.fill==='string'&&o.fill)w.data.bgColor=o.fill;
+  if(typeof ui3WinCacheEpoch!=='undefined')ui3WinCacheEpoch++;
+}
+function ui3SyncBodyFillFromBg(){
+  if(typeof ui3CurrentWindowId==='undefined'||!ui3CurrentWindowId)return;
+  const wid=ui3CurrentWindowId;
+  const apply=arr=>{for(const o of arr||[])if(o&&o.windowBody&&o.windowId===wid){o.fill=bgColor;if(typeof bgGrad!=='undefined'&&bgGrad)o.grad=JSON.parse(JSON.stringify(bgGrad));else delete o.grad;}};
+  apply(items);
+  for(const pg of ui3Pages)if(pg.data)apply(pg.data.items);
+  for(const w of ui3Windows)if(w.data)apply(w.data.items);
+  if(typeof ui3WinCacheEpoch!=='undefined')ui3WinCacheEpoch++;
+}
+(function(){
+  const afterColor=()=>{
+    try{
+      const m=(typeof ui3ColorMode!=='undefined')?ui3ColorMode:null;
+      if(m&&m.kind==='bg')ui3SyncBodyFillFromBg();
+      if(typeof ui3ColorTargets==='function')for(const o of ui3ColorTargets('fill'))ui3SyncBodyColorFromFill(o);
+    }catch(_){}
+  };
+  if(typeof ui3ColorApply==='function'){
+    const orig=ui3ColorApply;
+    ui3ColorApply=function(){const r=orig.apply(this,arguments);afterColor();redraw();return r;};
+  }
+  if(typeof ui3GradApply==='function'){
+    const orig=ui3GradApply;
+    ui3GradApply=function(){const r=orig.apply(this,arguments);afterColor();return r;};
+  }
+  // legacy hidden colour inputs bypass ui3ColorApply
+  const ci=document.getElementById('colorInput');
+  if(ci)ci.addEventListener('input',()=>{try{if(typeof ui3ColorTargets==='function')for(const o of ui3ColorTargets('fill'))ui3SyncBodyColorFromFill(o);}catch(_){}redraw();});
+  const bi=document.getElementById('bgColorInput');
+  if(bi)bi.addEventListener('input',()=>{try{ui3SyncBodyFillFromBg();}catch(_){}});
+})();
 
 })();
 </script>
