@@ -3546,7 +3546,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// fixed146 is replaced by the build script.
+// v1.1 (fixed147) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -3619,7 +3619,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (fixed146)\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.1 (fixed147))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -3631,6 +3631,229 @@ async function ui3ZipExport(){
     document.body.appendChild(overlay);
   }
   btn.onclick=open;
+})();
+
+// ---------- help (fixed147 / v1.1): 使い方・更新履歴 + PC wheel ----------
+// One overlay, two tabs. Both tabs are collapsible lists (Shion,
+// 2026-12-19): guide categories and patch-note versions are buttons that
+// open/close their body. Patch notes start at v1.0 (= fixed146); the
+// public version numbering starts here, report mail carries both forms.
+// Wheel support for PC (85% of visitors are desktop, GoatCounter
+// 2026-12-19): panel switching was touch-flick only, so mouse users
+// could not reach the window/scroll lists at all.
+(function(){
+  const GUIDE=[
+    ['はじめに',[
+      'UI Design Tool 3は、ゲームやアプリの画面レイアウトを描いて、説明を付けて書き出すためのツールです。',
+      '作品はこの端末の中に保存されます。ブラウザのデータを消すと作品も消えるので、大事な作品は「保存・書き出し」からプロジェクト保存で控えを取ってください。',
+      'ホーム画面に追加（アプリをインストール）すると、アプリのように開けます。'
+    ]],
+    ['基本操作',[
+      '「＋ 新規制作」でプロジェクトを作り、カードの「開く」で編集に入ります。',
+      '「図形」「画像」「背景画像」からパーツを追加できます。画像は複数まとめて選べます。',
+      'パーツはドラッグで移動、選択すると色・文字・位置などを編集できます。',
+      'パーツをダブルタップ（PCではダブルクリック）すると文字を入力できます。',
+      'パーツを長押し（PCでは右クリック、または押しっぱなし）すると、コピー・グループ化・ロック・削除などのメニューが出ます。',
+      '↶／↷で元に戻す・やり直しができます。'
+    ]],
+    ['画面・ウィンドウ・スクロール',[
+      '下の一覧を上下にフリックすると、画面一覧→ウィンドウ一覧→スクロール一覧と切り替わります。PCでは一覧の上でマウスホイールを回してください。',
+      'ウィンドウは、ポップアップのような画面を作るためのものです。パーツを「ウィンドウ化」したり「ウィンドウ作成」から作れます。',
+      'スクロール画面は、中身がスクロールする範囲を作るためのものです。スクロールする枠をダブルタップすると中身を編集できます。',
+      '「画面遷移」で、パーツを押した時にどの画面へ移るかを設定できます。'
+    ]],
+    ['説明を書く',[
+      'パーツ・画面・ウィンドウには「説明」を付けられます。フォルダとファイルに分けて書けます。',
+      '説明は書き出しデータにも入るので、AIや他の人に仕様を渡す時に使えます。'
+    ]],
+    ['動作テスト',[
+      '「動作テスト」では、画面遷移やウィンドウの開閉、スクロールを実際に触って確かめられます。PCではスクロール画面の上でマウスホイールでもスクロールできます。',
+      'テスト中のスクロール位置はそのまま保存されます。'
+    ]],
+    ['保存・書き出し',[
+      'PNG保存：今の画面を画像で保存します。',
+      'JSON保存／ZIP書き出し：レイアウトと説明をデータで書き出します。ZIPには画像素材も入ります。',
+      'プロジェクト保存／読み込み：作品まるごとの控えと復元です。'
+    ]],
+    ['困ったとき',[
+      'プロジェクト一覧の「バグ・要望を送る」から、バグ報告・要望・使い方の質問を送れます（Gmailアドレスからのみ受け付けています）。'
+    ]]
+  ];
+  const NOTES=[
+    ['v1.1',[
+      '使い方ガイドと更新履歴を追加しました。',
+      'PCでマウスホイールが使えるようになりました（一覧の切り替え、Ctrl+ホイールで拡大縮小、動作テスト中のスクロール）。'
+    ]],
+    ['v1.0',[
+      'ホーム画面に追加してアプリのように使えるようになりました（PWA対応）。',
+      'バグ・要望を送るボタンを追加しました。'
+    ]]
+  ];
+
+  const screen=document.getElementById('projectScreen');
+  if(screen){
+    const btn=document.createElement('button');
+    btn.id='ui3HelpBtn';
+    btn.textContent='使い方・更新履歴';
+    btn.style.cssText='position:absolute;top:76px;right:12px;z-index:20;padding:5px 9px;border-radius:8px;background:#343536;color:#eee;border:1px solid #666;font-size:12px;cursor:pointer';
+    screen.appendChild(btn);
+    let overlay=null;
+    function close(){if(overlay){overlay.remove();overlay=null;}}
+    function section(title,lines,open){
+      const wrap=document.createElement('div');
+      wrap.style.cssText='border:1px solid #555;border-radius:10px;overflow:hidden;flex-shrink:0';
+      const head=document.createElement('button');
+      head.className='ui3-help-head';
+      head.style.cssText='width:100%;text-align:left;padding:11px 12px;background:#343536;color:#eee;border:none;font-size:15px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box';
+      const label=document.createElement('span');label.textContent=title;
+      const mark=document.createElement('span');mark.textContent=open?'▲':'▼';mark.style.cssText='font-size:11px;color:#aaa';
+      head.append(label,mark);
+      const body=document.createElement('div');
+      body.className='ui3-help-body';
+      body.style.cssText='padding:10px 12px;background:#26262b;color:#ddd;font-size:14px;line-height:1.7;display:'+(open?'block':'none');
+      for(const line of lines){
+        const p=document.createElement('div');
+        p.textContent='・'+line;
+        p.style.cssText='margin:2px 0';
+        body.appendChild(p);
+      }
+      head.onclick=()=>{
+        const now=body.style.display!=='none';
+        body.style.display=now?'none':'block';
+        mark.textContent=now?'▼':'▲';
+      };
+      wrap.append(head,body);
+      return wrap;
+    }
+    function openHelp(){
+      close();
+      overlay=document.createElement('div');
+      overlay.id='ui3HelpOverlay';
+      overlay.style.cssText='position:fixed;inset:0;z-index:60000;background:#202124;color:#eee;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;gap:10px';
+      const head=document.createElement('div');
+      head.style.cssText='display:flex;align-items:center;gap:10px;flex-shrink:0';
+      const back=document.createElement('button');
+      back.textContent='戻る';
+      back.style.cssText='padding:6px 14px;border-radius:8px;background:#343536;color:#eee;border:1px solid #666;cursor:pointer';
+      back.onclick=close;
+      const title=document.createElement('strong');
+      title.textContent='使い方・更新履歴';
+      title.style.cssText='font-size:16px';
+      head.append(back,title);
+      const tabs=document.createElement('div');
+      tabs.style.cssText='display:flex;gap:6px;flex-shrink:0';
+      const list=document.createElement('div');
+      list.id='ui3HelpList';
+      list.style.cssText='flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0';
+      const tabBtns={};
+      function show(which){
+        for(const k in tabBtns){
+          const on=k===which;
+          tabBtns[k].style.background=on?'#1687ff':'#343536';
+          tabBtns[k].style.borderColor=on?'#1687ff':'#666';
+        }
+        list.innerHTML='';
+        const data=which==='guide'?GUIDE:NOTES;
+        data.forEach(([t,lines],i)=>list.appendChild(section(t,lines,i===0)));
+        list.scrollTop=0;
+      }
+      for(const [key,label] of [['guide','使い方'],['notes','更新履歴']]){
+        const b=document.createElement('button');
+        b.textContent=label;
+        b.dataset.tab=key;
+        b.style.cssText='padding:6px 16px;border-radius:999px;background:#343536;color:#eee;border:1px solid #666;cursor:pointer;font-size:14px';
+        b.onclick=()=>show(key);
+        tabBtns[key]=b;tabs.appendChild(b);
+      }
+      overlay.append(head,tabs,list);
+      document.body.appendChild(overlay);
+      show('guide');
+    }
+    btn.onclick=openHelp;
+  }
+
+  // ---------- PC wheel ----------
+  // Panel switching: wheel over any of the three lists cycles
+  // page -> window -> scroll (down) / reverse (up), like the flick
+  // carousel. Horizontal-dominant wheel (trackpad sideways, Shift+wheel)
+  // passes through so the list's own horizontal scroll keeps working.
+  // A cooldown stops one fast spin from cycling several times.
+  const ORDER=['page','window','scroll'];
+  let lastSwitch=0;
+  function panelWheel(e){
+    if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    if(!e.deltaY)return;
+    if(typeof ui3EditorWindowBodyEditingId!=='undefined'&&ui3EditorWindowBodyEditingId)return;
+    const now=Date.now();
+    if(now-lastSwitch<350){e.preventDefault();return;}
+    const pp=document.getElementById('ui3PagePanel'),wp=document.getElementById('ui3WindowPanel');
+    const cur=!pp.hidden?'page':(wp&&!wp.hidden?'window':'scroll');
+    const next=ORDER[(ORDER.indexOf(cur)+(e.deltaY>0?1:ORDER.length-1))%ORDER.length];
+    lastSwitch=now;
+    e.preventDefault();
+    if(typeof ui3ScrollShowStrip==='function')ui3ScrollShowStrip(next);
+  }
+  for(const id of ['ui3PagePanel','ui3WindowPanel','ui3ScrollPanel']){
+    const el=document.getElementById(id);
+    if(el)el.addEventListener('wheel',panelWheel,{passive:false});
+  }
+
+  // Canvas: Ctrl+wheel zooms around the cursor (browser/Figma style);
+  // in test mode plain wheel scrolls the scroll area under the cursor.
+  if(typeof canvas!=='undefined'&&canvas){
+    canvas.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey){
+        e.preventDefault();
+        try{
+          const before=point(e);
+          const factor=e.deltaY<0?1.1:1/1.1;
+          setZoom(zoom*factor);
+          const after=point(e);
+          panX+=(after.x-before.x)*zoom*(typeof ui3WindowDisplayScale!=='undefined'?ui3WindowDisplayScale:1);
+          panY+=(after.y-before.y)*zoom*(typeof ui3WindowDisplayScale!=='undefined'?ui3WindowDisplayScale:1);
+          applyPan();
+        }catch(_){}
+        return;
+      }
+      if(typeof ui3TestMode==='undefined'||!ui3TestMode)return;
+      let p;try{p=point(e);}catch(_){return;}
+      const scale=(typeof zoom!=='undefined'&&zoom>0)?zoom:1;
+      const dx=e.deltaX/scale,dy=e.deltaY/scale;
+      try{
+        if(typeof ui3TestWindowStack!=='undefined'&&ui3TestWindowStack.length&&typeof ui3TestChain==='function'){
+          const chain=ui3TestChain(),top=chain[chain.length-1];
+          const sc=top&&top.win&&top.win.data?top.win.data.scroll:null;
+          if(top&&sc){
+            const rect=top.rect;
+            if(p.x>rect.x&&p.x<rect.x+rect.w&&p.y>rect.y&&p.y<rect.y+rect.h){
+              sc.ox=(sc.ox||0)+dx*(top.ww/Math.max(1,rect.w));
+              sc.oy=(sc.oy||0)+dy*(top.wh/Math.max(1,rect.h));
+              ui3ScrollClamp(sc,top.ww,top.wh);
+              e.preventDefault();redraw();
+            }
+          }
+          return;
+        }
+        for(let i=items.length-1;i>=0;i--){
+          const F=items[i];
+          if(!F.scroll||F.windowBody)continue;
+          if(typeof ui3ScrollPointInFrameViewport==='function'&&ui3ScrollPointInFrameViewport(F,p)){
+            F.scroll.ox=(F.scroll.ox||0)+dx;
+            F.scroll.oy=(F.scroll.oy||0)+dy;
+            ui3ScrollClamp(F.scroll,F.w,F.h);
+            e.preventDefault();redraw();
+            return;
+          }
+        }
+        if(typeof ui3PageScroll!=='undefined'&&ui3PageScroll&&p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH){
+          ui3PageScroll.ox=(ui3PageScroll.ox||0)+dx;
+          ui3PageScroll.oy=(ui3PageScroll.oy||0)+dy;
+          ui3ScrollClamp(ui3PageScroll,ui3LW,ui3LH);
+          e.preventDefault();redraw();
+        }
+      }catch(_){}
+    },{passive:false});
+  }
 })();
 
 })();
