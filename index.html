@@ -294,7 +294,7 @@ const UI3_DPR=Math.min(window.devicePixelRatio||1,1.5);let ui3BitmapScale=UI3_DP
     const current=document.createElement('div');current.style.cssText='font-size:13px;color:#bbb;';
     const pageButtons=document.createElement('div');pageButtons.style.cssText='display:flex;flex-direction:column;gap:6px;';
     const create=document.createElement('button');create.type='button';create.textContent='＋ ページ制作';create.onclick=()=>{ui3SavePageSnapshot();const id=ui3CreatePage('');refreshPages();};
-    const duplicate=document.createElement('button');duplicate.type='button';duplicate.textContent='ページ複製';duplicate.onclick=async()=>{ui3SavePageSnapshot();const source=ui3Pages.find(pg=>pg.id===ui3CurrentPageId);if(!source)return;const data=JSON.parse(JSON.stringify(ui3CaptureCurrentPage()));const id='page_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3Pages.push({id,name:(source.name||'ページ')+'(複製)',data});ui3RenumberPages();persistProject();ui3RenderPageList();await ui3SwitchPage(id);refreshPages();};
+    const duplicate=document.createElement('button');duplicate.type='button';duplicate.textContent='ページ複製';duplicate.onclick=async()=>{ui3SavePageSnapshot();const source=ui3Pages.find(pg=>pg.id===ui3CurrentPageId);if(!source)return;const data=JSON.parse(JSON.stringify(ui3CaptureCurrentPage()));const id='page_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3RemapHostItemIds(data.items||[]);ui3Pages.push({id,name:(source.name||'ページ')+'(複製)',data});ui3RenumberPages();persistProject();ui3RenderPageList();await ui3SwitchPage(id);refreshPages();};
     panel.append(title,current,pageButtons,duplicate,create);
     function refreshPages(){const target=guiMembers[0]?.targetPageId;const currentPage=ui3Pages.find(pg=>pg.id===target);current.textContent='現在の遷移先：'+(currentPage?.name||'未設定');pageButtons.innerHTML='';ui3Pages.filter(pg=>pg.id!==ui3CurrentPageId).forEach(pg=>{const b=document.createElement('button');b.type='button';const same=guiMembers.every(o=>o.targetPageId===pg.id),some=guiMembers.some(o=>o.targetPageId===pg.id);b.textContent=pg.name+(same?'（現在）':some?'（一部）':'');b.disabled=same;b.onclick=()=>{if(!guiMembers.some(o=>items.includes(o))){overlay.remove();return;}ui3ApplyGuiState(guiMembers,true,pg.id);saveHistory();redraw();overlay.remove();};pageButtons.appendChild(b);});}    refreshPages();
     const clear=document.createElement('button');clear.type='button';clear.textContent='遷移設定を解除';clear.onclick=()=>{if(!guiMembers.some(o=>items.includes(o))){overlay.remove();return;}ui3ApplyGuiState(guiMembers,false);saveHistory();redraw();overlay.remove();};panel.appendChild(clear);
@@ -801,11 +801,11 @@ document.body.appendChild(panel);const bubble=document.createElement('div');bubb
   let ui3ProjectDesc='',ui3ProjectDescs=[],ui3ProjectDescFolders=[];
   function ui3SerBgImages(){return bgImages.map(o=>({src:ui3EncFor(o),origSrc:o.origSrc||undefined,origName:o.origName||undefined,x:o.x??0,y:o.y??0,w:o.w??ui3LW,h:o.h??ui3LH,initialW:o.initialW,initialH:o.initialH,opacity:o.opacity??100,name:o.name||undefined,angle:Number(o.angle)||undefined,dashPx:Number(o.dashPx)||undefined,dashColor:o.dashColor||undefined,dashType:o.dashType||undefined,rounding:Number(o.rounding)||undefined,crop:o.crop||undefined,cropPoly:o.cropPoly||undefined}));}
   function ui3SerBgImage(){return bgImage?{src:ui3EncFor(bgImage),origSrc:bgImage.origSrc||undefined,origName:bgImage.origName||undefined,x:bgImage.x??0,y:bgImage.y??0,w:bgImage.w??ui3LW,h:bgImage.h??ui3LH,opacity:bgImage.opacity??100,name:bgImage.name||undefined,angle:Number(bgImage.angle)||undefined,dashPx:Number(bgImage.dashPx)||undefined,dashColor:bgImage.dashColor||undefined,dashType:bgImage.dashType||undefined,rounding:Number(bgImage.rounding)||undefined,crop:bgImage.crop||undefined,cropPoly:bgImage.cropPoly||undefined}:null;}
-  function ui3SerItems(){return items.map(o=>{const q={...o};if(o.type==='image'){q.src=ui3EncFor(o);delete q.image;delete q._imgCache;delete q._imgCacheW;delete q._imgCacheH;delete q._enc;delete q._encImg;}return q;});}
+  function ui3SerItems(){return items.map(o=>{const q=ui3DeepCopyItem(o);if(o.type==='image'){q.src=ui3EncFor(o);delete q.image;delete q._imgCache;delete q._imgCacheW;delete q._imgCacheH;delete q._enc;delete q._encImg;}return q;});}
   function ui3SerBgGrad(){return bgGrad?JSON.parse(JSON.stringify(bgGrad)):null;}
   function ui3LoadImageFile(file,make){return new Promise(resolve=>{const origP=new Promise(res=>{try{const fr=new FileReader();fr.onload=()=>res({src:fr.result,name:file.name});fr.onerror=()=>res(null);fr.readAsDataURL(file);}catch(e){res(null);}});const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const item=make(img,url);origP.then(od=>{if(od&&od.src){item.origSrc=od.src;item.origName=od.name;}resolve(item);});};img.onerror=()=>{URL.revokeObjectURL(url);resolve(null);};img.src=url;});}
   function ui3FitTextLines(text,maxW,maxH,requested){const wrapAt=(size)=>{ctx.font=size+'px sans-serif';const out=[];for(const raw of String(text).split('\n')){if(raw===''){out.push('');continue;}let line='';for(const ch of raw){const test=line+ch;if(line&&ctx.measureText(test).width>maxW){out.push(line);line=ch;}else line=test;}out.push(line);}return out;};let size=requested,lines=wrapAt(size),lh=size*1.2;while(size>8&&(lines.length*lh>maxH||lines.some(line=>ctx.measureText(line).width>maxW))){size=Math.max(8,size-1);lines=wrapAt(size);lh=size*1.2;}return {size,lines,lh,total:lines.length*lh};}
-  function getProjectData(){ui3SavePageSnapshot();return {desc:ui3ProjectDesc||'',descs:ui3ProjectDescs,descFolders:ui3ProjectDescFolders,palette:(ui3Palette&&ui3Palette.length?ui3Palette.slice():ui3DefaultPalette()),pages:ui3Pages.map(pg=>({id:pg.id,name:pg.name,desc:pg.desc||'',descs:pg.descs,descFolders:pg.descFolders,data:pg.data})),windows:ui3Windows.map(w=>({id:w.id,name:w.name,desc:w.desc||'',descs:w.descs,descFolders:w.descFolders,sourcePageId:w.sourcePageId,sourceWindowId:w.sourceWindowId||null,sourceItemId:w.sourceItemId,shapeWindow:!!w.shapeWindow,data:w.data})),currentPageId:ui3CurrentPageId,canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()};}
+  function getProjectData(){ui3SavePageSnapshot();return {desc:ui3ProjectDesc||'',descs:ui3ProjectDescs,descFolders:ui3ProjectDescFolders,palette:(ui3Palette&&ui3Palette.length?ui3Palette.slice():ui3DefaultPalette()),pages:ui3Pages.map(pg=>({id:pg.id,name:pg.name,desc:pg.desc||'',descs:pg.descs,descFolders:pg.descFolders,data:pg.data})),windows:ui3Windows.map(w=>({id:w.id,name:w.name,desc:w.desc||'',descs:w.descs,descFolders:w.descFolders,sourcePageId:w.sourcePageId,sourceWindowId:w.sourceWindowId||null,sourceItemId:w.sourceItemId,shapeWindow:!!w.shapeWindow,_bodyTemplate:w._bodyTemplate,data:w.data})),currentPageId:ui3CurrentPageId,canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()};}
   function persistProject(){if(!activeProjectId)return;const p=projects.find(x=>x.id===activeProjectId);if(p){p.data=getProjectData();persistProjects();}}
   window.addEventListener('pagehide',()=>{try{persistProject();}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{persistProject();}catch(e){}}});
   let ui3Idb=null,ui3IdbReady=false,ui3BootDirty=false;
@@ -814,8 +814,8 @@ document.body.appendChild(panel);const bubble=document.createElement('div');bubb
   function ui3IdbPut(key,val,cb){if(!ui3Idb){if(cb)cb(false);return;}try{const r=ui3Idb.transaction('kv','readwrite').objectStore('kv').put(val,key);r.onsuccess=()=>{if(cb)cb(true);};r.onerror=()=>{if(cb)cb(false);};}catch(e){if(cb)cb(false);}}
   let ui3QuotaAlerted=false;function ui3PersistToLocal(){try{localStorage.setItem(PROJECTS_KEY,JSON.stringify(projects));ui3QuotaAlerted=false;return true;}catch(e){if(!ui3QuotaAlerted){ui3QuotaAlerted=true;alert('保存容量を超えた可能性があります。画像サイズを小さくしてください。');}return false;}}
   function persistProjects(){ui3BootDirty=true;if(ui3IdbReady){ui3IdbPut(PROJECTS_KEY,projects,ok=>{if(!ok)ui3PersistToLocal();});return;}ui3PersistToLocal();}
-  function renderProjects(){const list=document.getElementById('projectList');list.innerHTML='';projects.forEach(p=>{const card=document.createElement('div');card.className='project-card';card.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:1px solid #555;border-radius:10px;background:#343536';const top=document.createElement('div');top.style.cssText='display:flex;align-items:center;min-height:28px';const name=document.createElement('strong');name.textContent=p.name;name.style.cssText='flex:1;overflow-wrap:anywhere';top.append(name);const bottom=document.createElement('div');bottom.style.cssText='display:flex;gap:6px;flex-wrap:wrap';const open=document.createElement('button');open.textContent='開く';open.onclick=()=>openProject(p.id);const rename=document.createElement('button');rename.textContent='名前変更';rename.onclick=()=>{const n=prompt('作品名',p.name);if(n&& n.trim()){p.name=n.trim();persistProjects();renderProjects();}};const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{const c=JSON.parse(JSON.stringify(p));c.id=Date.now().toString()+Math.random().toString(36).slice(2);c.name=p.name+' コピー';projects.push(c);persistProjects();renderProjects();};const del=document.createElement('button');del.textContent='削除';del.onclick=()=>{if(confirm('「'+p.name+'」を削除しますか？')){projects=projects.filter(x=>x.id!==p.id);persistProjects();renderProjects();}};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>ui3OpenProjectDesc(p);bottom.append(open,rename,copy,descB,del);card.append(top,bottom);list.appendChild(card);});}
-  async function loadUi3PageData(d){items=[];for(const raw of(d.items||[])){const o={...raw};if(o.grad){const ng=ui3GradNorm(o.grad);if(ng)o.grad=ng;else delete o.grad;}if(o.type==='image'){o.image=await loadImage(o.src);if(!o.image)continue;if(o.src){o._enc=o.src;o._encImg=o.image;}}items.push(o);}bgColor=d.bgColor||'#ffffff';bgGrad=ui3GradNorm(d.bgGrad);bgImages=[];for(const rawBg of(d.bgImages||(d.bgImage?[d.bgImage]:[]))){const im=await loadImage(rawBg.src);if(im)bgImages.push({image:im,src:rawBg.src,origSrc:rawBg.origSrc||undefined,origName:rawBg.origName||undefined,_enc:rawBg.src,_encImg:im,x:Number(rawBg.x??0),y:Number(rawBg.y??0),w:Number(rawBg.w??ui3LW),h:Number(rawBg.h??ui3LH),initialW:Number(rawBg.initialW??im.naturalWidth??im.width),initialH:Number(rawBg.initialH??im.naturalHeight??im.height),opacity:Number(rawBg.opacity??100),_bg:true,name:rawBg.name||undefined,angle:Number(rawBg.angle)||0,dashPx:Number(rawBg.dashPx)||0,dashColor:rawBg.dashColor||undefined,dashType:rawBg.dashType||undefined,rounding:Number(rawBg.rounding)||0,crop:rawBg.crop||undefined,cropPoly:rawBg.cropPoly||undefined});}bgImage=bgImages[bgImages.length-1]||null;if(d.canvas?.width&&d.canvas?.height){ui3SetCanvasSize(d.canvas.width,d.canvas.height);}ui3SyncAspectInputs();setZoom(zoom);for(const o of items)if(o.windowBody&&o.windowId!==ui3EditorWindowBodyEditingId)ui3HideWindowBody(o.windowId);}
+  function renderProjects(){const list=document.getElementById('projectList');list.innerHTML='';projects.forEach(p=>{const card=document.createElement('div');card.className='project-card';card.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:1px solid #555;border-radius:10px;background:#343536';const top=document.createElement('div');top.style.cssText='display:flex;align-items:center;min-height:28px';const name=document.createElement('strong');name.textContent=p.name;name.style.cssText='flex:1;overflow-wrap:anywhere';top.append(name);const bottom=document.createElement('div');bottom.style.cssText='display:flex;gap:6px;flex-wrap:wrap';const open=document.createElement('button');open.textContent='開く';open.onclick=()=>openProject(p.id);const rename=document.createElement('button');rename.textContent='名前変更';rename.onclick=()=>{const n=prompt('作品名',p.name);if(n&& n.trim()){p.name=n.trim();persistProjects();renderProjects();}};const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{if(typeof ui3OpenProjectDuplicatePicker==='function'){ui3OpenProjectDuplicatePicker(p);return;}const c=JSON.parse(JSON.stringify(p));c.id=Date.now().toString()+Math.random().toString(36).slice(2);c.name=p.name+' コピー';projects.push(c);persistProjects();renderProjects();};const del=document.createElement('button');del.textContent='削除';del.onclick=()=>{if(confirm('「'+p.name+'」を削除しますか？')){projects=projects.filter(x=>x.id!==p.id);persistProjects();renderProjects();}};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>ui3OpenProjectDesc(p);bottom.append(open,rename,copy,descB,del);card.append(top,bottom);list.appendChild(card);});}
+  async function loadUi3PageData(d){items=[];for(const raw of(d.items||[])){const o=ui3DeepCopyItem(raw);if(o.grad){const ng=ui3GradNorm(o.grad);if(ng)o.grad=ng;else delete o.grad;}if(o.type==='image'){o.image=await loadImage(o.src);if(!o.image)continue;if(o.src){o._enc=o.src;o._encImg=o.image;}}items.push(o);}bgColor=d.bgColor||'#ffffff';bgGrad=ui3GradNorm(d.bgGrad);bgImages=[];for(const rawBg of(d.bgImages||(d.bgImage?[d.bgImage]:[]))){const im=await loadImage(rawBg.src);if(im)bgImages.push({image:im,src:rawBg.src,origSrc:rawBg.origSrc||undefined,origName:rawBg.origName||undefined,_enc:rawBg.src,_encImg:im,x:Number(rawBg.x??0),y:Number(rawBg.y??0),w:Number(rawBg.w??ui3LW),h:Number(rawBg.h??ui3LH),initialW:Number(rawBg.initialW??im.naturalWidth??im.width),initialH:Number(rawBg.initialH??im.naturalHeight??im.height),opacity:Number(rawBg.opacity??100),_bg:true,name:rawBg.name||undefined,angle:Number(rawBg.angle)||0,dashPx:Number(rawBg.dashPx)||0,dashColor:rawBg.dashColor||undefined,dashType:rawBg.dashType||undefined,rounding:Number(rawBg.rounding)||0,crop:rawBg.crop||undefined,cropPoly:rawBg.cropPoly||undefined});}bgImage=bgImages[bgImages.length-1]||null;if(d.canvas?.width&&d.canvas?.height){ui3SetCanvasSize(d.canvas.width,d.canvas.height);}ui3SyncAspectInputs();setZoom(zoom);for(const o of items)if(o.windowBody&&o.windowId!==ui3EditorWindowBodyEditingId)ui3HideWindowBody(o.windowId);}
 function ui3CaptureCurrentPage(){return {canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()};}
 function ui3SyncWindowAspectFromBody(body){if(!body?.windowId)return;const w=ui3Windows.find(x=>x.id===body.windowId);if(!w?.data)return;const d=w.data,cv=d.canvas||{},oldW=Math.max(1,Number(cv.width)||1280),oldH=Math.max(1,Number(cv.height)||720),newW=oldW,newH=Math.max(1,Math.round(oldW*Math.max(1,Number(body.h)||oldH)/Math.max(1,Number(body.w)||oldW))),sy=newH/oldH;if(Math.abs(newH-oldH)<1)return;d.canvas={width:newW,height:newH};for(const o of (d.items||[])){o.y=(Number(o.y)||0)*sy;o.h=(Number(o.h)||0)*sy;if(Number.isFinite(o.initialH))o.initialH*=sy;}for(const bg of (d.bgImages||[])){bg.y=(Number(bg.y)||0)*sy;bg.h=(Number(bg.h)||oldH)*sy;if(Number.isFinite(bg.initialH))bg.initialH*=sy;}if(d.bgImage){d.bgImage.y=(Number(d.bgImage.y)||0)*sy;d.bgImage.h=(Number(d.bgImage.h)||oldH)*sy;}}
 let ui3WinCacheEpoch=0;const ui3WinBodyCache=new WeakMap();
@@ -835,13 +835,13 @@ function ui3UpdateCurrentPageLabel(){const el=document.getElementById('ui3Curren
   document.addEventListener('click',e=>{if(ui3PageNameRow.hidden)return;const label=document.getElementById('ui3CurrentPageLabel');if(label.contains(e.target)||ui3PageNameRow.contains(e.target))return;ui3PageNameRow.hidden=true;});
   ui3PageNameInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ui3ApplyPageName();}if(e.key==='Escape')ui3PageNameRow.hidden=true;});
 function ui3ClosePageContextMenu(){const m=document.getElementById('ui3PageContextMenu');const overlay=document.getElementById('ui3PageContextOverlay');if(m)m.remove();if(overlay)overlay.remove();}
-function ui3OpenPageContextMenu(pg,card){ui3ClosePageContextMenu();const m=document.createElement('div');m.id='ui3PageContextMenu';m.className='ui3-page-context-menu';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{ui3SavePageSnapshot();const data=JSON.parse(JSON.stringify(pg.data||{}));const id='page_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3Pages.push({id,name:(pg.name||'ページ')+'(複製)',desc:pg.desc||'',descs:pg.descs?JSON.parse(JSON.stringify(pg.descs)):undefined,descFolders:pg.descFolders?JSON.parse(JSON.stringify(pg.descFolders)):undefined,data});ui3RenumberPages();saveHistory();ui3RenderPageList();ui3UpdateCurrentPageLabel();ui3ClosePageContextMenu();};const del=document.createElement('button');del.textContent='削除';del.disabled=ui3Pages.length<=1;del.onclick=async()=>{if(ui3Pages.length<=1){alert('最後のページは削除できません');return;}if(!confirm('「'+pg.name+'」を削除しますか？'))return;ui3SavePageSnapshot();const removedId=pg.id;ui3Pages=ui3Pages.filter(x=>x.id!==removedId);ui3Pages.forEach(p=>p.data?.items?.forEach(o=>{if(o.targetPageId===removedId){o.targetPageId=null;o.gui=false;}}));if(ui3CurrentPageId===removedId){ui3CurrentPageId=ui3Pages[0].id;await loadUi3PageData(ui3Pages[0].data||{});selected=null;selectedItems=[];applyPan();setZoom(zoom);redraw();}saveHistory();ui3RenumberPages();persistProject();ui3RenderPageList();ui3UpdateCurrentPageLabel();ui3ClosePageContextMenu();};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3ClosePageContextMenu;const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3ClosePageContextMenu();ui3EditPageDesc(pg);};m.append(copy,del,descB,close);const overlay=document.createElement('div');overlay.id='ui3PageContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;pointer-events:auto;';overlay.addEventListener('click',e=>{if(e.target===overlay)ui3ClosePageContextMenu();});[copy,del,descB,close].forEach(btn=>btn.addEventListener('click',e=>e.stopPropagation()));overlay.appendChild(m);document.body.appendChild(overlay);m.style.position='fixed';m.style.right='auto';m.style.bottom='auto';m.style.transform='none';const panel=document.getElementById('ui3PagePanel').getBoundingClientRect(),mr=m.getBoundingClientRect();const left=Math.max(8,Math.min(panel.left+(panel.width-mr.width)/2,window.innerWidth-mr.width-8));const top=panel.top-mr.height-8;m.style.left=left+'px';m.style.top=Math.max(8,top)+'px';}
+function ui3OpenPageContextMenu(pg,card){ui3ClosePageContextMenu();const m=document.createElement('div');m.id='ui3PageContextMenu';m.className='ui3-page-context-menu';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{ui3SavePageSnapshot();const data=JSON.parse(JSON.stringify(pg.data||{}));const id='page_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3RemapHostItemIds(data.items||[]);ui3Pages.push({id,name:(pg.name||'ページ')+'(複製)',desc:pg.desc||'',descs:pg.descs?JSON.parse(JSON.stringify(pg.descs)):undefined,descFolders:pg.descFolders?JSON.parse(JSON.stringify(pg.descFolders)):undefined,data});ui3RenumberPages();saveHistory();ui3RenderPageList();ui3UpdateCurrentPageLabel();ui3ClosePageContextMenu();};const del=document.createElement('button');del.textContent='削除';del.disabled=ui3Pages.length<=1;del.onclick=async()=>{if(ui3Pages.length<=1){alert('最後のページは削除できません');return;}if(!confirm('「'+pg.name+'」を削除しますか？'))return;ui3SavePageSnapshot();const removedId=pg.id;ui3Pages=ui3Pages.filter(x=>x.id!==removedId);ui3Pages.forEach(p=>p.data?.items?.forEach(o=>{if(o.targetPageId===removedId){o.targetPageId=null;o.gui=false;}}));if(ui3CurrentPageId===removedId){ui3CurrentPageId=ui3Pages[0].id;await loadUi3PageData(ui3Pages[0].data||{});selected=null;selectedItems=[];applyPan();setZoom(zoom);redraw();}saveHistory();ui3RenumberPages();persistProject();ui3RenderPageList();ui3UpdateCurrentPageLabel();ui3ClosePageContextMenu();};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3ClosePageContextMenu;const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3ClosePageContextMenu();ui3EditPageDesc(pg);};m.append(copy,del,descB,close);const overlay=document.createElement('div');overlay.id='ui3PageContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;pointer-events:auto;';overlay.addEventListener('click',e=>{if(e.target===overlay)ui3ClosePageContextMenu();});[copy,del,descB,close].forEach(btn=>btn.addEventListener('click',e=>e.stopPropagation()));overlay.appendChild(m);document.body.appendChild(overlay);m.style.position='fixed';m.style.right='auto';m.style.bottom='auto';m.style.transform='none';const panel=document.getElementById('ui3PagePanel').getBoundingClientRect(),mr=m.getBoundingClientRect();const left=Math.max(8,Math.min(panel.left+(panel.width-mr.width)/2,window.innerWidth-mr.width-8));const top=panel.top-mr.height-8;m.style.left=left+'px';m.style.top=Math.max(8,top)+'px';}
 function ui3ShapeWindowOf(item){if(!item||!item.windowBody||!item.windowId)return null;const w=ui3Windows.find(x=>x.id===item.windowId);return (w&&w.shapeWindow)?w:null;}
 function ui3FindWindowBody(wid){for(const pg of ui3Pages){const it=(pg.data?.items||[]).find(o=>o.windowBody&&o.windowId===wid);if(it)return{item:it,page:pg};}for(const wn of ui3Windows){if(wn.id===wid)continue;const it=(wn.data?.items||[]).find(o=>o.windowBody&&o.windowId===wid);if(it)return{item:it,win:wn};}return null;}
 function ui3HideWindowBody(wid){if(wid&&!ui3EditorWindowBodyHiddenId.includes(wid))ui3EditorWindowBodyHiddenId.push(wid);}function ui3UnhideWindowBody(wid){ui3EditorWindowBodyHiddenId=ui3EditorWindowBodyHiddenId.filter(x=>x!==wid);}
 function ui3PlaceWindowBody(trigger){const wid=trigger&&trigger.windowId;const win=ui3Windows.find(w=>w.id===wid);if(!win)return false;ui3SavePageSnapshot();if(ui3FindWindowBody(wid))return true;const pg=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];if(!pg||!pg.data)return false;const cv=pg.data.canvas||{};const pw=Math.max(1,Number(cv.width)||1280),ph=Math.max(1,Number(cv.height)||720);const body={type:'rect',x:Math.max(0,Math.round((pw-640)/2)),y:Math.max(0,Math.round((ph-360)/2)),w:Math.min(640,pw),h:Math.min(360,ph),fill:'#888888',gui:false,windowBody:true,windowId:wid,dashPx:2,dashColor:'#000000',dashType:'solid'};if(!Array.isArray(pg.data.items))pg.data.items=[];pg.data.items.push(body);win.sourcePageId=pg.id;if(!ui3CurrentWindowId&&ui3CurrentPageId===pg.id)items.push({...body});saveHistory();redraw();return true;}
 async function ui3GoToWindowBody(wid){ui3UnhideWindowBody(wid);ui3SavePageSnapshot();const found=ui3FindWindowBody(wid);if(!found)return false;if(found.page){if(ui3CurrentWindowId||ui3CurrentPageId!==found.page.id)await ui3SwitchPage(found.page.id);}else if(ui3CurrentWindowId!==found.win.id){await ui3SwitchWindow(found.win.id);}const live=items.find(o=>o.windowBody&&o.windowId===wid);if(live){ui3UnhideWindowBody(wid);selected=live;selectedItems=[live];ui3EditorWindowBodyEditingId=wid;document.getElementById('ui3WindowPanel').hidden=false;document.getElementById('ui3PagePanel').hidden=true;}redraw();return !!live;}
-function ui3DeleteWindowRegistration(wid,keepShape){ui3Windows=ui3Windows.filter(x=>x.id!==wid);const clean=d=>{if(d?.items)d.items.forEach(o=>{if(o.windowId===wid){if(o.windowBody){if(keepShape){if(o.winAppliedFill&&o.fill===o.winAppliedFill){o.fill=o.winPrevFill;if(Array.isArray(o.winPrevDash)){o.dashPx=o.winPrevDash[0];o.dashColor=o.winPrevDash[1];o.dashType=o.winPrevDash[2];}}delete o.winAppliedFill;delete o.winPrevFill;delete o.winPrevDash;delete o.windowBody;delete o.windowId;}}else{delete o.windowId;if(o.gui)o.windowGui=true;}}});};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>clean(x.data));clean({items});if(ui3EditorWindowBodyEditingId===wid){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(wid);}}
+function ui3DeleteWindowRegistration(wid,keepShape){ui3Windows=ui3Windows.filter(x=>x.id!==wid);const clean=d=>{if(d?.items)d.items.forEach(o=>{if(o.windowId===wid){if(o.windowBody){if(keepShape){if(o.winAppliedFill&&o.fill===o.winAppliedFill){o.fill=o.winPrevFill;if(Array.isArray(o.winPrevDash)){o.dashPx=o.winPrevDash[0];o.dashColor=o.winPrevDash[1];o.dashType=o.winPrevDash[2];}}delete o.winAppliedFill;delete o.winPrevFill;delete o.winPrevDash;delete o.windowBody;delete o.windowId;}}else{delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}}});};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>clean(x.data));clean({items});if(ui3EditorWindowBodyEditingId===wid){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(wid);}}
 function ui3OpenShapeTriggerPicker(wid){const win=ui3Windows.find(w=>w.id===wid);if(!win)return;ui3SavePageSnapshot();const overlay=document.createElement('div');overlay.id='ui3ShapeTriggerOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#0009;display:flex;align-items:center;justify-content:center;padding:12px;';const panel=document.createElement('div');panel.style.cssText='width:min(420px,100%);max-height:75dvh;overflow:hidden;background:#262626;border:1px solid #777;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';const title=document.createElement('strong');title.textContent='トリガーを選択：'+(win.name||'ウィンドウ');const note=document.createElement('div');note.style.cssText='font-size:12px;color:#bbb;';note.textContent='タップでトリガー設定／解除。全ページ・全ウィンドウの図形から選べます。トリガーが1つもない状態で閉じると、ウィンドウ化は取り消されます。';const list=document.createElement('div');list.style.cssText='display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;flex:1;';const close=document.createElement('button');close.type='button';close.style.cssText='flex:none;position:sticky;bottom:0;';close.textContent='閉じる';const countTriggers=()=>{let n=0;const scan=arr=>{(arr||[]).forEach(o=>{if(!o.windowBody&&o.gui===true&&o.windowId===wid)n++;});};ui3Pages.forEach(pg=>{const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;scan(cur?items:pg.data?.items);});ui3Windows.forEach(wn=>{if(wn.id===wid)return;const cur=ui3CurrentWindowId===wn.id;scan(cur?items:wn.data?.items);});return n;};const render=()=>{list.innerHTML='';const scan=(arr,place,isCurrent,page)=>{(arr||[]).forEach(o=>{if(o.windowBody)return;const b=document.createElement('button');b.type='button';const on=o.gui===true&&o.windowId===wid;b.textContent=(o.name||o.type||'オブジェクト')+' / '+place+(on?'（トリガー中）':'');if(on)b.style.background='#2a5a8a';b.onclick=()=>{if(o.gui&&o.windowId===wid){delete o.windowId;o.windowGui=true;}else if(typeof ui3LinkWindowTrigger==='function'){ui3LinkWindowTrigger(o,wid,page||null);}else{o.gui=true;o.windowGui=true;o.windowId=wid;delete o.targetPageId;}saveHistory();redraw();render();};list.appendChild(b);});};ui3Pages.forEach(pg=>{const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;scan(cur?items:pg.data?.items,pg.name,cur,pg);});ui3Windows.forEach(wn=>{if(wn.id===wid)return;const cur=ui3CurrentWindowId===wn.id;scan(cur?items:wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),cur,null);});close.textContent=countTriggers()===0?'閉じる（ウィンドウ化を取り消す）':'閉じる';};render();const closePicker=()=>{overlay.remove();if(countTriggers()===0){const wasEditing=ui3EditorWindowBodyEditingId===wid;ui3DeleteWindowRegistration(wid,true);if(wasEditing){document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=false;}saveHistory();ui3RenderWindowList();redraw();}};close.onclick=closePicker;panel.append(title,note,list,close);overlay.appendChild(panel);overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)closePicker();});document.body.appendChild(overlay);}
 document.getElementById('windowizeBtn').onclick=()=>{const t=(selectedItems.length?selectedItems[0]:selected)||null;if(!t||!items.includes(t)){hideObjectMenu();return;}const existing=ui3ShapeWindowOf(t);hideObjectMenu();if(existing){ui3OpenShapeTriggerPicker(existing.id);return;}if(t.windowBody||t.locked)return;const id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);const w={id,name:(t.name||'ウィンドウ'+(ui3Windows.length+1)),sourcePageId:ui3CurrentPageId,sourceWindowId:ui3CurrentWindowId||null,sourceItemId:t.id||null,shapeWindow:true,data:{canvas:{width:Math.max(1,Number(t.w)||200),height:Math.max(1,Number(t.h)||200)},bgColor:'#ffffff',bgImages:[],bgImage:null,items:[]}};ui3Windows.push(w);t.gui=false;delete t.targetPageId;t.windowBody=true;t.windowId=id;t.winPrevFill=(t.fill==null?'#d9d9d9':String(t.fill));t.winPrevDash=[t.dashPx||0,t.dashColor||'#000000',t.dashType||'solid'];const ui3WzDef=t.winPrevFill.toLowerCase()==='#d9d9d9';t.winAppliedFill=ui3WzDef?'#ffffff':t.winPrevFill;if(ui3WzDef)t.fill='#ffffff';else w.data.bgColor=t.winPrevFill;t.dashPx=2;t.dashColor='#000000';t.dashType='solid';ui3UnhideWindowBody(id);ui3EditorWindowBodyEditingId=id;selected=t;selectedItems=[t];saveHistory();ui3RenderWindowList();document.getElementById('ui3WindowPanel').hidden=false;document.getElementById('ui3PagePanel').hidden=true;redraw();ui3OpenShapeTriggerPicker(id);};
 
@@ -975,7 +975,7 @@ function ui3DrawWindowThumb(canvas,w){
  ctx.restore();}
 }
 function ui3CloseWindowContextMenu(){document.getElementById('ui3WindowContextOverlay')?.remove();}
-function ui3OpenWindowContextMenu(w,card){ui3CloseWindowContextMenu();const overlay=document.createElement('div');overlay.id='ui3WindowContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;';const menu=document.createElement('div');menu.id='ui3WindowContextMenu';menu.style.cssText='position:fixed;display:flex;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);gap:6px;padding:6px;background:#333;border:1px solid #777;border-radius:8px;box-shadow:0 4px 12px #0008;z-index:999999;';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{const cloned=JSON.parse(JSON.stringify(w));cloned.id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);cloned.name=(w.name||'ウィンドウ')+'(複製)';cloned.sourceItemId=null;cloned.sourceWindowId=null;cloned.sourcePageId=null;ui3Windows.push(cloned);persistProject();ui3RenderWindowList();ui3CloseWindowContextMenu();};const del=document.createElement('button');del.textContent='削除';del.onclick=async()=>{if(!confirm('「'+(w.name||'ウィンドウ')+'」を削除しますか？'))return;const id=w.id,wasCurrent=ui3CurrentWindowId===id,sourcePage=ui3Pages.find(p=>p.id===w.sourcePageId)||ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];ui3Windows=ui3Windows.filter(x=>x.id!==id);const clean=d=>{if(d?.items){d.items.forEach(o=>{if(o.windowId===id&&!o.windowBody){delete o.windowId;if(o.gui)o.windowGui=true;}});d.items=d.items.filter(o=>!(o.windowBody&&o.windowId===id));}};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>{clean(x.data);if(x.sourceWindowId===id){x.sourceWindowId=null;x.sourceItemId=null;}});for(let i=items.length-1;i>=0;i--){if(items[i].windowId===id&&!items[i].windowBody){delete items[i].windowId;if(items[i].gui)items[i].windowGui=true;}else if(items[i].windowBody&&items[i].windowId===id)items.splice(i,1);}if(selected&&selected.windowBody&&selected.windowId===id){selected=null;selectedItems=[];}if(ui3EditorWindowBodyEditingId===id){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(id);document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;}redraw();if(wasCurrent&&sourcePage){ui3CloseWindowContextMenu();await ui3SwitchPage(sourcePage.id);}else{saveHistory();ui3RenderWindowList();}ui3RenderPageList();ui3CloseWindowContextMenu();};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3CloseWindowContextMenu();ui3EditWindowDesc(w);};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3CloseWindowContextMenu;menu.append(copy,descB,del,close);overlay.onclick=e=>{if(e.target===overlay)ui3CloseWindowContextMenu();};[copy,descB,del,close].forEach(b=>{b.addEventListener('click',e=>e.stopPropagation());b.style.fontSize='18px';b.style.padding='5px 12px';b.style.whiteSpace='nowrap';});overlay.appendChild(menu);document.body.appendChild(overlay);const r=card.getBoundingClientRect(),mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left+(r.width-mr.width)/2,innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,r.top-mr.height-8)+'px';}
+function ui3OpenWindowContextMenu(w,card){ui3CloseWindowContextMenu();const overlay=document.createElement('div');overlay.id='ui3WindowContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;';const menu=document.createElement('div');menu.id='ui3WindowContextMenu';menu.style.cssText='position:fixed;display:flex;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);gap:6px;padding:6px;background:#333;border:1px solid #777;border-radius:8px;box-shadow:0 4px 12px #0008;z-index:999999;';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{const cloned=JSON.parse(JSON.stringify(w));cloned.id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);cloned.name=(w.name||'ウィンドウ')+'(複製)';cloned.sourceItemId=null;cloned.sourceWindowId=null;cloned.sourcePageId=null;if(cloned.data){ui3RemapHostItemIds(cloned.data.items||[]);for(const io of cloned.data.items||[])if(io.windowId===w.id)io.windowId=cloned.id;}ui3Windows.push(cloned);persistProject();ui3RenderWindowList();ui3CloseWindowContextMenu();};const del=document.createElement('button');del.textContent='削除';del.onclick=async()=>{if(!confirm('「'+(w.name||'ウィンドウ')+'」を削除しますか？'))return;const id=w.id,wasCurrent=ui3CurrentWindowId===id,sourcePage=ui3Pages.find(p=>p.id===w.sourcePageId)||ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];ui3Windows=ui3Windows.filter(x=>x.id!==id);const clean=d=>{if(d?.items){d.items.forEach(o=>{if(o.windowId===id&&!o.windowBody){delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}});d.items=d.items.filter(o=>!(o.windowBody&&o.windowId===id));}};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>{clean(x.data);if(x.sourceWindowId===id){x.sourceWindowId=null;x.sourceItemId=null;}});for(let i=items.length-1;i>=0;i--){if(items[i].windowId===id&&!items[i].windowBody){delete items[i].windowId;delete items[i].targetPageId;if(items[i].gui)items[i].windowGui=true;}else if(items[i].windowBody&&items[i].windowId===id)items.splice(i,1);}if(selected&&selected.windowBody&&selected.windowId===id){selected=null;selectedItems=[];}if(ui3EditorWindowBodyEditingId===id){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(id);document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;}redraw();if(wasCurrent&&sourcePage){ui3CloseWindowContextMenu();await ui3SwitchPage(sourcePage.id);}else{saveHistory();ui3RenderWindowList();}ui3RenderPageList();ui3CloseWindowContextMenu();};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3CloseWindowContextMenu();ui3EditWindowDesc(w);};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3CloseWindowContextMenu;menu.append(copy,descB,del,close);overlay.onclick=e=>{if(e.target===overlay)ui3CloseWindowContextMenu();};[copy,descB,del,close].forEach(b=>{b.addEventListener('click',e=>e.stopPropagation());b.style.fontSize='18px';b.style.padding='5px 12px';b.style.whiteSpace='nowrap';});overlay.appendChild(menu);document.body.appendChild(overlay);const r=card.getBoundingClientRect(),mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left+(r.width-mr.width)/2,innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,r.top-mr.height-8)+'px';}
 function ui3RenderWindowList(){const list=document.getElementById('ui3WindowsList');if(!list)return;list.innerHTML='';ui3Windows.forEach((w,i)=>{const b=document.createElement('button');b.type='button';b.className='ui3-page-card'+(w.id===ui3CurrentWindowId?' active':'');b.textContent=w.name||('ウィンドウ'+(i+1));let timer=null,longPressed=false;b.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;timer=setTimeout(()=>{longPressed=true;ui3OpenWindowContextMenu(w,b);},500);});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{if(timer){clearTimeout(timer);timer=null;}}));b.onclick=()=>{if(longPressed){longPressed=false;return;}ui3CloseWindowContextMenu();ui3SwitchWindow(w.id);};{const oc=b.onclick;let dy0=null,acted=false;b.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});b.addEventListener('pointercancel',()=>{dy0=null;});b.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(longPressed||mv>10)return;acted=true;oc();});b.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(b);});const add=document.createElement('button');add.type='button';add.className='ui3-page-card';add.innerHTML='<strong>＋</strong><span>新規ウィンドウ</span>';add.onclick=()=>{const id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3Windows.push({id,name:'ウィンドウ'+(ui3Windows.length+1),sourcePageId:ui3CurrentPageId,sourceWindowId:ui3CurrentWindowId||null,sourceItemId:null,data:{canvas:{width:ui3LW,height:ui3LH},bgColor:'#ffffff',bgImages:[],bgImage:null,items:[]}});persistProject();ui3RenderWindowList();};{const oc=add.onclick;let dy0=null,acted=false;add.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});add.addEventListener('pointercancel',()=>{dy0=null;});add.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(mv>10)return;acted=true;oc();});add.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(add);}
 function ui3RenderPageList(){const list=document.getElementById('ui3PagesList');if(!list)return;ui3ClosePageContextMenu();list.innerHTML='';ui3Pages.forEach((pg,i)=>{const card=document.createElement('button');card.className='ui3-page-card'+(!ui3CurrentWindowId&&pg.id===ui3CurrentPageId?' active':'');card.textContent=pg.name||('ページ'+(i+1));if(!ui3TestMode&&ui3EditorWindowBodyEditingId&&pg.id!==ui3CurrentPageId)card.style.opacity='.45';let timer=null,longPressed=false;card.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;timer=setTimeout(()=>{longPressed=true;ui3OpenPageContextMenu(pg,card);},500);});['pointerup','pointercancel','pointerleave'].forEach(ev=>card.addEventListener(ev,()=>{if(timer){clearTimeout(timer);timer=null;}}));card.onclick=()=>{if(longPressed){longPressed=false;return;}ui3ClosePageContextMenu();ui3SwitchPage(pg.id);};{const oc=card.onclick;let dy0=null,acted=false;card.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});card.addEventListener('pointercancel',()=>{dy0=null;});card.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(longPressed||mv>10)return;acted=true;oc();});card.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(card);});const add=document.createElement('button');add.className='ui3-page-card';add.innerHTML='<strong>＋</strong><span>新規ページ</span>';add.onclick=()=>{ui3SavePageSnapshot();const id=ui3CreatePage('');ui3SwitchPage(id);};{const oc=add.onclick;let dy0=null,acted=false;add.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});add.addEventListener('pointercancel',()=>{dy0=null;});add.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(mv>10)return;acted=true;oc();});add.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(add);}
 function ui3CardLabels(name,place){const wrap=document.createElement('div');wrap.className='ui3-card-labels';const nm=document.createElement('div');nm.className='ui3-card-name';nm.textContent=name;const pl=document.createElement('div');pl.className='ui3-card-place';pl.textContent=place;wrap.append(nm,pl);return wrap;}
@@ -983,10 +983,10 @@ let ui3LinkMenuEl=null;
 function ui3CloseLinkMenu(){if(ui3LinkMenuEl){ui3LinkMenuEl.remove();ui3LinkMenuEl=null;}}
 function ui3ShowLinkMenu(x,y,onDelete){ui3CloseLinkMenu();const m=document.createElement('div');m.className='ui3-link-context-menu';const b=document.createElement('button');b.type='button';b.textContent='リンクを削除';b.onclick=()=>{ui3CloseLinkMenu();onDelete();};m.appendChild(b);m.style.left=Math.max(4,Math.min(x,(window.innerWidth||360)-170))+'px';m.style.top=Math.max(4,Math.min(y,(window.innerHeight||640)-70))+'px';document.body.appendChild(m);ui3LinkMenuEl=m;setTimeout(()=>{document.addEventListener('pointerdown',function h(e){if(!m.contains(e.target)){ui3CloseLinkMenu();document.removeEventListener('pointerdown',h);}});},0);}
 function ui3AttachLinkCardLongPress(card,unlink){let t=null;card.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY;if(t)clearTimeout(t);t=setTimeout(()=>{t=null;ui3ShowLinkMenu(x,y,unlink);},500);});['pointerup','pointerleave','pointercancel'].forEach(ev=>card.addEventListener(ev,()=>{if(t){clearTimeout(t);t=null;}}));}
-function ui3UnlinkEntry(entry,kind){const arr=entry.arr;if(!arr)return;const idxs=new Set(entry.members.map(m=>arr.indexOf(m)).filter(i=>i>=0));if(!idxs.size)return;const apply=a=>{if(!a)return;idxs.forEach(i=>{const o=a[i];if(o){o.gui=false;if(kind==='page')delete o.targetPageId;else delete o.windowId;}});};apply(arr);if(kind==='page'){if(!ui3CurrentWindowId&&entry.pageObj&&entry.pageObj.id===ui3CurrentPageId)apply(items);}else if(entry.ownerWindow){if(ui3CurrentWindowId===entry.ownerWindow.id)apply(items);}else if(entry.ownerPage){if(!ui3CurrentWindowId&&entry.ownerPage.id===ui3CurrentPageId)apply(items);}saveHistory();redraw();}
+function ui3UnlinkEntry(entry,kind){const arr=entry.arr;if(!arr)return;const idxs=new Set(entry.members.map(m=>arr.indexOf(m)).filter(i=>i>=0));if(!idxs.size)return;const apply=a=>{if(!a)return;idxs.forEach(i=>{const o=a[i];if(o){if(kind==='page'){o.gui=false;delete o.targetPageId;}else{delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}}});};apply(arr);if(kind==='page'){if(!ui3CurrentWindowId&&entry.pageObj&&entry.pageObj.id===ui3CurrentPageId)apply(items);}else if(entry.ownerWindow){if(ui3CurrentWindowId===entry.ownerWindow.id)apply(items);}else if(entry.ownerPage){if(!ui3CurrentWindowId&&entry.ownerPage.id===ui3CurrentPageId)apply(items);}saveHistory();redraw();}
 function ui3RenderIncomingLinks(){const list=document.getElementById('ui3IncomingLinks');list.innerHTML='';ui3SavePageSnapshot();const incoming=[];ui3Pages.forEach(pg=>{const seen=new Set();(pg.data?.items||[]).forEach(o=>{if(o.gui!==true||o.targetPageId!==ui3CurrentPageId)return;const key=o.groupId?'group:'+o.groupId:'item:'+((pg.data.items.indexOf(o)));if(seen.has(key))return;seen.add(key);const members=o.groupId?(pg.data.items||[]).filter(m=>m.groupId===o.groupId):[o];incoming.push({page:pg.name,pageObj:pg,arr:pg.data.items,obj:o,members,isGroup:!!o.groupId});});});ui3Windows.forEach(wn=>{const seen=new Set();(wn.data?.items||[]).forEach(o=>{if(o.gui!==true||o.targetPageId!==ui3CurrentPageId)return;const key=o.groupId?'group:'+o.groupId:'item:'+((wn.data.items.indexOf(o)));if(seen.has(key))return;seen.add(key);const members=o.groupId?(wn.data.items||[]).filter(m=>m.groupId===o.groupId):[o];incoming.push({page:'ウィンドウ：'+(wn.name||'ウィンドウ'),pageObj:null,arr:wn.data.items,obj:o,members,isGroup:!!o.groupId});});});incoming.forEach(entry=>{const card=document.createElement('div');card.className='ui3-link-card';const img=document.createElement('div');img.className='ui3-thumb';if(entry.obj.type==='image'&&entry.obj.src){img.style.backgroundImage='url('+entry.obj.src+')';img.style.backgroundSize='contain';img.style.backgroundRepeat='no-repeat';img.style.backgroundPosition='center';}else{img.style.background=entry.obj.fill||'#d8d8d8';}card.append(img,ui3CardLabels((entry.obj.name||entry.obj.type||'オブジェクト')+(entry.isGroup?'（グループ）':''),entry.page));ui3AttachLinkCardLongPress(card,()=>{ui3UnlinkEntry(entry,'page');ui3RenderIncomingLinks();});list.appendChild(card);});const add=document.createElement('button');add.className='ui3-link-card';add.innerHTML='<strong style="font-size:24px">＋</strong><span>追加</span>';add.onclick=ui3OpenLinkPicker;list.appendChild(add);}
 function ui3OpenLinkPicker(){const grid=document.getElementById('ui3PickerGrid');grid.innerHTML='';ui3SavePageSnapshot();const candidates=[];ui3Pages.forEach(pg=>{const seen=new Set();(pg.data?.items||[]).forEach((obj,i)=>{const key=obj.groupId?'group:'+obj.groupId:'item:'+i;if(seen.has(key))return;seen.add(key);const members=obj.groupId?(pg.data.items||[]).filter(m=>m.groupId===obj.groupId):[obj];candidates.push({place:pg.name,obj,index:i,members,isGroup:!!obj.groupId});});});ui3Windows.forEach(wn=>{const seen=new Set();(wn.data?.items||[]).forEach((obj,i)=>{if(obj.windowBody)return;const key=obj.groupId?'group:'+obj.groupId:'item:'+i;if(seen.has(key))return;seen.add(key);const members=obj.groupId?(wn.data.items||[]).filter(m=>m.groupId===obj.groupId):[obj];candidates.push({place:'ウィンドウ：'+(wn.name||'ウィンドウ'),obj,index:i,members,isGroup:!!obj.groupId});});});candidates.forEach(({place,obj,index,members,isGroup})=>{const card=document.createElement('button');card.className='ui3-picker-card';const thumb=document.createElement('div');thumb.className='ui3-thumb';if(obj.type==='image'&&obj.src){thumb.style.backgroundImage='url('+obj.src+')';thumb.style.backgroundSize='contain';thumb.style.backgroundRepeat='no-repeat';thumb.style.backgroundPosition='center';}else{thumb.style.background=obj.fill||'#d8d8d8';}card.append(thumb,ui3CardLabels((obj.name||('図形・画像 '+(index+1)))+(isGroup?'（グループ）':''),place));card.onclick=()=>{members.forEach(m=>{m.gui=true;m.targetPageId=ui3CurrentPageId;delete m.windowId;delete m.windowGui;});saveHistory();document.getElementById('ui3PickerPanel').hidden=true;ui3RenderIncomingLinks();redraw();};grid.appendChild(card);});document.getElementById('ui3PickerPanel').hidden=false;}
-function ui3RenderWindowTriggers(){const list=document.getElementById('ui3IncomingLinks');list.innerHTML='';ui3SavePageSnapshot();const wid=ui3CurrentWindowId;const incoming=[];const scan=(arr,place,owner)=>{const seen=new Set();(arr||[]).forEach(o=>{if(o.gui!==true||o.windowId!==wid)return;const key=o.groupId?'group:'+o.groupId:'item:'+(arr.indexOf(o));if(seen.has(key))return;seen.add(key);const members=o.groupId?(arr||[]).filter(m=>m.groupId===o.groupId):[o];incoming.push({place,arr,obj:o,members,isGroup:!!o.groupId,ownerPage:owner&&owner.page,ownerWindow:owner&&owner.win});});};ui3Pages.forEach(pg=>scan(pg.data?.items,pg.name,{page:pg}));ui3Windows.forEach(wn=>{if(wn.id!==wid)scan(wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),{win:wn});});incoming.forEach(entry=>{const card=document.createElement('div');card.className='ui3-link-card';const img=document.createElement('div');img.className='ui3-thumb';if(entry.obj.type==='image'&&entry.obj.src){img.style.backgroundImage='url('+entry.obj.src+')';img.style.backgroundSize='contain';img.style.backgroundRepeat='no-repeat';img.style.backgroundPosition='center';}else{img.style.background=entry.obj.fill||'#d8d8d8';}card.append(img,ui3CardLabels((entry.obj.name||entry.obj.type||'オブジェクト')+(entry.isGroup?'（グループ）':''),entry.place));ui3AttachLinkCardLongPress(card,()=>{ui3UnlinkEntry(entry,'window');ui3RenderWindowTriggers();});list.appendChild(card);});const add=document.createElement('button');add.className='ui3-link-card';add.innerHTML='<strong style="font-size:24px">＋</strong><span>追加</span>';add.onclick=ui3OpenWindowTriggerPicker;list.appendChild(add);} function ui3OpenWindowTriggerPicker(){const grid=document.getElementById('ui3PickerGrid');grid.innerHTML='';ui3SavePageSnapshot();const wid=ui3CurrentWindowId;const candidates=[];const scan=(arr,place,page)=>{const seen=new Set();(arr||[]).forEach((obj,i)=>{if(obj.windowBody)return;const key=obj.groupId?'group:'+obj.groupId:'item:'+i;if(seen.has(key))return;seen.add(key);const members=obj.groupId?(arr||[]).filter(m=>m.groupId===obj.groupId):[obj];candidates.push({place,page:page||null,obj,index:i,members,isGroup:!!obj.groupId});});};ui3Pages.forEach(pg=>scan(pg.data?.items,pg.name,pg));ui3Windows.forEach(wn=>{if(wn.id!==wid)scan(wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),null);});candidates.forEach(({place,page,obj,index,members,isGroup})=>{const card=document.createElement('button');card.className='ui3-picker-card';const thumb=document.createElement('div');thumb.className='ui3-thumb';if(obj.type==='image'&&obj.src){thumb.style.backgroundImage='url('+obj.src+')';thumb.style.backgroundSize='contain';thumb.style.backgroundRepeat='no-repeat';thumb.style.backgroundPosition='center';}else{thumb.style.background=obj.fill||'#d8d8d8';}card.append(thumb,ui3CardLabels((obj.name||('図形・画像 '+(index+1)))+(isGroup?'（グループ）':''),place));card.onclick=()=>{members.forEach(m=>{if(typeof ui3LinkWindowTrigger==='function')ui3LinkWindowTrigger(m,wid,page);else{m.gui=true;m.windowGui=true;m.windowId=wid;delete m.targetPageId;}});saveHistory();document.getElementById('ui3PickerPanel').hidden=true;ui3RenderWindowTriggers();redraw();};grid.appendChild(card);});document.getElementById('ui3PickerPanel').hidden=false;}
+function ui3RenderWindowTriggers(){const list=document.getElementById('ui3IncomingLinks');list.innerHTML='';ui3SavePageSnapshot();const wid=ui3CurrentWindowId||ui3EditorWindowBodyEditingId;const incoming=[];const scan=(arr,place,owner)=>{const seen=new Set();(arr||[]).forEach(o=>{if(o.gui!==true||o.windowId!==wid)return;const key=o.groupId?'group:'+o.groupId:'item:'+(arr.indexOf(o));if(seen.has(key))return;seen.add(key);const members=o.groupId?(arr||[]).filter(m=>m.groupId===o.groupId):[o];incoming.push({place,arr,obj:o,members,isGroup:!!o.groupId,ownerPage:owner&&owner.page,ownerWindow:owner&&owner.win});});};ui3Pages.forEach(pg=>scan(pg.data?.items,pg.name,{page:pg}));ui3Windows.forEach(wn=>{if(wn.id!==wid)scan(wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),{win:wn});});incoming.forEach(entry=>{const card=document.createElement('div');card.className='ui3-link-card';const img=document.createElement('div');img.className='ui3-thumb';if(entry.obj.type==='image'&&entry.obj.src){img.style.backgroundImage='url('+entry.obj.src+')';img.style.backgroundSize='contain';img.style.backgroundRepeat='no-repeat';img.style.backgroundPosition='center';}else{img.style.background=entry.obj.fill||'#d8d8d8';}card.append(img,ui3CardLabels((entry.obj.name||entry.obj.type||'オブジェクト')+(entry.isGroup?'（グループ）':''),entry.place));ui3AttachLinkCardLongPress(card,()=>{ui3UnlinkEntry(entry,'window');ui3RenderWindowTriggers();});list.appendChild(card);});const add=document.createElement('button');add.className='ui3-link-card';add.innerHTML='<strong style="font-size:24px">＋</strong><span>追加</span>';add.onclick=ui3OpenWindowTriggerPicker;list.appendChild(add);} function ui3OpenWindowTriggerPicker(){const grid=document.getElementById('ui3PickerGrid');grid.innerHTML='';ui3SavePageSnapshot();const wid=ui3CurrentWindowId;const candidates=[];const scan=(arr,place,page)=>{const seen=new Set();(arr||[]).forEach((obj,i)=>{if(obj.windowBody)return;const key=obj.groupId?'group:'+obj.groupId:'item:'+i;if(seen.has(key))return;seen.add(key);const members=obj.groupId?(arr||[]).filter(m=>m.groupId===obj.groupId):[obj];candidates.push({place,page:page||null,obj,index:i,members,isGroup:!!obj.groupId});});};ui3Pages.forEach(pg=>scan(pg.data?.items,pg.name,pg));ui3Windows.forEach(wn=>{if(wn.id!==wid)scan(wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),null);});candidates.forEach(({place,page,obj,index,members,isGroup})=>{const card=document.createElement('button');card.className='ui3-picker-card';const thumb=document.createElement('div');thumb.className='ui3-thumb';if(obj.type==='image'&&obj.src){thumb.style.backgroundImage='url('+obj.src+')';thumb.style.backgroundSize='contain';thumb.style.backgroundRepeat='no-repeat';thumb.style.backgroundPosition='center';}else{thumb.style.background=obj.fill||'#d8d8d8';}card.append(thumb,ui3CardLabels((obj.name||('図形・画像 '+(index+1)))+(isGroup?'（グループ）':''),place));card.onclick=()=>{members.forEach(m=>{if(typeof ui3LinkWindowTrigger==='function')ui3LinkWindowTrigger(m,wid,page);else{m.gui=true;m.windowGui=true;m.windowId=wid;delete m.targetPageId;}});saveHistory();document.getElementById('ui3PickerPanel').hidden=true;ui3RenderWindowTriggers();redraw();};grid.appendChild(card);});document.getElementById('ui3PickerPanel').hidden=false;}
 let ui3ScreenTransitionBusy=false;
   function ui3SetScreen(mode){
     const projectScreen=document.getElementById('projectScreen');
@@ -1099,7 +1099,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
         const touchingSelected=(()=>{const gf=ui3GroupFrame();if(gf.th){const q=ui3RotAround(gf.px,gf.py,p,-gf.th);return q.x>=gf.rect.x&&q.x<=gf.rect.x+gf.rect.w&&q.y>=gf.rect.y&&q.y<=gf.rect.y+gf.rect.h;}const b=groupBounds(selectedItems);return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;})();
         if(touchingSelected){
           drag={mode:'groupMove',originItems:selectedItems.map(o=>({item:o,x:o.x,y:o.y})),pointer:p,moved:false,item:hit};
-          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){longPressTriggered=true;drag=null;showObjectMenu(e.clientX,e.clientY);redraw();}},520);
+          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){if(ui3TestMode)return;longPressTriggered=true;drag=null;showObjectMenu(e.clientX,e.clientY);redraw();}},520);
           redraw();return;
         }
       }
@@ -1108,7 +1108,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
         // Selection commits on release (fixed154); a drag draws the band.
         ui3PendingSelect={hit:hit,locked:true,cx:e.clientX,cy:e.clientY};
         drag=null;start={x:p.x,y:p.y};preview={type:'selectionRect',x:p.x,y:p.y,w:0,h:0};
-        longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){longPressTriggered=true;ui3PendingSelect=null;start=null;preview=null;selected=hit;selectedItems=[];showObjectMenu(e.clientX,e.clientY);redraw();}},520);
+        longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){if(ui3TestMode)return;longPressTriggered=true;ui3PendingSelect=null;start=null;preview=null;selected=hit;selectedItems=[];showObjectMenu(e.clientX,e.clientY);redraw();}},520);
         redraw();return;
       }
       if(hit&&!hit.locked){const members=groupMembers(hit).filter(o=>!o.locked);
@@ -1118,10 +1118,10 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
           // release, drag draws the rubber band over stacked shapes
           ui3PendingSelect={hit:hit,members:members,cx:e.clientX,cy:e.clientY};
           drag=null;start={x:p.x,y:p.y};preview={type:'selectionRect',x:p.x,y:p.y,w:0,h:0};
-          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){longPressTriggered=true;ui3PendingSelect=null;start=null;preview=null;syncSelection(members);showObjectMenu(e.clientX,e.clientY);redraw();}},520);
+          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){if(ui3TestMode)return;longPressTriggered=true;ui3PendingSelect=null;start=null;preview=null;syncSelection(members);showObjectMenu(e.clientX,e.clientY);redraw();}},520);
         }else{
           syncSelection(members);if(members.length>1){drag={mode:'groupMove',originItems:members.map(o=>({item:o,x:o.x,y:o.y})),pointer:p,moved:false,item:hit};}else drag={mode:'move',origin:{x:hit.x,y:hit.y},pointer:p,item:hit,moved:false};
-          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){longPressTriggered=true;drag=null;showObjectMenu(e.clientX,e.clientY);redraw();}},520);
+          longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){if(ui3TestMode)return;longPressTriggered=true;drag=null;showObjectMenu(e.clientX,e.clientY);redraw();}},520);
         }
       }else{
         // グループのガイド枠内の空白もグループ操作領域として扱う。
@@ -1154,7 +1154,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
   // C-1. 履歴スナップショット生成・復元
   // 履歴の複製ルールをここに集約。画面状態そのものは変更しない。
   // ------------------------------------------------------------
-  function cloneItems(){return items.map(o=>{const c={...o};if(o.points)c.points=o.points.map(q=>({...q}));if(o.cropPoly)c.cropPoly=o.cropPoly.map(q=>({...q}));if(o.textCols)c.textCols=o.textCols.slice();return c;});}
+  function cloneItems(){return items.map(o=>ui3DeepCopyItem(o));}
   function ui3SnapClone(v){if(v===null||typeof v!=='object')return (typeof v==='number'&&!Number.isFinite(v))?null:v;if(Array.isArray(v))return v.map(ui3SnapClone);const o={};for(const k in v){const val=v[k];if(val===undefined||typeof val==='function')continue;o[k]=ui3SnapClone(val);}return o;}
   function saveHistory(){ui3WinCacheEpoch++;ui3SavePageSnapshot();const snap={project:ui3SnapClone({pages:ui3Pages,windows:ui3Windows,currentPageId:ui3CurrentPageId,currentWindowId:ui3CurrentWindowId,canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()}),aspectW:document.getElementById('aspectW').value,aspectH:document.getElementById('aspectH').value};if(historyIndex<history.length-1)history=history.slice(0,historyIndex+1);history.push(snap);if(history.length>40)history.shift();historyIndex=history.length-1;updateHistoryButtons();persistProject();}
   async function restoreHistory(index){if(index<0||index>=history.length)return;ui3WinCacheEpoch++;const snap=history[index];historyIndex=index;ui3Pages=(snap.project.pages||[]).map(pg=>({...pg,data:pg.data||{items:[]}}));ui3Windows=(snap.project.windows||[]).map(w=>({...w,data:w.data||{items:[]}}));ui3CurrentPageId=snap.project.currentPageId||ui3Pages[0]?.id;ui3CurrentWindowId=snap.project.currentWindowId||null;const cw=ui3CurrentWindowId?ui3Windows.find(x=>x.id===ui3CurrentWindowId):null;const pg=ui3Pages.find(x=>x.id===ui3CurrentPageId);if(cw){await loadUi3PageData(cw.data||{});}else{if(pg){await loadUi3PageData(pg.data||{});}else{await loadUi3PageData(snap.project);}}selected=null;selectedItems=[];if(snap.aspectW!==undefined)document.getElementById('aspectW').value=snap.aspectW;if(snap.aspectH!==undefined)document.getElementById('aspectH').value=snap.aspectH;applyPan();setZoom(zoom);ui3RenumberPages();redraw();ui3RenderPageList();ui3RenderWindowList();ui3UpdateCurrentPageLabel();updateHistoryButtons();persistProject();}
@@ -1384,16 +1384,16 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
     if(Number(d.item.angle)){const _th=Number(d.item.angle)*Math.PI/180,_cs=Math.cos(_th),_sn=Math.sin(_th),_ax=h.includes('e')?0:h.includes('w')?o.w:o.w/2,_ay=h.includes('s')?0:h.includes('n')?o.h:o.h/2,_c0x=ui3RotCenter(o).x,_c0y=ui3RotCenter(o).y,_a0x=o.x+_ax,_a0y=o.y+_ay,_w0x=_c0x+(_a0x-_c0x)*_cs-(_a0y-_c0y)*_sn,_w0y=_c0y+(_a0x-_c0x)*_sn+(_a0y-_c0y)*_cs,_a1x=d.item.x+(o.w?_ax/o.w*d.item.w:0),_a1y=d.item.y+(o.h?_ay/o.h*d.item.h:0),_c1x=ui3RotCenter(d.item).x,_c1y=ui3RotCenter(d.item).y,_w1x=_c1x+(_a1x-_c1x)*_cs-(_a1y-_c1y)*_sn,_w1y=_c1y+(_a1x-_c1x)*_sn+(_a1y-_c1y)*_cs;d.item.x+=_w0x-_w1x;d.item.y+=_w0y-_w1y;}
     guides={x:gx===null?[]:[gx],y:gy===null?[]:[gy]};
   }
-  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
+  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!ui3TestMode&&!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
   window.addEventListener('pointerup',endPointer);
   function cancelPointer(e){
     ui3PendingSelect=null;
     if(!pointerMapHasId(e.pointerId))return;
     if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}
     if(gestureSnapshot){
-      items=gestureSnapshot.items.map(o=>({...o}));
+      items=gestureSnapshot.items.map(o=>ui3DeepCopyItem(o));
       bgColor=gestureSnapshot.bgColor;bgGrad=ui3GradNorm(gestureSnapshot.bgGrad);
-      bgImages=gestureSnapshot.bgImages.map(o=>({...o}));
+      bgImages=gestureSnapshot.bgImages.map(o=>ui3DeepCopyItem(o));
       bgImage=gestureSnapshot.bgImageIndex>=0?bgImages[gestureSnapshot.bgImageIndex]||null:null;
       selected=items[gestureSnapshot.selectedIndex]||null;
       selectedItems=gestureSnapshot.selectedItemIndices.map(i=>items[i]).filter(Boolean);
@@ -1422,7 +1422,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
       acts.append(delB,cpB);if(list._openItem===item)acts.classList.add('open');row.appendChild(acts);
       acts.addEventListener('pointerdown',e=>{e.stopPropagation();});
       delB.addEventListener('click',e=>{e.stopPropagation();const members=(item.groupId?groupMembers(item):[item]).filter(o=>items.includes(o)&&!o.locked);if(!members.length)return;items=items.filter(o=>!members.includes(o));members.forEach(o=>{if(o.windowBody&&o.windowId)ui3DeleteWindowRegistration(o.windowId,false);});if(selected&&members.includes(selected)){selected=null;selectedItems=[];}saveHistory();redraw();refreshLayerList();});
-      cpB.addEventListener('click',e=>{e.stopPropagation();const members=(item.groupId?groupMembers(item):[item]).filter(o=>items.includes(o)&&!o.locked);if(!members.length)return;const gid=item.groupId?'group_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8):undefined;const copies=members.map(o=>{const c={...o,locked:false,groupId:gid,x:o.x+24,y:o.y+24};if(o.points)c.points=o.points.map(q=>({...q}));if(o.cropPoly)c.cropPoly=o.cropPoly.map(q=>({...q}));if(o.textCols)c.textCols=o.textCols.slice();items.push(c);return c;});syncSelection(copies);saveHistory();redraw();refreshLayerList();});
+      cpB.addEventListener('click',e=>{e.stopPropagation();const members=(item.groupId?groupMembers(item):[item]).filter(o=>items.includes(o)&&!o.locked);if(!members.length)return;ui3CopyItemsToCanvas(members);});
       let active=null,ui3Pending=null,ui3HoldTimer=0;
       function ui3RowDragStart(){
         const p=ui3Pending;if(!p)return;
@@ -1628,7 +1628,7 @@ document.getElementById('guiWindowAction').onclick=ui3CreateWindowFromSelection;
 
 const ui3LinksBtn=document.getElementById('ui3LinksBtn'),ui3LinkPanel=document.getElementById('ui3LinkPanel'),ui3PickerPanel=document.getElementById('ui3PickerPanel');
 function ui3CloseLinkPanels(){ui3LinkPanel.hidden=true;ui3PickerPanel.hidden=true;}
-ui3LinksBtn.onclick=()=>{if(!ui3LinkPanel.hidden){ui3CloseLinkPanels();return;}ui3SavePageSnapshot();if(ui3CurrentWindowId){document.getElementById('ui3LinkPanelTitle').textContent='このウィンドウを開くボタン';ui3RenderWindowTriggers();}else{document.getElementById('ui3LinkPanelTitle').textContent='このページへのリンク（GUI化済み）';ui3RenderIncomingLinks();}ui3LinkPanel.hidden=false;};
+ui3LinksBtn.onclick=()=>{if(!ui3LinkPanel.hidden){ui3CloseLinkPanels();return;}ui3SavePageSnapshot();if(ui3CurrentWindowId||ui3EditorWindowBodyEditingId){document.getElementById('ui3LinkPanelTitle').textContent='このウィンドウを開くボタン';ui3RenderWindowTriggers();}else{document.getElementById('ui3LinkPanelTitle').textContent='このページへのリンク（GUI化済み）';ui3RenderIncomingLinks();}ui3LinkPanel.hidden=false;};
 document.addEventListener('pointerdown',e=>{if(!ui3LinkPanel.hidden&&!e.target.closest('#ui3LinkPanel')&&!e.target.closest('#ui3PickerPanel')&&!e.target.closest('#ui3LinksBtn'))ui3CloseLinkPanels();});
 
   
@@ -1685,7 +1685,7 @@ window.addEventListener('pointerup',e=>{if(!ui3TestPointers.size)return;ui3TestP
   function ui3MyListLoad(){try{const ls=localStorage.getItem(MYLIST_KEY);if(ls)ui3MyList=JSON.parse(ls)||[];}catch(e){ui3MyList=[];}
     const pull=tries=>{if(ui3MyListDirty)return;if(ui3IdbReady){ui3IdbGet(MYLIST_KEY,v=>{if(v&&!ui3MyListDirty){try{ui3MyList=JSON.parse(v)||[];ui3MyListRender();}catch(e){}}});return;}if(tries>0)setTimeout(()=>pull(tries-1),700);};
     setTimeout(()=>pull(6),700);}
-  function ui3MyListClean(o){const q={...o};if(o.grad){const ng=ui3GradNorm(o.grad);if(ng)q.grad=ng;else delete q.grad;}if(o.type==='image'){q.src=ui3EncFor(o);delete q.image;delete q._imgCache;delete q._imgCacheW;delete q._imgCacheH;delete q._enc;delete q._encImg;}return q;}
+  function ui3MyListClean(o){const q=ui3DeepCopyItem(o);if(o.grad){const ng=ui3GradNorm(o.grad);if(ng)q.grad=ng;else delete q.grad;}if(o.type==='image'){q.src=ui3EncFor(o);delete q.image;delete q._imgCache;delete q._imgCacheW;delete q._imgCacheH;delete q._enc;delete q._encImg;}return q;}
   function ui3MyListDisplayName(en){return (en.name&&en.name.trim())?en.name.trim():(en.cat||'図形');}
   function ui3MyListThumb(liveItems){try{
     const bx=Math.min(...liveItems.map(o=>o.x)),by=Math.min(...liveItems.map(o=>o.y));
@@ -1791,12 +1791,12 @@ window.addEventListener('pointerup',e=>{if(!ui3TestPointers.size)return;ui3TestP
   const ui3MyListOrigSetScreen=ui3SetScreen;ui3SetScreen=function(mode){ui3MyListOrigSetScreen(mode);if(mode==='projects')ui3MyListShow(false);};
   const ui3MyListOrigRedraw=redraw;redraw=function(){ui3MyListOrigRedraw();if(ui3TestMode&&ui3MyListOpen)ui3MyListShow(false);};
 
-document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.length?selectedItems:(selected?[selected]:[]),copies=[],groupMap=new Map();for(const o of targets){if(!items.includes(o)||o.locked)continue;let gid=undefined;if(o.groupId){if(!groupMap.has(o.groupId))groupMap.set(o.groupId,'group_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8));gid=groupMap.get(o.groupId);}const copy={...o,locked:false,groupId:gid,x:o.x+24,y:o.y+24};if(o.points)copy.points=o.points.map(q=>({...q}));if(o.cropPoly)copy.cropPoly=o.cropPoly.map(q=>({...q}));if(o.textCols)copy.textCols=o.textCols.slice();items.push(copy);copies.push(copy);}if(copies.length){syncSelection(copies);saveHistory();redraw();}hideObjectMenu();};
+document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);ui3CopyItemsToCanvas(targets);hideObjectMenu();};
   document.getElementById('lockItemBtn').onclick=()=>{const baseTargets=selectedItems.length?selectedItems:(selected?[selected]:[]);const targets=[...new Set(baseTargets.flatMap(o=>o.groupId?groupMembers(o):[o]))].filter(o=>items.includes(o));const shouldUnlock=targets.some(o=>o.locked);for(const o of targets)o.locked=!shouldUnlock;syncSelection(targets.filter(o=>!o.locked));saveHistory();redraw();refreshLayerList();hideObjectMenu();};
   document.getElementById('deleteItemBtn').onclick=()=>{const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);const deletable=targets.filter(o=>items.includes(o)&&!o.locked);if(!deletable.length){hideObjectMenu();return;}items=items.filter(o=>!deletable.includes(o));deletable.forEach(o=>{if(o.windowBody&&o.windowId)ui3DeleteWindowRegistration(o.windowId,false);});selected=null;selectedItems=[];hideObjectMenu();saveHistory();redraw();refreshLayerList();};
   
   document.addEventListener('pointerdown',e=>{const menu=document.getElementById('objectMenu');if(menu.style.display==='block'&&!e.target.closest('#objectMenu')&&!e.target.closest('#guiSubMenu')){hideObjectMenu();e.stopPropagation();}},true);
-  canvas.addEventListener('contextmenu',e=>{const p=point(e),hit=itemAt(p);if(hit){e.preventDefault();selected=hit;showObjectMenu(e.clientX,e.clientY);redraw();}});
+  canvas.addEventListener('contextmenu',e=>{if(ui3TestMode){e.preventDefault();return;}const p=point(e),hit=itemAt(p);if(hit){e.preventDefault();selected=hit;showObjectMenu(e.clientX,e.clientY);redraw();}});
   document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
   document.getElementById('imageInput').onchange=async()=>{
     const input=document.getElementById('imageInput');const files=[...(input.files||[])];input.value='';
@@ -2023,7 +2023,7 @@ document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.
         fi.value='';return;
       }
       if(!Array.isArray(data.items))throw Error();
-      const loaded=[];for(const raw of data.items){const o={...raw};if(o.grad){const ng4=ui3GradNorm(o.grad);if(ng4)o.grad=ng4;else delete o.grad;}if(o.initialW==null)o.initialW=o.w;if(o.initialH==null)o.initialH=o.h;if(o.type==='image'){o.image=await loadImage(o.src);if(!o.image)throw Error();if(o.src){o._enc=o.src;o._encImg=o.image;}}loaded.push(o);}
+      const loaded=[];for(const raw of data.items){const o=ui3DeepCopyItem(raw);if(o.grad){const ng4=ui3GradNorm(o.grad);if(ng4)o.grad=ng4;else delete o.grad;}if(o.initialW==null)o.initialW=o.w;if(o.initialH==null)o.initialH=o.h;if(o.type==='image'){o.image=await loadImage(o.src);if(!o.image)throw Error();if(o.src){o._enc=o.src;o._encImg=o.image;}}loaded.push(o);}
       items=loaded;selected=null;selectedItems=[];bgColor=data.bgColor||'#ffffff';bgGrad=ui3GradNorm(data.bgGrad);bgImages=[];
       const savedBgImages=data.bgImages||(data.bgImage?[data.bgImage]:[]);
       for(const rawBg of savedBgImages){if(!rawBg?.src)continue;const img=await loadImage(rawBg.src);if(img)bgImages.push({image:img,src:rawBg.src,_enc:rawBg.src,_encImg:img,x:Number(rawBg.x??0),y:Number(rawBg.y??0),w:Number(rawBg.w??ui3LW),h:Number(rawBg.h??ui3LH),initialW:Number(rawBg.initialW??img.naturalWidth??img.width),initialH:Number(rawBg.initialH??img.naturalHeight??img.height),opacity:Number(rawBg.opacity??100),_bg:true,name:rawBg.name||undefined,angle:Number(rawBg.angle)||0,dashPx:Number(rawBg.dashPx)||0,dashColor:rawBg.dashColor||undefined,dashType:rawBg.dashType||undefined,rounding:Number(rawBg.rounding)||0,crop:rawBg.crop||undefined,cropPoly:rawBg.cropPoly||undefined});}
@@ -3936,7 +3936,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.4 (fixed154) is replaced by the build script.
+// v1.5 (fixed155) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4009,7 +4009,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.4 (fixed154))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.5 (fixed155))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4070,6 +4070,15 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.5',[
+      'プロジェクト複製で、コピーするページ・ウィンドウ・スクロールを選べるようになりました。',
+      'ウィンドウ本体を長押し→「保存」で、内部のパーツごとマイリストに保存できるようになりました。追加すると内部のパーツやGUIボタンも一緒に作られます。',
+      '動作テスト中に長押ししても選択されなくなりました。',
+      'ウィンドウを削除しても、トリガーは画面遷移GUIにならずウィンドウGUIのまま残るようになりました。',
+      'ウィンドウ本体の編集中に「リンク先」から指定したボタンが、正しくウィンドウGUIになるようになりました。',
+      'リンク先の追加とプロジェクト保存が、ページ・ウィンドウ・スクロールに分かれた一覧になりました。プロジェクト保存では保存する内容も選べます。',
+      'コピーしたパーツ同士が連動してしまう不具合を直しました。コピーは個別に編集できます。'
+    ]],
     ['v1.4',[
       'カラーコード入力で色が変わるようになりました（#なしの入力にも対応）。',
       '文字入力中はマイリストなどのパネルが隠れるようになりました。',
@@ -4566,7 +4575,7 @@ function ui3SyncBodyFillFromBg(){
 // every input mode (text edit, numeric compact, colour mode).
 (function(){
   const st=document.createElement('style');st.id='ui3-fixed154-style';
-  const panels='#ui3MyListStrip,#layerPanel,#bgLayerPanel,#ui3LinkPanel,#ui3PickerPanel,#ui3ScrollPanel,#objectMenu,#guiSubMenu';
+  const panels='#ui3MyListStrip,#layerPanel,#bgLayerPanel,#ui3LinkPanel,#ui3PickerPanel,#ui3ScrollPanel,#objectMenu,#guiSubMenu,#ui3SubsetOverlay';
   const modes=['ui3-chrome-hidden','ui3-text-chrome','ui3-input-compact','ui3-input-compact-lite','ui3-color-mode'];
   st.textContent=modes.map(m=>panels.split(',').map(p=>'body.'+m+' '+p).join(',')).join(',')+'{display:none!important}';
   document.head.appendChild(st);
@@ -4604,7 +4613,10 @@ function ui3EnsureWindowBodyOnPage(wid,page){
   if(arr.some(o=>o.windowBody&&o.windowId===wid)){win.sourcePageId=page.id;return true;}
   const found=ui3FindWindowBody(wid);
   let body;
-  if(found&&found.item){
+  if(win._bodyTemplate){
+    body=JSON.parse(JSON.stringify(win._bodyTemplate));
+    delete body.id;
+  }else if(found&&found.item){
     body=JSON.parse(JSON.stringify(found.item));
     delete body.id;
   }else{
@@ -4820,6 +4832,690 @@ function ui3TextCarryShape(src,x,y){
     };
   }
 })();
+
+// ---------- fixed155 (v1.5): Shion's 7-item list (2026-12-25) ----------
+// (1) project duplicate with content picker, (2) window My List round
+// trip, (3) no test-mode long-press selection (core patches),
+// (4) window deletion keeps window gui (core patches + unlink here),
+// (5) body-editing link target is a real window gui, (6) sectioned
+// link picker + project-save picker, (7) deep copies everywhere.
+
+// ---- item 7: deep copy helpers ----
+function ui3DeepCopyItem(o){
+  if(o===null||typeof o!=='object')return o;
+  if(Array.isArray(o))return o.map(ui3DeepCopyItem);
+  const c={};
+  for(const k of Object.keys(o)){
+    if(k==='image'||k==='_encImg'){c[k]=o[k];continue;}
+    const v=o[k];
+    if(typeof v==='function')continue;
+    c[k]=ui3DeepCopyItem(v);
+  }
+  return c;
+}
+function ui3NewId(prefix){
+  return prefix+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
+}
+// Give every item in one host array a fresh id; scroll members and
+// groups follow. Returns old-id -> new-id map for that host.
+function ui3RemapHostItemIds(arr){
+  const idMap=new Map(),groupMap=new Map();
+  for(const o of arr||[]){
+    const nid=ui3NewId('it');
+    if(o.id)idMap.set(o.id,nid);
+    o.id=nid;
+    if(o.groupId){
+      if(!groupMap.has(o.groupId))groupMap.set(o.groupId,ui3NewId('group'));
+      o.groupId=groupMap.get(o.groupId);
+    }
+    for(const d of o.descs||[])if(d&&d.id)d.id=ui3NewId('desc');
+    for(const f of o.descFolders||[])if(f&&f.id)f.id=ui3NewId('folder');
+  }
+  for(const o of arr||[]){
+    if(o.scroll&&Array.isArray(o.scroll.members))
+      o.scroll.members=o.scroll.members.map(id=>idMap.get(id)).filter(Boolean);
+  }
+  return idMap;
+}
+// Copy selected live items onto the canvas, fully independent:
+// nested data deep-copied, ids fresh, scroll members cloned with the
+// frame, a window body gets its own cloned window registration.
+function ui3CopyItemsToCanvas(targets){
+  const src=(targets||[]).filter(o=>items.includes(o)&&!o.locked);
+  if(!src.length)return [];
+  const groupMap=new Map(),idMap=new Map(),copies=[],extra=[];
+  const cloneOne=o=>{
+    const c=ui3DeepCopyItem(o);
+    c.locked=false;c.x=(Number(o.x)||0)+24;c.y=(Number(o.y)||0)+24;
+    if(o.groupId){
+      if(!groupMap.has(o.groupId))groupMap.set(o.groupId,ui3NewId('group'));
+      c.groupId=groupMap.get(o.groupId);
+    }
+    const nid=ui3NewId('it');
+    if(o.id)idMap.set(o.id,nid);
+    c.id=nid;
+    for(const d of c.descs||[])if(d&&d.id)d.id=ui3NewId('desc');
+    for(const f of c.descFolders||[])if(f&&f.id)f.id=ui3NewId('folder');
+    return c;
+  };
+  for(const o of src){
+    const c=cloneOne(o);
+    if(c.windowBody&&c.windowId){
+      const w=ui3Windows.find(x=>x.id===c.windowId);
+      if(w){
+        const nw=JSON.parse(JSON.stringify(w));
+        nw.id=ui3NewId('window');
+        nw.name=(w.name||'ウィンドウ')+'(複製)';
+        nw.sourcePageId=ui3CurrentWindowId?null:ui3CurrentPageId;
+        nw.sourceWindowId=ui3CurrentWindowId||null;
+        nw.sourceItemId=null;
+        if(nw.data)ui3RemapHostItemIds(nw.data.items||[]);
+        // self-references inside the cloned window follow the clone
+        for(const io of (nw.data&&nw.data.items)||[])
+          if(io.windowId===w.id)io.windowId=nw.id;
+        ui3Windows.push(nw);
+        c.windowId=nw.id;
+      }else{delete c.windowBody;delete c.windowId;}
+    }
+    copies.push(c);
+  }
+  // scroll members: remap to copies when included, clone otherwise
+  src.forEach((o,i)=>{
+    const c=copies[i];
+    if(o.scroll&&Array.isArray(o.scroll.members)){
+      const memIds=[];
+      for(const mid of o.scroll.members){
+        if(idMap.has(mid)){memIds.push(idMap.get(mid));continue;}
+        const m=items.find(x=>x.id===mid);
+        if(!m)continue;
+        const mc=cloneOne(m);
+        extra.push(mc);memIds.push(mc.id);
+      }
+      c.scroll.members=memIds;
+    }
+  });
+  for(const c of copies)items.push(c);
+  for(const c of extra)items.push(c);
+  syncSelection(copies);
+  saveHistory();redraw();
+  if(typeof refreshLayerList==='function')refreshLayerList();
+  if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+  return copies;
+}
+
+// ---- shared sectioned picker (items 1 + 6, Shion's JSON design) ----
+// Top bar (select-all / confirm / close), then ページ / ウィンドウ /
+// スクロール sections, each with its own scrollable thumbnail grid.
+// Entries show thumbnail + name (+ place), checkbox at top right in
+// checkbox mode; tap-to-pick mode has no checkboxes.
+function ui3ThumbCanvas(data,onlyItems,frame){
+  const cv=document.createElement('canvas');cv.width=168;cv.height=104;
+  cv.style.cssText='width:100%;height:64px;object-fit:cover;border-radius:6px;background:#fff;display:block';
+  try{
+    const g=cv.getContext('2d');
+    const list=onlyItems||(data&&data.items)||[];
+    let bx=0,by=0,bw=1280,bh=720;
+    if(frame){bx=frame.x;by=frame.y;bw=Math.max(1,frame.w);bh=Math.max(1,frame.h);}
+    else if(data&&data.canvas){bw=Math.max(1,data.canvas.width||1280);bh=Math.max(1,data.canvas.height||720);}
+    g.fillStyle=(data&&data.bgColor)||'#ffffff';g.fillRect(0,0,168,104);
+    const sc=Math.min(168/bw,104/bh);
+    g.save();g.translate((168-bw*sc)/2-bx*sc,(104-bh*sc)/2-by*sc);g.scale(sc,sc);
+    for(const o of list){
+      if(!o||o.windowBody&&!frame)continue;
+      const x=Number(o.x)||0,y=Number(o.y)||0,w=Math.max(1,Number(o.w)||10),h=Math.max(1,Number(o.h)||10);
+      if(o.type==='image'&&(o.src||o.origSrc)){
+        const img=new Image();
+        img.onload=()=>{try{g.drawImage(img,x,y,w,h);}catch(e){}};
+        img.src=o.src||o.origSrc;
+        g.fillStyle='#bbb';g.fillRect(x,y,w,h);
+      }else{
+        let fill=(typeof o.fill==='string'&&o.fill&&o.fill!=='transparent')?o.fill:null;
+        if(!fill&&o.grad&&Array.isArray(o.grad.stops)&&o.grad.stops.length)fill=o.grad.stops[0].color;
+        g.fillStyle=fill||'#d9d9d9';
+        if(o.type==='shape'&&o.shape==='circle'){
+          g.beginPath();g.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);g.fill();
+        }else g.fillRect(x,y,w,h);
+      }
+      if(o.text){
+        g.fillStyle=o.textColor||'#222';
+        g.font='bold '+Math.max(10,Math.min(48,Number(o.fontSize)||24))+'px sans-serif';
+        g.fillText(String(o.text).split('\n')[0],x+4,y+Math.min(h-4,34),Math.max(10,w-8));
+      }
+      if(o.scroll&&!o.windowBody){
+        g.strokeStyle='#e08a00';g.lineWidth=Math.max(2,3/sc);
+        g.setLineDash([8/sc,6/sc]);g.strokeRect(x,y,w,h);g.setLineDash([]);
+      }
+    }
+    g.restore();
+  }catch(e){}
+  return cv;
+}
+function ui3OpenSectionPicker(opts){
+  const old=document.getElementById('ui3SubsetOverlay');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id='ui3SubsetOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#000a;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:min(560px,100%);height:min(88dvh,760px);background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+  const bar=document.createElement('div');
+  bar.style.cssText='display:flex;align-items:center;gap:10px;flex:none';
+  const title=document.createElement('strong');title.textContent=opts.title||'選択';
+  title.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  bar.appendChild(title);
+  let allCheck=null;
+  if(opts.checkboxes){
+    const lab=document.createElement('label');
+    lab.style.cssText='display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap';
+    allCheck=document.createElement('input');allCheck.type='checkbox';allCheck.checked=true;
+    allCheck.style.cssText='width:22px;height:22px';
+    lab.append(allCheck,document.createTextNode('全ての項目'));
+    bar.appendChild(lab);
+  }
+  let confirmBtn=null;
+  if(opts.confirmLabel){
+    confirmBtn=document.createElement('button');confirmBtn.type='button';
+    confirmBtn.textContent=opts.confirmLabel;
+    confirmBtn.style.cssText='padding:8px 18px;border-radius:8px;background:#2a5a8a;color:#fff;border:1px solid #6aa6d8;font-size:15px';
+    bar.appendChild(confirmBtn);
+  }
+  const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='閉じる';
+  closeBtn.style.cssText='padding:8px 14px;border-radius:8px;font-size:15px';
+  closeBtn.onclick=()=>overlay.remove();
+  bar.appendChild(closeBtn);
+  panel.appendChild(bar);
+  const sectionChecks=[];
+  const syncAll=()=>{
+    if(!allCheck)return;
+    const boxes=sectionChecks.flatMap(s=>s.boxes);
+    const on=boxes.filter(b=>b.checked).length;
+    allCheck.checked=boxes.length>0&&on===boxes.length;
+    allCheck.indeterminate=on>0&&on<boxes.length;
+    for(const s of sectionChecks){
+      const son=s.boxes.filter(b=>b.checked).length;
+      s.head.checked=s.boxes.length>0&&son===s.boxes.length;
+      s.head.indeterminate=son>0&&son<s.boxes.length;
+    }
+    if(confirmBtn)confirmBtn.disabled=!boxes.some(b=>b.checked);
+  };
+  for(const sec of opts.sections){
+    const head=document.createElement('div');
+    head.style.cssText='display:flex;align-items:center;gap:8px;flex:none;margin-top:2px';
+    const lab=document.createElement('strong');lab.textContent=sec.label;
+    head.appendChild(lab);
+    const boxes=[];
+    if(opts.checkboxes){
+      const allLab=document.createElement('label');
+      allLab.style.cssText='display:flex;align-items:center;gap:4px;font-size:12px;color:#ccc;margin-left:auto';
+      const headCheck=document.createElement('input');headCheck.type='checkbox';headCheck.checked=true;
+      headCheck.style.cssText='width:20px;height:20px';
+      allLab.append(headCheck,document.createTextNode('全ての'+sec.label));
+      head.appendChild(allLab);
+      sectionChecks.push({head:headCheck,boxes});
+      headCheck.addEventListener('change',()=>{
+        for(const b of boxes)b.checked=headCheck.checked;
+        syncAll();
+      });
+    }
+    panel.appendChild(head);
+    const grid=document.createElement('div');
+    grid.style.cssText='flex:1;min-height:64px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;align-content:start;padding:2px;overscroll-behavior:contain';
+    if(!sec.entries.length){
+      const none=document.createElement('div');none.textContent='（ありません）';
+      none.style.cssText='color:#999;font-size:13px;padding:8px';
+      grid.appendChild(none);
+    }
+    for(const en of sec.entries){
+      const cell=document.createElement('div');
+      cell.setAttribute('data-ui3-entry',en.key||'');
+      cell.style.cssText='position:relative;background:#38383c;border:1px solid #5a5a5e;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;box-sizing:border-box';
+      cell.appendChild(en.thumb);
+      const nm=document.createElement('div');nm.textContent=en.name;
+      nm.style.cssText='font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      cell.appendChild(nm);
+      if(en.sub){
+        const sb=document.createElement('div');sb.textContent=en.sub;
+        sb.style.cssText='font-size:11px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        cell.appendChild(sb);
+      }
+      if(opts.checkboxes){
+        const cb=document.createElement('input');cb.type='checkbox';cb.checked=en.checked!==false;
+        cb.style.cssText='position:absolute;top:4px;right:4px;width:24px;height:24px;z-index:2';
+        cb.addEventListener('click',e=>e.stopPropagation());
+        cb.addEventListener('change',syncAll);
+        cell.appendChild(cb);
+        boxes.push(cb);
+        en._check=cb;
+        cell.addEventListener('click',()=>{cb.checked=!cb.checked;syncAll();});
+      }else{
+        cell.addEventListener('click',()=>{overlay.remove();if(en.onPick)en.onPick();});
+      }
+      grid.appendChild(cell);
+    }
+    panel.appendChild(grid);
+  }
+  if(allCheck)allCheck.addEventListener('change',()=>{
+    for(const s of sectionChecks)for(const b of s.boxes)b.checked=allCheck.checked;
+    syncAll();
+  });
+  if(confirmBtn)confirmBtn.onclick=()=>{
+    const sel={};
+    for(const sec of opts.sections)
+      sel[sec.key]=sec.entries.filter(en=>en._check&&en._check.checked).map(en=>en.key);
+    overlay.remove();
+    if(opts.onConfirm)opts.onConfirm(sel);
+  };
+  overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)overlay.remove();});
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  syncAll();
+  return overlay;
+}
+
+// ---- items 1+6: subset of a project (duplicate / project save) ----
+// Scroll entries are shape frames; a window's own scroll rides with
+// the window selection. Unselected references are unlinked, never
+// left dangling; every id is remapped.
+function ui3CollectScrollFrames(pd){
+  const out=[];
+  const scan=(arr,hostKind,hostId,hostName)=>{
+    for(const o of arr||[]){
+      if(o&&o.scroll&&!o.windowBody&&o.id)
+        out.push({frame:o,hostKind,hostId,hostName,
+          members:(arr||[]).filter(m=>(o.scroll.members||[]).includes(m.id))});
+    }
+  };
+  for(const pg of pd.pages||[])scan(pg.data&&pg.data.items,'page',pg.id,pg.name);
+  for(const w of pd.windows||[])scan(w.data&&w.data.items,'window',w.id,w.name);
+  return out;
+}
+function ui3SubsetSections(pd){
+  const frames=ui3CollectScrollFrames(pd);
+  return [
+    {key:'pages',label:'ページ',entries:(pd.pages||[]).map(pg=>({
+      key:pg.id,name:pg.name||'ページ',thumb:ui3ThumbCanvas(pg.data)}))},
+    {key:'windows',label:'ウィンドウ',entries:(pd.windows||[]).map(w=>({
+      key:w.id,name:w.name||'ウィンドウ',thumb:ui3ThumbCanvas(w.data)}))},
+    {key:'scrolls',label:'スクロール',entries:frames.map(f=>({
+      key:f.frame.id,name:f.frame.name||'スクロール画面',
+      sub:(f.hostKind==='page'?'':'ウィンドウ：')+(f.hostName||''),
+      thumb:ui3ThumbCanvas(null,[f.frame,...f.members],f.frame)}))}
+  ];
+}
+function ui3BuildSubsetProject(pd,sel){
+  const src=JSON.parse(JSON.stringify(pd||{}));
+  const selPages=new Set(sel.pages||[]),selWins=new Set(sel.windows||[]),
+        selScrolls=new Set(sel.scrolls||[]);
+  const frames=ui3CollectScrollFrames(src);
+  const frameById=new Map(frames.map(f=>[f.frame.id,f]));
+  const pageMap=new Map(),winMap=new Map();
+  const pages=[],windows=[];
+  const stripUnselectedScrolls=(arr)=>{
+    const drop=new Set();
+    for(const o of arr||[]){
+      if(o&&o.scroll&&!o.windowBody&&o.id&&!selScrolls.has(o.id)){
+        drop.add(o.id);
+        for(const mid of o.scroll.members||[])drop.add(mid);
+      }
+    }
+    // a member of a selected frame survives even if also listed elsewhere
+    for(const o of arr||[])
+      if(o&&o.scroll&&selScrolls.has(o.id))
+        for(const mid of o.scroll.members||[])drop.delete(mid);
+    return (arr||[]).filter(o=>!drop.has(o.id));
+  };
+  for(const pg of src.pages||[]){
+    if(!selPages.has(pg.id))continue;
+    const np=JSON.parse(JSON.stringify(pg));
+    np.id=ui3NewId('page');pageMap.set(pg.id,np.id);
+    np.data=np.data||{items:[]};
+    np.data.items=stripUnselectedScrolls(np.data.items||[]);
+    pages.push(np);
+  }
+  for(const w of src.windows||[]){
+    if(!selWins.has(w.id))continue;
+    const nw=JSON.parse(JSON.stringify(w));
+    nw.id=ui3NewId('window');winMap.set(w.id,nw.id);
+    nw.data=nw.data||{items:[]};
+    nw.data.items=stripUnselectedScrolls(nw.data.items||[]);
+    windows.push(nw);
+  }
+  // selected scrolls whose host was not selected get their own page
+  for(const fid of selScrolls){
+    const f=frameById.get(fid);
+    if(!f)continue;
+    const hostKept=f.hostKind==='page'?selPages.has(f.hostId):selWins.has(f.hostId);
+    if(hostKept)continue;
+    const hostData=f.hostKind==='page'
+      ?(src.pages.find(p=>p.id===f.hostId)||{}).data
+      :(src.windows.find(w=>w.id===f.hostId)||{}).data;
+    const np={id:ui3NewId('page'),name:f.frame.name||'スクロール画面',desc:'',descs:[],descFolders:[],
+      data:{canvas:(hostData&&hostData.canvas)||{width:1280,height:720},
+        bgColor:(hostData&&hostData.bgColor)||'#ffffff',bgGrad:null,bgImages:[],bgImage:null,
+        items:JSON.parse(JSON.stringify([f.frame,...f.members]))}};
+    pages.push(np);
+  }
+  if(!pages.length){
+    pages.push({id:ui3NewId('page'),name:'ページ1',desc:'',descs:[],descFolders:[],
+      data:{canvas:{width:1280,height:720},bgColor:'#ffffff',bgGrad:null,bgImages:[],bgImage:null,items:[]}});
+  }
+  // body templates for windows whose body sat on an unselected host
+  const bodyOf=new Map();
+  const scanBodies=arr=>{for(const o of arr||[])if(o&&o.windowBody&&o.windowId&&!bodyOf.has(o.windowId))bodyOf.set(o.windowId,o);};
+  for(const pg of src.pages||[])scanBodies(pg.data&&pg.data.items);
+  for(const w of src.windows||[])scanBodies(w.data&&w.data.items);
+  const hosts=[...pages.map(p=>p.data),...windows.map(w=>w.data)];
+  for(const d of hosts)ui3RemapHostItemIds(d.items||[]);
+  const fixRefs=arr=>{
+    for(const o of arr||[]){
+      if(o.targetPageId){
+        if(pageMap.has(o.targetPageId))o.targetPageId=pageMap.get(o.targetPageId);
+        else delete o.targetPageId;
+      }
+      if(o.windowId){
+        if(winMap.has(o.windowId))o.windowId=winMap.get(o.windowId);
+        else if(o.windowBody){delete o.windowBody;delete o.windowId;}
+        else{delete o.windowId;if(o.gui)o.windowGui=true;}
+      }
+    }
+  };
+  for(const d of hosts)fixRefs(d.items||[]);
+  for(const w of windows){
+    const origId=[...winMap.entries()].find(([,v])=>v===w.id)?.[0];
+    w.sourcePageId=w.sourcePageId&&pageMap.has(w.sourcePageId)?pageMap.get(w.sourcePageId):null;
+    w.sourceWindowId=w.sourceWindowId&&winMap.has(w.sourceWindowId)?winMap.get(w.sourceWindowId):null;
+    w.sourceItemId=null;
+    const hasBody=hosts.some(d=>(d.items||[]).some(o=>o.windowBody&&o.windowId===w.id));
+    if(!hasBody&&origId&&bodyOf.has(origId)){
+      const t=JSON.parse(JSON.stringify(bodyOf.get(origId)));
+      t.windowBody=true;t.windowId=w.id;t.gui=false;delete t.id;
+      w._bodyTemplate=t;
+    }
+  }
+  const first=pages[0];
+  return {
+    desc:src.desc||'',descs:src.descs||[],descFolders:src.descFolders||[],
+    palette:src.palette,pages,windows,currentPageId:first.id,
+    canvas:(first.data&&first.data.canvas)||{width:1280,height:720},
+    bgColor:(first.data&&first.data.bgColor)||'#ffffff',
+    bgGrad:(first.data&&first.data.bgGrad)||null,
+    bgImages:(first.data&&first.data.bgImages)||[],
+    bgImage:(first.data&&first.data.bgImage)||null,
+    items:(first.data&&first.data.items)||[]
+  };
+}
+function ui3OpenProjectDuplicatePicker(p){
+  if(!p)return;
+  const pd=p.data||{};
+  ui3OpenSectionPicker({
+    title:'プロジェクト複製：'+(p.name||''),checkboxes:true,confirmLabel:'複製',
+    sections:ui3SubsetSections(pd),
+    onConfirm:sel=>{
+      const c={id:Date.now().toString()+Math.random().toString(36).slice(2),
+        name:(p.name||'作品')+' コピー',data:ui3BuildSubsetProject(pd,sel)};
+      projects.push(c);persistProjects();renderProjects();
+    }
+  });
+}
+// project save: same picker, choose what goes into the JSON
+(function(){
+  const jb=document.getElementById('jsonBtn');
+  if(!jb)return;
+  jb.onclick=()=>{
+    const pd=getProjectData();
+    const projName=(projects.find(x=>x.id===activeProjectId)||{}).name||'';
+    ui3OpenSectionPicker({
+      title:'プロジェクト保存',checkboxes:true,confirmLabel:'保存',
+      sections:ui3SubsetSections(pd),
+      onConfirm:sel=>{
+        const sub=ui3BuildSubsetProject(pd,sel);
+        currentProjectJson=JSON.stringify({version:4,app:'ui-design-tool-3',name:projName,
+          desc:sub.desc||'',descs:sub.descs||[],descFolders:sub.descFolders||[],
+          pages:sub.pages,windows:sub.windows,currentPageId:sub.currentPageId,
+          canvas:sub.canvas,bgColor:sub.bgColor,bgGrad:sub.bgGrad||null,
+          bgImages:sub.bgImages,bgImage:sub.bgImage,items:sub.items},null,2);
+        const area=document.getElementById('jsonCodeArea');
+        const panel=document.getElementById('jsonPanel');
+        if(area)area.value=currentProjectJson;
+        if(panel)panel.style.display='flex';
+      }
+    });
+  };
+})();
+
+// ---- item 6: sectioned link picker (tap to link) ----
+// Candidates resolve to LIVE items for the current context and stored
+// data for others, so applying a link is never overwritten by the
+// next snapshot (the old picker mutated snapshot copies).
+function ui3LinkCandidates(excludeWindowId){
+  ui3SavePageSnapshot();
+  const secs={page:[],window:[],scroll:[]};
+  const scan=(arr,place,page)=>{
+    const memberIds=new Set();
+    for(const o of arr||[])
+      if(o&&o.scroll&&!o.windowBody)
+        for(const mid of o.scroll.members||[])memberIds.add(mid);
+    const seen=new Set();
+    (arr||[]).forEach((obj,i)=>{
+      if(!obj||obj.windowBody)return;
+      const key=obj.groupId?'group:'+obj.groupId:'item:'+i;
+      if(seen.has(key))return;seen.add(key);
+      const members=obj.groupId?(arr||[]).filter(m=>m.groupId===obj.groupId):[obj];
+      const inScroll=members.some(m=>memberIds.has(m.id));
+      const kind=inScroll?'scroll':(page?'page':'window');
+      secs[kind].push({obj,members,place,page:page||null,index:i,
+        isGroup:!!obj.groupId});
+    });
+  };
+  for(const pg of ui3Pages){
+    const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;
+    scan(cur?items:(pg.data&&pg.data.items),pg.name,pg);
+  }
+  for(const wn of ui3Windows){
+    if(excludeWindowId&&wn.id===excludeWindowId)continue;
+    const cur=ui3CurrentWindowId===wn.id;
+    scan(cur?items:(wn.data&&wn.data.items),'ウィンドウ：'+(wn.name||'ウィンドウ'),null);
+  }
+  return secs;
+}
+function ui3OpenLinkPicker155(mode){
+  const wid=mode==='window'
+    ?(ui3CurrentWindowId||ui3EditorWindowBodyEditingId):null;
+  if(mode==='window'&&!wid)return;
+  const secs=ui3LinkCandidates(mode==='window'?wid:null);
+  const mkEntries=list=>list.map(c=>({
+    key:'cand',name:(c.obj.name||('図形・画像 '+(c.index+1)))+(c.isGroup?'（グループ）':''),
+    sub:c.place,thumb:ui3ThumbCanvas(null,[c.obj],c.obj),
+    onPick:()=>{
+      if(mode==='window'){
+        for(const m of c.members)ui3LinkWindowTrigger(m,wid,c.page);
+        saveHistory();redraw();
+        if(typeof ui3RenderWindowTriggers==='function')ui3RenderWindowTriggers();
+      }else{
+        for(const m of c.members){
+          m.gui=true;m.targetPageId=ui3CurrentPageId;
+          delete m.windowId;delete m.windowGui;
+        }
+        saveHistory();redraw();
+        if(typeof ui3RenderIncomingLinks==='function')ui3RenderIncomingLinks();
+      }
+    }
+  }));
+  const oldPanel=document.getElementById('ui3PickerPanel');
+  if(oldPanel)oldPanel.hidden=true;
+  ui3OpenSectionPicker({
+    title:mode==='window'?'リンクするオブジェクトを選択':'リンクするオブジェクトを選択',
+    checkboxes:false,confirmLabel:null,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',entries:mkEntries(secs.window)},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+}
+ui3OpenLinkPicker=function(){ui3OpenLinkPicker155('page');};
+ui3OpenWindowTriggerPicker=function(){ui3OpenLinkPicker155('window');};
+
+// ---- item 2: window save / place through My List ----
+function ui3CleanDataItems(arr){
+  return (arr||[]).map(o=>{
+    const q=ui3MyListClean(o);
+    return q;
+  });
+}
+function ui3CollectReferencedWindows(win){
+  const out=[],seen=new Set([win.id]);
+  const queue=[win];
+  while(queue.length){
+    const w=queue.shift();
+    for(const o of (w.data&&w.data.items)||[]){
+      if(o&&o.windowId&&!seen.has(o.windowId)){
+        const ref=ui3Windows.find(x=>x.id===o.windowId);
+        if(ref){seen.add(ref.id);out.push(ref);queue.push(ref);}
+      }
+    }
+  }
+  return out;
+}
+function ui3SerializeWindow(w){
+  const c=JSON.parse(JSON.stringify({
+    id:w.id,name:w.name,desc:w.desc||'',descs:w.descs||[],descFolders:w.descFolders||[],
+    shapeWindow:!!w.shapeWindow,
+    data:{canvas:(w.data&&w.data.canvas)||{width:1280,height:720},
+      bgColor:(w.data&&w.data.bgColor)||'#ffffff',
+      bgGrad:(w.data&&w.data.bgGrad)||null,
+      scroll:(w.data&&w.data.scroll)||undefined,
+      bgImages:(w.data&&w.data.bgImages)||[],
+      bgImage:(w.data&&w.data.bgImage)||null,
+      items:[]}}));
+  c.data.items=ui3CleanDataItems((w.data&&w.data.items)||[]);
+  // image payloads: keep encoded src, drop live elements
+  c.data.items=JSON.parse(JSON.stringify(c.data.items,(k,v)=>k==='image'||k==='_encImg'?undefined:v));
+  if(!c.data.scroll)delete c.data.scroll;
+  return c;
+}
+ui3MyListSaveFromSelection=function(){
+  const base=selectedItems.length?selectedItems:(selected?[selected]:[]);
+  const targets=[...new Set(base.flatMap(o=>o.groupId?groupMembers(o):[o]))]
+    .filter(o=>items.includes(o));
+  if(!targets.length)return;
+  // a window body saves AS a window, internal parts included
+  const body=targets.length===1&&targets[0].windowBody&&targets[0].windowId?targets[0]:null;
+  const win=body?ui3Windows.find(w=>w.id===body.windowId):null;
+  if(body&&win){
+    ui3SavePageSnapshot();
+    const liveWin=ui3Windows.find(w=>w.id===win.id)||win;
+    const entry={
+      id:ui3NewId('ml'),kind:'window',cat:'ウィンドウ',
+      name:liveWin.name||'ウィンドウ',w:body.w,h:body.h,
+      body:JSON.parse(JSON.stringify(ui3MyListClean(body),
+        (k,v)=>k==='image'||k==='_encImg'?undefined:v)),
+      window:ui3SerializeWindow(liveWin),
+      windows:ui3CollectReferencedWindows(liveWin).map(ui3SerializeWindow),
+      items:[],thumb:ui3MyListThumb([body])
+    };
+    ui3MyList.push(entry);ui3MyListPersist();ui3MyListRender();
+    return;
+  }
+  // general save: scroll frames bring their members along
+  const withMembers=[...targets];
+  for(const t of targets){
+    if(t.scroll&&Array.isArray(t.scroll.members))
+      for(const mid of t.scroll.members){
+        const m=items.find(x=>x.id===mid);
+        if(m&&!withMembers.includes(m))withMembers.push(m);
+      }
+  }
+  const cleaned=withMembers.map(o=>{
+    const q=ui3MyListClean(o);
+    if(q.windowBody){delete q.windowBody;delete q.windowId;}
+    return q;
+  });
+  const bx=Math.min(...cleaned.map(o=>o.x)),by=Math.min(...cleaned.map(o=>o.y));
+  const bw=Math.max(...cleaned.map(o=>o.x+o.w))-bx,
+        bh=Math.max(...cleaned.map(o=>o.y+o.h))-by;
+  const rel=cleaned.map(q=>Object.assign(ui3DeepCopyItem(q),{x:q.x-bx,y:q.y-by}));
+  const named=base.find(o=>o.name&&o.name.trim());
+  const entry={id:ui3NewId('ml'),name:named?named.name.trim():'',
+    cat:(targets.length>1||targets[0].groupId)?'グループ'
+      :(targets[0].scroll?'スクロール':(targets[0].type==='image'?'画像':'図形')),
+    w:bw,h:bh,items:JSON.parse(JSON.stringify(rel,
+      (k,v)=>k==='image'||k==='_encImg'?undefined:v)),
+    thumb:ui3MyListThumb(targets)};
+  ui3MyList.push(entry);ui3MyListPersist();ui3MyListRender();
+};
+function ui3PlaceWindowEntry(entry,cx,cy){
+  const regs=[entry.window,...(entry.windows||[])].filter(Boolean);
+  const idMap=new Map();
+  const created=[];
+  for(const r of regs){
+    const nw=JSON.parse(JSON.stringify(r));
+    nw.id=ui3NewId('window');idMap.set(r.id,nw.id);
+    nw.sourcePageId=ui3CurrentWindowId?null:ui3CurrentPageId;
+    nw.sourceWindowId=ui3CurrentWindowId||null;
+    nw.sourceItemId=null;
+    nw.data=nw.data||{items:[]};
+    ui3RemapHostItemIds(nw.data.items||[]);
+    created.push(nw);
+  }
+  for(const nw of created){
+    for(const o of nw.data.items||[]){
+      if(o.windowId){
+        if(idMap.has(o.windowId))o.windowId=idMap.get(o.windowId);
+        else if(o.windowBody){delete o.windowBody;delete o.windowId;}
+        else{delete o.windowId;if(o.gui)o.windowGui=true;}
+      }
+      if(o.targetPageId&&!ui3Pages.some(p=>p.id===o.targetPageId))
+        delete o.targetPageId;
+      if(o.type==='image'&&o.src){
+        const img=new Image();o.image=img;o._enc=o.src;o._encImg=img;
+        img.onload=()=>redraw();img.src=o.src;
+      }
+    }
+    ui3Windows.push(nw);
+  }
+  const main=created[0];
+  const body=ui3DeepCopyItem(entry.body||{type:'rect',w:400,h:300,fill:'#888888'});
+  body.windowBody=true;body.windowId=main.id;body.gui=false;body.locked=false;
+  body.id=ui3NewId('it');
+  body.x=Math.round(cx-(Number(body.w)||400)/2);
+  body.y=Math.round(cy-(Number(body.h)||300)/2);
+  if(body.type==='image'&&body.src){
+    const img=new Image();body.image=img;body._enc=body.src;body._encImg=img;
+    img.onload=()=>redraw();img.src=body.src;
+  }
+  items.push(body);
+  syncSelection([body]);
+  saveHistory();redraw();
+  if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+  if(typeof ui3ScrollRenderList==='function')try{ui3ScrollRenderList();}catch(e){}
+  if(typeof refreshLayerList==='function')refreshLayerList();
+}
+ui3MyListPlace=function(entry,cx,cy){
+  if(entry&&entry.kind==='window'&&entry.window){ui3PlaceWindowEntry(entry,cx,cy);return;}
+  const hasScroll=(entry.items||[]).some(q=>q.scroll);
+  const gid=entry.items.length>1&&!hasScroll?ui3NewId('group'):null;
+  const dx=cx-entry.w/2,dy=cy-entry.h/2,placed=[];
+  const clones=(entry.items||[]).map(q=>JSON.parse(JSON.stringify(q)));
+  ui3RemapHostItemIds(clones);
+  for(const c of clones){
+    c.x=(Number(c.x)||0)+dx;c.y=(Number(c.y)||0)+dy;
+    if(c.grad){const ng=ui3GradNorm(c.grad);if(ng)c.grad=ng;else delete c.grad;}
+    c.locked=false;
+    if(gid&&!c.scroll)c.groupId=gid;
+    else if(!gid)delete c.groupId;
+    if(c.windowBody){delete c.windowBody;delete c.windowId;}
+    else if(c.windowId&&!ui3Windows.some(w=>w.id===c.windowId)){
+      delete c.windowId;if(c.gui)c.windowGui=true;
+    }
+    if(c.targetPageId&&!ui3Pages.some(p=>p.id===c.targetPageId))
+      delete c.targetPageId;
+    if(c.type==='image'&&c.src){
+      const img=new Image();c.image=img;c._enc=c.src;c._encImg=img;
+      img.onload=()=>redraw();img.src=c.src;
+    }
+    items.push(c);placed.push(c);
+  }
+  if(placed.length){syncSelection(placed);saveHistory();redraw();refreshLayerList();}
+};
 
 })();
 </script>
