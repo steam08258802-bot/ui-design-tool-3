@@ -839,7 +839,7 @@ function ui3OpenPageContextMenu(pg,card){ui3ClosePageContextMenu();const m=docum
 function ui3ShapeWindowOf(item){if(!item||!item.windowBody||!item.windowId)return null;const w=ui3Windows.find(x=>x.id===item.windowId);return (w&&w.shapeWindow)?w:null;}
 function ui3FindWindowBody(wid){for(const pg of ui3Pages){const it=(pg.data?.items||[]).find(o=>o.windowBody&&o.windowId===wid);if(it)return{item:it,page:pg};}for(const wn of ui3Windows){if(wn.id===wid)continue;const it=(wn.data?.items||[]).find(o=>o.windowBody&&o.windowId===wid);if(it)return{item:it,win:wn};}return null;}
 function ui3HideWindowBody(wid){if(wid&&!ui3EditorWindowBodyHiddenId.includes(wid))ui3EditorWindowBodyHiddenId.push(wid);}function ui3UnhideWindowBody(wid){ui3EditorWindowBodyHiddenId=ui3EditorWindowBodyHiddenId.filter(x=>x!==wid);}
-function ui3PlaceWindowBody(trigger){const wid=trigger&&trigger.windowId;const win=ui3Windows.find(w=>w.id===wid);if(!win)return false;ui3SavePageSnapshot();if(ui3FindWindowBody(wid))return true;const pg=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];if(!pg||!pg.data)return false;const cv=pg.data.canvas||{};const pw=Math.max(1,Number(cv.width)||1280),ph=Math.max(1,Number(cv.height)||720);const body={type:'rect',x:Math.max(0,Math.round((pw-640)/2)),y:Math.max(0,Math.round((ph-360)/2)),w:Math.min(640,pw),h:Math.min(360,ph),fill:'#888888',gui:false,windowBody:true,windowId:wid,dashPx:2,dashColor:'#000000',dashType:'solid'};if(!Array.isArray(pg.data.items))pg.data.items=[];pg.data.items.push(body);win.sourcePageId=pg.id;if(!ui3CurrentWindowId&&ui3CurrentPageId===pg.id)items.push({...body});saveHistory();redraw();return true;}
+function ui3PlaceWindowBody(trigger){const wid=trigger&&trigger.windowId;const win=ui3Windows.find(w=>w.id===wid);if(!win)return false;ui3SavePageSnapshot();if(ui3FindWindowBody(wid))return true;const pg=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];if(!pg||!pg.data)return false;const cv=pg.data.canvas||{};const pw=Math.max(1,Number(cv.width)||1280),ph=Math.max(1,Number(cv.height)||720);const _cv156=(win.data&&win.data.canvas)||{},_cw156=Math.max(1,Number(_cv156.width)||640),_ch156=Math.max(1,Number(_cv156.height)||360),_s156=Math.min(640/_cw156,360/_ch156,pw/_cw156,ph/_ch156),_bw156=Math.max(1,Math.round(_cw156*_s156)),_bh156=Math.max(1,Math.round(_ch156*_s156));const body={type:'rect',x:Math.max(0,Math.round((pw-_bw156)/2)),y:Math.max(0,Math.round((ph-_bh156)/2)),w:_bw156,h:_bh156,fill:'#888888',gui:false,windowBody:true,windowId:wid,dashPx:2,dashColor:'#000000',dashType:'solid'};if(!Array.isArray(pg.data.items))pg.data.items=[];pg.data.items.push(body);win.sourcePageId=pg.id;if(!ui3CurrentWindowId&&ui3CurrentPageId===pg.id)items.push({...body});saveHistory();redraw();return true;}
 async function ui3GoToWindowBody(wid){ui3UnhideWindowBody(wid);ui3SavePageSnapshot();const found=ui3FindWindowBody(wid);if(!found)return false;if(found.page){if(ui3CurrentWindowId||ui3CurrentPageId!==found.page.id)await ui3SwitchPage(found.page.id);}else if(ui3CurrentWindowId!==found.win.id){await ui3SwitchWindow(found.win.id);}const live=items.find(o=>o.windowBody&&o.windowId===wid);if(live){ui3UnhideWindowBody(wid);selected=live;selectedItems=[live];ui3EditorWindowBodyEditingId=wid;document.getElementById('ui3WindowPanel').hidden=false;document.getElementById('ui3PagePanel').hidden=true;}redraw();return !!live;}
 function ui3DeleteWindowRegistration(wid,keepShape){ui3Windows=ui3Windows.filter(x=>x.id!==wid);const clean=d=>{if(d?.items)d.items.forEach(o=>{if(o.windowId===wid){if(o.windowBody){if(keepShape){if(o.winAppliedFill&&o.fill===o.winAppliedFill){o.fill=o.winPrevFill;if(Array.isArray(o.winPrevDash)){o.dashPx=o.winPrevDash[0];o.dashColor=o.winPrevDash[1];o.dashType=o.winPrevDash[2];}}delete o.winAppliedFill;delete o.winPrevFill;delete o.winPrevDash;delete o.windowBody;delete o.windowId;}}else{delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}}});};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>clean(x.data));clean({items});if(ui3EditorWindowBodyEditingId===wid){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(wid);}}
 function ui3OpenShapeTriggerPicker(wid){const win=ui3Windows.find(w=>w.id===wid);if(!win)return;ui3SavePageSnapshot();const overlay=document.createElement('div');overlay.id='ui3ShapeTriggerOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#0009;display:flex;align-items:center;justify-content:center;padding:12px;';const panel=document.createElement('div');panel.style.cssText='width:min(420px,100%);max-height:75dvh;overflow:hidden;background:#262626;border:1px solid #777;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';const title=document.createElement('strong');title.textContent='トリガーを選択：'+(win.name||'ウィンドウ');const note=document.createElement('div');note.style.cssText='font-size:12px;color:#bbb;';note.textContent='タップでトリガー設定／解除。全ページ・全ウィンドウの図形から選べます。トリガーが1つもない状態で閉じると、ウィンドウ化は取り消されます。';const list=document.createElement('div');list.style.cssText='display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;flex:1;';const close=document.createElement('button');close.type='button';close.style.cssText='flex:none;position:sticky;bottom:0;';close.textContent='閉じる';const countTriggers=()=>{let n=0;const scan=arr=>{(arr||[]).forEach(o=>{if(!o.windowBody&&o.gui===true&&o.windowId===wid)n++;});};ui3Pages.forEach(pg=>{const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;scan(cur?items:pg.data?.items);});ui3Windows.forEach(wn=>{if(wn.id===wid)return;const cur=ui3CurrentWindowId===wn.id;scan(cur?items:wn.data?.items);});return n;};const render=()=>{list.innerHTML='';const scan=(arr,place,isCurrent,page)=>{(arr||[]).forEach(o=>{if(o.windowBody)return;const b=document.createElement('button');b.type='button';const on=o.gui===true&&o.windowId===wid;b.textContent=(o.name||o.type||'オブジェクト')+' / '+place+(on?'（トリガー中）':'');if(on)b.style.background='#2a5a8a';b.onclick=()=>{if(o.gui&&o.windowId===wid){delete o.windowId;o.windowGui=true;}else if(typeof ui3LinkWindowTrigger==='function'){ui3LinkWindowTrigger(o,wid,page||null);}else{o.gui=true;o.windowGui=true;o.windowId=wid;delete o.targetPageId;}saveHistory();redraw();render();};list.appendChild(b);});};ui3Pages.forEach(pg=>{const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;scan(cur?items:pg.data?.items,pg.name,cur,pg);});ui3Windows.forEach(wn=>{if(wn.id===wid)return;const cur=ui3CurrentWindowId===wn.id;scan(cur?items:wn.data?.items,'ウィンドウ：'+(wn.name||'ウィンドウ'),cur,null);});close.textContent=countTriggers()===0?'閉じる（ウィンドウ化を取り消す）':'閉じる';};render();const closePicker=()=>{overlay.remove();if(countTriggers()===0){const wasEditing=ui3EditorWindowBodyEditingId===wid;ui3DeleteWindowRegistration(wid,true);if(wasEditing){document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=false;}saveHistory();ui3RenderWindowList();redraw();}};close.onclick=closePicker;panel.append(title,note,list,close);overlay.appendChild(panel);overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)closePicker();});document.body.appendChild(overlay);}
@@ -975,7 +975,7 @@ function ui3DrawWindowThumb(canvas,w){
  ctx.restore();}
 }
 function ui3CloseWindowContextMenu(){document.getElementById('ui3WindowContextOverlay')?.remove();}
-function ui3OpenWindowContextMenu(w,card){ui3CloseWindowContextMenu();const overlay=document.createElement('div');overlay.id='ui3WindowContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;';const menu=document.createElement('div');menu.id='ui3WindowContextMenu';menu.style.cssText='position:fixed;display:flex;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);gap:6px;padding:6px;background:#333;border:1px solid #777;border-radius:8px;box-shadow:0 4px 12px #0008;z-index:999999;';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{const cloned=JSON.parse(JSON.stringify(w));cloned.id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);cloned.name=(w.name||'ウィンドウ')+'(複製)';cloned.sourceItemId=null;cloned.sourceWindowId=null;cloned.sourcePageId=null;if(cloned.data){ui3RemapHostItemIds(cloned.data.items||[]);for(const io of cloned.data.items||[])if(io.windowId===w.id)io.windowId=cloned.id;}ui3Windows.push(cloned);persistProject();ui3RenderWindowList();ui3CloseWindowContextMenu();};const del=document.createElement('button');del.textContent='削除';del.onclick=async()=>{if(!confirm('「'+(w.name||'ウィンドウ')+'」を削除しますか？'))return;const id=w.id,wasCurrent=ui3CurrentWindowId===id,sourcePage=ui3Pages.find(p=>p.id===w.sourcePageId)||ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];ui3Windows=ui3Windows.filter(x=>x.id!==id);const clean=d=>{if(d?.items){d.items.forEach(o=>{if(o.windowId===id&&!o.windowBody){delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}});d.items=d.items.filter(o=>!(o.windowBody&&o.windowId===id));}};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>{clean(x.data);if(x.sourceWindowId===id){x.sourceWindowId=null;x.sourceItemId=null;}});for(let i=items.length-1;i>=0;i--){if(items[i].windowId===id&&!items[i].windowBody){delete items[i].windowId;delete items[i].targetPageId;if(items[i].gui)items[i].windowGui=true;}else if(items[i].windowBody&&items[i].windowId===id)items.splice(i,1);}if(selected&&selected.windowBody&&selected.windowId===id){selected=null;selectedItems=[];}if(ui3EditorWindowBodyEditingId===id){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(id);document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;}redraw();if(wasCurrent&&sourcePage){ui3CloseWindowContextMenu();await ui3SwitchPage(sourcePage.id);}else{saveHistory();ui3RenderWindowList();}ui3RenderPageList();ui3CloseWindowContextMenu();};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3CloseWindowContextMenu();ui3EditWindowDesc(w);};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3CloseWindowContextMenu;menu.append(copy,descB,del,close);overlay.onclick=e=>{if(e.target===overlay)ui3CloseWindowContextMenu();};[copy,descB,del,close].forEach(b=>{b.addEventListener('click',e=>e.stopPropagation());b.style.fontSize='18px';b.style.padding='5px 12px';b.style.whiteSpace='nowrap';});overlay.appendChild(menu);document.body.appendChild(overlay);const r=card.getBoundingClientRect(),mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left+(r.width-mr.width)/2,innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,r.top-mr.height-8)+'px';}
+function ui3OpenWindowContextMenu(w,card){ui3CloseWindowContextMenu();const overlay=document.createElement('div');overlay.id='ui3WindowContextOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:999998;background:transparent;';const menu=document.createElement('div');menu.id='ui3WindowContextMenu';menu.style.cssText='position:fixed;display:flex;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);gap:6px;padding:6px;background:#333;border:1px solid #777;border-radius:8px;box-shadow:0 4px 12px #0008;z-index:999999;';const copy=document.createElement('button');copy.textContent='複製';copy.onclick=()=>{ui3SavePageSnapshot();const cloned=JSON.parse(JSON.stringify(w));const _fb156=ui3FindWindowBody(w.id);if(_fb156&&_fb156.item){cloned._bodyTemplate=JSON.parse(JSON.stringify(_fb156.item));delete cloned._bodyTemplate.id;}cloned.id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);cloned.name=(w.name||'ウィンドウ')+'(複製)';cloned.sourceItemId=null;cloned.sourceWindowId=null;cloned.sourcePageId=null;if(cloned.data){ui3RemapHostItemIds(cloned.data.items||[]);for(const io of cloned.data.items||[])if(io.windowId===w.id)io.windowId=cloned.id;}ui3Windows.push(cloned);persistProject();ui3RenderWindowList();ui3CloseWindowContextMenu();};const del=document.createElement('button');del.textContent='削除';del.onclick=async()=>{if(!confirm('「'+(w.name||'ウィンドウ')+'」を削除しますか？'))return;const _strip156=!(document.getElementById('ui3ScrollPanel')||{}).hidden?'scroll':!document.getElementById('ui3WindowPanel').hidden?'window':'page';const id=w.id,wasCurrent=ui3CurrentWindowId===id,sourcePage=ui3Pages.find(p=>p.id===w.sourcePageId)||ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];ui3Windows=ui3Windows.filter(x=>x.id!==id);const clean=d=>{if(d?.items){d.items.forEach(o=>{if(o.windowId===id&&!o.windowBody){delete o.windowId;delete o.targetPageId;if(o.gui)o.windowGui=true;}});d.items=d.items.filter(o=>!(o.windowBody&&o.windowId===id));}};ui3Pages.forEach(p=>clean(p.data));ui3Windows.forEach(x=>{clean(x.data);if(x.sourceWindowId===id){x.sourceWindowId=null;x.sourceItemId=null;}});for(let i=items.length-1;i>=0;i--){if(items[i].windowId===id&&!items[i].windowBody){delete items[i].windowId;delete items[i].targetPageId;if(items[i].gui)items[i].windowGui=true;}else if(items[i].windowBody&&items[i].windowId===id)items.splice(i,1);}if(selected&&selected.windowBody&&selected.windowId===id){selected=null;selectedItems=[];}if(ui3EditorWindowBodyEditingId===id){ui3EditorWindowBodyEditingId=null;ui3UnhideWindowBody(id);document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;}redraw();if(wasCurrent&&sourcePage){ui3CloseWindowContextMenu();await ui3SwitchPage(sourcePage.id);}else{saveHistory();ui3RenderWindowList();}ui3RenderPageList();if(typeof ui3ScrollShowStrip==='function')ui3ScrollShowStrip(_strip156);ui3CloseWindowContextMenu();};const descB=document.createElement('button');descB.textContent='説明';descB.onclick=()=>{ui3CloseWindowContextMenu();ui3EditWindowDesc(w);};const close=document.createElement('button');close.textContent='閉じる';close.onclick=ui3CloseWindowContextMenu;menu.append(copy,descB,del,close);overlay.onclick=e=>{if(e.target===overlay)ui3CloseWindowContextMenu();};[copy,descB,del,close].forEach(b=>{b.addEventListener('click',e=>e.stopPropagation());b.style.fontSize='18px';b.style.padding='5px 12px';b.style.whiteSpace='nowrap';});overlay.appendChild(menu);document.body.appendChild(overlay);const r=card.getBoundingClientRect(),mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left+(r.width-mr.width)/2,innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,r.top-mr.height-8)+'px';}
 function ui3RenderWindowList(){const list=document.getElementById('ui3WindowsList');if(!list)return;list.innerHTML='';ui3Windows.forEach((w,i)=>{const b=document.createElement('button');b.type='button';b.className='ui3-page-card'+(w.id===ui3CurrentWindowId?' active':'');b.textContent=w.name||('ウィンドウ'+(i+1));let timer=null,longPressed=false;b.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;timer=setTimeout(()=>{longPressed=true;ui3OpenWindowContextMenu(w,b);},500);});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{if(timer){clearTimeout(timer);timer=null;}}));b.onclick=()=>{if(longPressed){longPressed=false;return;}ui3CloseWindowContextMenu();ui3SwitchWindow(w.id);};{const oc=b.onclick;let dy0=null,acted=false;b.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});b.addEventListener('pointercancel',()=>{dy0=null;});b.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(longPressed||mv>10)return;acted=true;oc();});b.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(b);});const add=document.createElement('button');add.type='button';add.className='ui3-page-card';add.innerHTML='<strong>＋</strong><span>新規ウィンドウ</span>';add.onclick=()=>{const id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);ui3Windows.push({id,name:'ウィンドウ'+(ui3Windows.length+1),sourcePageId:ui3CurrentPageId,sourceWindowId:ui3CurrentWindowId||null,sourceItemId:null,data:{canvas:{width:ui3LW,height:ui3LH},bgColor:'#ffffff',bgImages:[],bgImage:null,items:[]}});persistProject();ui3RenderWindowList();};{const oc=add.onclick;let dy0=null,acted=false;add.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});add.addEventListener('pointercancel',()=>{dy0=null;});add.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(mv>10)return;acted=true;oc();});add.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(add);}
 function ui3RenderPageList(){const list=document.getElementById('ui3PagesList');if(!list)return;ui3ClosePageContextMenu();list.innerHTML='';ui3Pages.forEach((pg,i)=>{const card=document.createElement('button');card.className='ui3-page-card'+(!ui3CurrentWindowId&&pg.id===ui3CurrentPageId?' active':'');card.textContent=pg.name||('ページ'+(i+1));if(!ui3TestMode&&ui3EditorWindowBodyEditingId&&pg.id!==ui3CurrentPageId)card.style.opacity='.45';let timer=null,longPressed=false;card.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;timer=setTimeout(()=>{longPressed=true;ui3OpenPageContextMenu(pg,card);},500);});['pointerup','pointercancel','pointerleave'].forEach(ev=>card.addEventListener(ev,()=>{if(timer){clearTimeout(timer);timer=null;}}));card.onclick=()=>{if(longPressed){longPressed=false;return;}ui3ClosePageContextMenu();ui3SwitchPage(pg.id);};{const oc=card.onclick;let dy0=null,acted=false;card.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});card.addEventListener('pointercancel',()=>{dy0=null;});card.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(longPressed||mv>10)return;acted=true;oc();});card.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(card);});const add=document.createElement('button');add.className='ui3-page-card';add.innerHTML='<strong>＋</strong><span>新規ページ</span>';add.onclick=()=>{ui3SavePageSnapshot();const id=ui3CreatePage('');ui3SwitchPage(id);};{const oc=add.onclick;let dy0=null,acted=false;add.addEventListener('pointerdown',e=>{dy0=e.clientY;acted=false;});add.addEventListener('pointercancel',()=>{dy0=null;});add.addEventListener('pointerup',e=>{if(dy0===null)return;const mv=Math.abs(e.clientY-dy0);dy0=null;if(mv>10)return;acted=true;oc();});add.onclick=()=>{if(acted){acted=false;return;}oc();};}list.appendChild(add);}
 function ui3CardLabels(name,place){const wrap=document.createElement('div');wrap.className='ui3-card-labels';const nm=document.createElement('div');nm.className='ui3-card-name';nm.textContent=name;const pl=document.createElement('div');pl.className='ui3-card-place';pl.textContent=place;wrap.append(nm,pl);return wrap;}
@@ -1246,7 +1246,7 @@ function drawItem(item){
     ctx.restore();
   }
   function iconOffset(item,index,count){const scale=Math.min(2,Math.max(0.35,(item.w-4)/10),(item.h-4)/12);const spacing=15*scale;return{x:item.x+2+Math.max(0,count-1-index)*spacing,y:item.y+2,scale};}
-  function drawGuiIcon(item,index,count){ctx.save();const p=iconOffset(item,index,count);ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);ctx.fillStyle=item.windowId?'#4fc3a1':'#64b5ff';ctx.strokeStyle=item.windowId?'#124d3c':'#103c66';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(0,0,11,11,2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(2,2,7,1.5);ctx.strokeStyle='#fff';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(5.5,3.5);ctx.lineTo(5.5,9);ctx.moveTo(2,6);ctx.lineTo(9,6);ctx.stroke();ctx.restore();}
+  function drawGuiIcon(item,index,count){ctx.save();const p=iconOffset(item,index,count);ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);ctx.fillStyle=(item.windowId||item.windowGui)?'#4fc3a1':'#64b5ff';ctx.strokeStyle=(item.windowId||item.windowGui)?'#124d3c':'#103c66';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(0,0,11,11,2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(2,2,7,1.5);ctx.strokeStyle='#fff';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(5.5,3.5);ctx.lineTo(5.5,9);ctx.moveTo(2,6);ctx.lineTo(9,6);ctx.stroke();ctx.restore();}
   function drawLockIcon(item,index=0,count=1){ctx.save();const p=iconOffset(item,index,count);ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);ctx.strokeStyle='#222';ctx.lineWidth=1;ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(5,5,3,Math.PI,0);ctx.stroke();ctx.fillRect(1,5,8,7);ctx.strokeRect(1,5,8,7);ctx.restore();}
   function drawLinkIcon(item,groupNum,index=0,count=1){ctx.save();const p=iconOffset(item,index,count);ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);ctx.strokeStyle='#174a7a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(3.8,4.8,3.2,Math.PI*.25,Math.PI*1.25);ctx.stroke();ctx.beginPath();ctx.arc(7.2,7.2,3.2,Math.PI*1.25,Math.PI*.25);ctx.stroke();if(groupNum>1){ctx.fillStyle='#174a7a';ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(String(groupNum),11,0);}ctx.restore();}
   function drawItemDash(item){if(Number(item.dashPx)>0){ctx.save();ctx.strokeStyle=item.dashColor||'#222222';const thickness=Math.max(0.5,Number(item.dashPx));ctx.lineWidth=thickness;const type=item.dashType||'dash';ctx.lineCap=type==='dot'?'round':'butt';if(type==='solid')ctx.setLineDash([]);else if(type==='dot')ctx.setLineDash([0,Math.max(2,thickness*2.4)]);else ctx.setLineDash([Math.max(6,thickness*3),Math.max(4,thickness*2)]);const radiusPct=Math.max(0,Math.min(100,Number(item.rounding??0))),radius=Math.min(item.w,item.h)*radiusPct/200;ctx.beginPath();ctx.roundRect(item.x+thickness/2,item.y+thickness/2,Math.max(0,item.w-thickness),Math.max(0,item.h-thickness),Math.max(0,radius-thickness/2));ctx.stroke();ctx.restore();}}
@@ -1310,7 +1310,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
       if(drag.mode==='vertex'&&drag.item&&(drag.item.points||drag.item.cropPoly)){const vq=ui3ToItemSpace(drag.item,p);const vScale=canvas.getBoundingClientRect().width/ui3LW||1,vSnap=6/vScale;const vTx=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],vTy=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const o of items){if(o===drag.item)continue;vTx.push(o.x,o.x+(o.w||0)/2,o.x+(o.w||0));vTy.push(o.y,o.y+(o.h||0)/2,o.y+(o.h||0));}try{const vpts=ui3VEAbs(drag.item);vpts.forEach((q,qi)=>{if(qi!==drag.index){vTx.push(q.x);vTy.push(q.y);}});}catch(_){}let vGx=null,vGy=null,vBx=Infinity,vBy=Infinity;for(const t of vTx){const d=Math.abs(vq.x-t);if(d<=vSnap&&d<vBx){vBx=d;vGx=t;}}for(const t of vTy){const d=Math.abs(vq.y-t);if(d<=vSnap&&d<vBy){vBy=d;vGy=t;}}if(vGx!==null)vq.x=vGx;if(vGy!==null)vq.y=vGy;guides={x:vGx===null?[]:[vGx],y:vGy===null?[]:[vGy]};ui3VESet(drag.item,drag.index,vq.x,vq.y);drag.moved=true;redraw();return;}
       if(drag.mode==='ui3Crop'){const o=drag.item,c0=drag.origin,pp=ui3ToItemSpace(o,p),c={l:c0.l,t:c0.t,r:c0.r,b:c0.b},h=drag.handle;const L=o.x+c0.l*o.w,Rr=o.x+o.w-c0.r*o.w,T=o.y+c0.t*o.h,B=o.y+o.h-c0.b*o.h;if(h.includes('e')){const nr=Math.min(o.x+o.w,Math.max(L+8,pp.x));c.r=(o.x+o.w-nr)/o.w;}if(h.includes('w')){const nl=Math.max(o.x,Math.min(Rr-8,pp.x));c.l=(nl-o.x)/o.w;}if(h.includes('s')){const nb=Math.min(o.y+o.h,Math.max(T+8,pp.y));c.b=(o.y+o.h-nb)/o.h;}if(h.includes('n')){const nt=Math.max(o.y,Math.min(B-8,pp.y));c.t=(nt-o.y)/o.h;}o.crop=c;drag.moved=true;redraw();return;}
       if(drag.mode==='bgMove'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;bgImage.x=drag.origin.x+p.x-drag.pointer.x;bgImage.y=drag.origin.y+p.y-drag.pointer.y;if(typeof ui3ClampMoveCenter==='function')ui3ClampMoveCenter(bgImage);ui3RedrawSoon();return;}
-      if(drag.mode==='groupResize'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;const b=drag.bounds,h=drag.handle,gp=drag.gf?ui3RotAround(drag.gf.px,drag.gf.py,p,-drag.gf.th):p,gsp=drag.gf?drag.gsp:drag.pointer,dx=gp.x-gsp.x,dy=gp.y-gsp.y;let l=b.x,r=b.x+b.w,t=b.y,bt=b.y+b.h;if(h.includes('w'))l+=dx;if(h.includes('e'))r+=dx;if(h.includes('n'))t+=dy;if(h.includes('s'))bt+=dy;let nw=Math.max(4,Math.abs(r-l)),nh=Math.max(4,Math.abs(bt-t)),nx=Math.min(l,r),ny=Math.min(t,bt),sx=nw/b.w,sy=nh/b.h;if(h.length===2){const px=(h.includes('e')?dx:-dx)/b.w,py=(h.includes('s')?dy:-dy)/b.h;const s=Math.max(.05,1+(px+py)/2);sx=sy=s;nw=b.w*s;nh=b.h*s;if(h.includes('w'))nx=b.x+b.w-nw;else nx=b.x;if(h.includes('n'))ny=b.y+b.h-nh;else ny=b.y;}for(const q of drag.originItems){const w2=Math.max(1,q.w*sx),h2=Math.max(1,q.h*sy);if(drag.gf){const cc=ui3RotAround(drag.gf.px,drag.gf.py,{x:nx+(q.gcx-b.x)*sx,y:ny+(q.gcy-b.y)*sy},drag.gf.th);q.item.x=cc.x-w2/2;q.item.y=cc.y-h2/2;}else{q.item.x=nx+(q.x-b.x)*sx;q.item.y=ny+(q.y-b.y)*sy;}q.item.w=w2;q.item.h=h2;if(q.pts){const fx=q.w>0.001?w2/q.w:1,fy=q.h>0.001?h2/q.h:1;q.item.points=q.pts.map(pt=>({...pt,x:pt.x*fx,y:pt.y*fy}));}}guides={x:[],y:[]};redraw();return;}
+      if(drag.mode==='groupResize'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;const b=drag.bounds,h=drag.handle,gp=drag.gf?ui3RotAround(drag.gf.px,drag.gf.py,p,-drag.gf.th):p,gsp=drag.gf?drag.gsp:drag.pointer,dx=gp.x-gsp.x,dy=gp.y-gsp.y;let l=b.x,r=b.x+b.w,t=b.y,bt=b.y+b.h;if(h.includes('w'))l+=dx;if(h.includes('e'))r+=dx;if(h.includes('n'))t+=dy;if(h.includes('s'))bt+=dy;let nw=Math.max(4,Math.abs(r-l)),nh=Math.max(4,Math.abs(bt-t)),nx=Math.min(l,r),ny=Math.min(t,bt),sx=nw/b.w,sy=nh/b.h;if(h.length===2){const px=(h.includes('e')?dx:-dx)/b.w,py=(h.includes('s')?dy:-dy)/b.h;const s=Math.max(.05,1+(px+py)/2);sx=sy=s;nw=b.w*s;nh=b.h*s;if(h.includes('w'))nx=b.x+b.w-nw;else nx=b.x;if(h.includes('n'))ny=b.y+b.h-nh;else ny=b.y;}let ggx=null,ggy=null;if(!drag.gf){const gs2=canvas.getBoundingClientRect().width/ui3LW||1,gsnap=4/gs2;const gmem=new Set(drag.originItems.map(q=>q.item));const gtX=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],gtY=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const other of items){if(gmem.has(other))continue;gtX.push(other.x,other.x+other.w/2,other.x+other.w);gtY.push(other.y,other.y+other.h/2,other.y+other.h);}let gbx=Infinity,gby=Infinity;if(h.includes('w')||h.includes('e')){const edge=h.includes('w')?nx:nx+nw;for(const target of gtX){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gbx){gbx=dist;ggx=target;if(h.includes('w')){nw=Math.max(4,b.x+b.w-target);nx=b.x+b.w-nw;}else nw=Math.max(4,target-nx);}}}if(h.includes('n')||h.includes('s')){const edge=h.includes('n')?ny:ny+nh;for(const target of gtY){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gby){gby=dist;ggy=target;if(h.includes('n')){nh=Math.max(4,b.y+b.h-target);ny=b.y+b.h-nh;}else nh=Math.max(4,target-ny);}}}sx=nw/b.w;sy=nh/b.h;}for(const q of drag.originItems){const w2=Math.max(1,q.w*sx),h2=Math.max(1,q.h*sy);if(drag.gf){const cc=ui3RotAround(drag.gf.px,drag.gf.py,{x:nx+(q.gcx-b.x)*sx,y:ny+(q.gcy-b.y)*sy},drag.gf.th);q.item.x=cc.x-w2/2;q.item.y=cc.y-h2/2;}else{q.item.x=nx+(q.x-b.x)*sx;q.item.y=ny+(q.y-b.y)*sy;}q.item.w=w2;q.item.h=h2;if(q.pts){const fx=q.w>0.001?w2/q.w:1,fy=q.h>0.001?h2/q.h:1;q.item.points=q.pts.map(pt=>({...pt,x:pt.x*fx,y:pt.y*fy}));}}guides={x:ggx===null?[]:[ggx],y:ggy===null?[]:[ggy]};redraw();return;}
       if(drag.mode==='move'&&Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;
       if(drag.mode==='move'){
         const rawX=drag.origin.x+p.x-drag.pointer.x,rawY=drag.origin.y+p.y-drag.pointer.y;
@@ -2080,7 +2080,9 @@ function ui3ScrollPageMembers(arr){if(!ui3PageScroll)return [];const list=arr||i
   if(typeof ui3CurrentWindowId!=='undefined'&&ui3CurrentWindowId&&list===items)return list.filter(o=>ui3ScrollIntersects(o,r,null));
   return list.filter(o=>ui3ScrollFullyInside(o,r,null));}
 function ui3ScrollGeometricMembers(F,arr){if(!F||!F.scroll)return [];const sc=F.scroll,r={x:F.x+sc.dx,y:F.y+sc.dy,w:sc.w,h:sc.h};
-  // freezing at scrollize stays strict (fully inside): a part merely
+  // geometric membership (legacy freeze at load only; since fixed156
+  // scrollize itself absorbs nothing — contents are added inside the
+  // internal editor only). Fully-inside stays strict: a part merely
   // crossing the content edge is not captured (fixed127). Partial
   // sticking-out is handled for explicit members / internal editing.
   return (arr||items).filter(o=>o!==F&&!ui3ScrollIsHostBackground(F,o,arr||items)&&ui3ScrollFullyInside(o,r,F));}
@@ -2164,7 +2166,7 @@ function ui3ScrollFixZ(F){const mem=ui3ScrollMembers(F);if(!mem.length)return;le
 // ---- frame move/rotate propagation (members follow like a group) ----
 let ui3ScrollSnap=null,ui3ScrollPropBusy=false,ui3ScrollPropDirty=false;
 function ui3ScrollSnapSpace(){return (ui3ScrollExpand&&ui3ScrollExpand.kind==='page'&&ui3ScrollExpandShift)?ui3ScrollExpandShift:{x:0,y:0};}
-function ui3ScrollSnapshotFrames(){const sh=ui3ScrollSnapSpace();ui3ScrollSnap=items.filter(o=>o.scroll&&!o.windowBody).map(F=>({F,x:F.x+sh.x-((typeof ui3ScrollDisplaced!=='undefined'&&ui3ScrollDisplaced&&ui3ScrollDisplaced.includes(F))?100000:0),y:F.y+sh.y,a:Number(F.angle)||0,mem:ui3ScrollMembers(F)}));}
+function ui3ScrollSnapshotFrames(){const sh=ui3ScrollSnapSpace();ui3ScrollSnap=items.filter(o=>o.scroll&&!o.windowBody).map(F=>{const mem=ui3ScrollMembers(F);return {F,x:F.x+sh.x-((typeof ui3ScrollDisplaced!=='undefined'&&ui3ScrollDisplaced&&ui3ScrollDisplaced.includes(F))?100000:0),y:F.y+sh.y,w:F.w,h:F.h,a:Number(F.angle)||0,mem,memSize:new Map(mem.map(m=>[m,[m.w,m.h]]))};});}
 function ui3ScrollPropagateStep(){
   if(!ui3ScrollSnap||ui3ScrollPropBusy)return;
   const sh=ui3ScrollSnapSpace();
@@ -2177,10 +2179,23 @@ function ui3ScrollPropagateStep(){
     // the frame rigidly, like a window's insides follow its body).
     const ds=ui3ScrollDragSet?ui3ScrollDragSet.get(F):null;
     const fx=F.x+sh.x+(ds?ds.x:0),fy=F.y+sh.y+(ds?ds.y:0);
-    const dx=fx-e.x,dy=fy-e.y,da=(Number(F.angle)||0)-e.a;
+    let dx=fx-e.x,dy=fy-e.y;const da=(Number(F.angle)||0)-e.a;
+    // fixed156 item 10: edge resize unified to top-edge (vertical) and
+    // right-edge (horizontal) behaviour. Vertical: contents follow the
+    // moving edge — top resize already propagates dy, so bottom resize
+    // shifts contents by the height change too. Horizontal: contents
+    // stay pinned — right resize never moved them, so left resize no
+    // longer propagates dx either. Plain moves (size unchanged) and
+    // group resizes (members resized by the core) are untouched.
+    const dw=(F.w||0)-(e.w||0),dh=(F.h||0)-(e.h||0);
+    if(dw&&dx&&Math.abs(dx+dw)<0.01)dx=0;
+    if(dh&&!dy){
+      const memberResized=e.mem.some(m=>{const s0=e.memSize&&e.memSize.get(m);return s0&&(Math.abs((m.w||0)-s0[0])>0.01||Math.abs((m.h||0)-s0[1])>0.01);});
+      if(!memberResized)dy=dh;
+    }
     if(dx||dy){ui3ScrollPropDirty=true;for(const m of e.mem){if(m!==F&&items.includes(m)){m.x+=dx;m.y+=dy;}}}
     if(da){ui3ScrollPropDirty=true;const c=ui3RotCenter(F);for(const m of e.mem){if(m===F||!items.includes(m))continue;const mc=ui3RotCenter(m);const np=ui3RotAround(c.x,c.y,mc,da);m.x+=np.x-mc.x;m.y+=np.y-mc.y;m.angle=ui3NormAngle((Number(m.angle)||0)+da);}}
-    e.x=fx;e.y=fy;e.a=Number(F.angle)||0;e.mem=ui3ScrollMembers(F);
+    e.x=fx;e.y=fy;e.w=F.w;e.h=F.h;e.a=Number(F.angle)||0;e.mem=ui3ScrollMembers(F);e.memSize=new Map(e.mem.map(m=>[m,[m.w,m.h]]));
   }
 }
 function ui3ScrollPropagateFinal(){
@@ -2731,7 +2746,7 @@ ui3GuiScrollBtn.onclick=()=>{
       changed=true;}
     else if((t.type==='rect'||(t.type==='shape'&&t.shape!=='edge'))&&!t.locked){
       if(t.scroll){delete t.scroll;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item===t)ui3ScrollExpand=null;ui3ScrollRestoreFrameDesign(t);if(typeof ui3ReviveText==='function')ui3ReviveText(t);}
-      else{t.scroll={dx:0,dy:0,w:Math.round((t.w||0)*Math.SQRT2),h:Math.round((t.h||0)*Math.SQRT2),ox:0,oy:0};ui3ScrollEnsureIds([t]);ui3ScrollFreezeMembers(t);ui3ScrollFixZ(t);ui3ScrollApplyFrameDesign(t);if(typeof ui3StashText==='function')ui3StashText(t);}
+      else{t.scroll={dx:0,dy:0,w:Math.round((t.w||0)*Math.SQRT2),h:Math.round((t.h||0)*Math.SQRT2),ox:0,oy:0,members:[]};ui3ScrollEnsureIds([t]);ui3ScrollFixZ(t);ui3ScrollApplyFrameDesign(t);if(typeof ui3StashText==='function')ui3StashText(t);}
       changed=true;}
   }
   document.getElementById('guiSubMenu').hidden=true;hideObjectMenu();
@@ -3936,7 +3951,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.5 (fixed155) is replaced by the build script.
+// v1.6 (fixed156) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4009,7 +4024,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.5 (fixed155))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.6 (fixed156))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4070,6 +4085,19 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.6',[
+      'ウィンドウを削除しても、トリガーのアイコンがウィンドウGUIのまま変わらなくなりました。',
+      'グループや複数選択の辺を編集する時も、スナップが効くようになりました。',
+      'プロジェクト複製で、スクロール画面がページ欄に並んでしまうことがなくなりました。',
+      'ウィンドウ一覧でウィンドウを削除しても、ページ一覧へ切り替わらなくなりました。',
+      'ウィンドウ・ページ・スクロールの複製で、アスペクト比も一緒にコピーされるようになりました。',
+      'リンクするオブジェクトの選択・プロジェクト複製・プロジェクト保存が、ページ／ウィンドウ／スクロールのタブ切り替え＋縦スクロール一覧になりました。',
+      'ウィンドウ選択の画面も、画像付きの縦スクロール一覧になりました。',
+      'グループ化したオブジェクトもウィンドウ化できるようになりました。',
+      'スクロール化した時に、重なっていた物が勝手に中身へ入らなくなりました。中身の追加は内部編集から行ってください。',
+      'スクロール枠の辺の操作が、四辺とも同じ動きになりました。',
+      'レイヤー一覧に、オブジェクトの画像が表示されるようになりました。'
+    ]],
     ['v1.5',[
       'プロジェクト複製で、コピーするページ・ウィンドウ・スクロールを選べるようになりました。',
       'ウィンドウ本体を長押し→「保存」で、内部のパーツごとマイリストに保存できるようになりました。追加すると内部のパーツやGUIボタンも一緒に作られます。',
@@ -4621,7 +4649,12 @@ function ui3EnsureWindowBodyOnPage(wid,page){
     delete body.id;
   }else{
     const cv=page.data.canvas||{},pw=Math.max(1,Number(cv.width)||1280),ph=Math.max(1,Number(cv.height)||720);
-    body={type:'rect',x:Math.max(0,Math.round((pw-640)/2)),y:Math.max(0,Math.round((ph-360)/2)),w:Math.min(640,pw),h:Math.min(360,ph),fill:'#888888',gui:false,windowBody:true,windowId:wid,dashPx:2,dashColor:'#000000',dashType:'solid'};
+    // fixed156: size the default body from the window canvas aspect;
+    // a hard-coded 16:9 body rewrote non-16:9 windows on first link
+    const wcv=(win.data&&win.data.canvas)||{},wcw=Math.max(1,Number(wcv.width)||640),wch=Math.max(1,Number(wcv.height)||360);
+    const bs=Math.min(640/wcw,360/wch,pw/wcw,ph/wch);
+    const bw=Math.max(1,Math.round(wcw*bs)),bh=Math.max(1,Math.round(wch*bs));
+    body={type:'rect',x:Math.max(0,Math.round((pw-bw)/2)),y:Math.max(0,Math.round((ph-bh)/2)),w:bw,h:bh,fill:'#888888',gui:false,windowBody:true,windowId:wid,dashPx:2,dashColor:'#000000',dashType:'solid'};
   }
   body.windowBody=true;body.windowId=wid;body.gui=false;
   arr.push(body);
@@ -5127,13 +5160,33 @@ function ui3CollectScrollFrames(pd){
   for(const w of pd.windows||[])scan(w.data&&w.data.items,'window',w.id,w.name);
   return out;
 }
+// fixed156 item 3: a page that is only a scroll screen (orphan host
+// page made when a scroll was kept without its host, or a page whose
+// items are exactly one scroll frame + its members) belongs to the
+// スクロール tab only, never the ページ tab.
+function ui3ScrollHostFrame(pg){
+  const arr=(pg&&pg.data&&pg.data.items)||[];
+  const frames=arr.filter(o=>o&&o.scroll&&!o.windowBody&&o.id);
+  if(frames.length!==1)return null;
+  const f=frames[0];
+  if(pg._scrollHostFor&&pg._scrollHostFor!==f.id)return null;
+  const memberIds=new Set(f.scroll.members||[]);
+  if(arr.every(o=>o===f||memberIds.has(o.id)))return f;
+  return pg._scrollHostFor===f.id?f:null;
+}
 function ui3SubsetSections(pd){
   const frames=ui3CollectScrollFrames(pd);
   return [
-    {key:'pages',label:'ページ',entries:(pd.pages||[]).map(pg=>({
-      key:pg.id,name:pg.name||'ページ',thumb:ui3ThumbCanvas(pg.data)}))},
+    {key:'pages',label:'ページ',entries:(pd.pages||[])
+      .filter(pg=>!ui3ScrollHostFrame(pg))
+      .map(pg=>({
+      key:pg.id,name:pg.name||'ページ',
+      sub:(pg.data&&pg.data.scroll)?'スクロール':undefined,
+      thumb:ui3ThumbCanvas(pg.data)}))},
     {key:'windows',label:'ウィンドウ',entries:(pd.windows||[]).map(w=>({
-      key:w.id,name:w.name||'ウィンドウ',thumb:ui3ThumbCanvas(w.data)}))},
+      key:w.id,name:w.name||'ウィンドウ',
+      sub:(w.data&&w.data.scroll)?'スクロール':undefined,
+      thumb:ui3ThumbCanvas(w.data)}))},
     {key:'scrolls',label:'スクロール',entries:frames.map(f=>({
       key:f.frame.id,name:f.frame.name||'スクロール画面',
       sub:(f.hostKind==='page'?'':'ウィンドウ：')+(f.hostName||''),
@@ -5178,16 +5231,30 @@ function ui3BuildSubsetProject(pd,sel){
     nw.data.items=stripUnselectedScrolls(nw.data.items||[]);
     windows.push(nw);
   }
-  // selected scrolls whose host was not selected get their own page
+  // selected scrolls whose host was not selected get their own page;
+  // a scroll-host page (fixed156 item 3) is reused as-is so desc/bg/
+  // canvas survive and it stays a scroll screen, not a plain page
   for(const fid of selScrolls){
     const f=frameById.get(fid);
     if(!f)continue;
     const hostKept=f.hostKind==='page'?selPages.has(f.hostId):selWins.has(f.hostId);
     if(hostKept)continue;
+    if(f.hostKind==='page'){
+      const hostPg=(src.pages||[]).find(p=>p.id===f.hostId);
+      if(hostPg&&ui3ScrollHostFrame(hostPg)){
+        const np=JSON.parse(JSON.stringify(hostPg));
+        np.id=ui3NewId('page');pageMap.set(hostPg.id,np.id);
+        np._scrollHostFor=fid;
+        np.data=np.data||{items:[]};
+        np.data.items=stripUnselectedScrolls(np.data.items||[]);
+        pages.push(np);
+        continue;
+      }
+    }
     const hostData=f.hostKind==='page'
       ?(src.pages.find(p=>p.id===f.hostId)||{}).data
       :(src.windows.find(w=>w.id===f.hostId)||{}).data;
-    const np={id:ui3NewId('page'),name:f.frame.name||'スクロール画面',desc:'',descs:[],descFolders:[],
+    const np={id:ui3NewId('page'),name:f.frame.name||'スクロール画面',desc:'',descs:[],descFolders:[],_scrollHostFor:fid,
       data:{canvas:(hostData&&hostData.canvas)||{width:1280,height:720},
         bgColor:(hostData&&hostData.bgColor)||'#ffffff',bgGrad:null,bgImages:[],bgImage:null,
         items:JSON.parse(JSON.stringify([f.frame,...f.members]))}};
@@ -5516,6 +5583,390 @@ ui3MyListPlace=function(entry,cx,cy){
   }
   if(placed.length){syncSelection(placed);saveHistory();redraw();refreshLayerList();}
 };
+
+// ---------- fixed156 (v1.6): Shion's 11-item list (2026-12-28) ----------
+// Items 6/7/11 live here; 1 is a core patch in build156.py; the rest
+// are patched in their home modules / build156.py (see comments there).
+
+// ---- items 6+7: tab-select picker (Shion's JSON design 2026-12-28) ----
+// Tabs ページ / ウィンドウ / スクロール at the top, one tab visible at
+// a time, below it a vertically scrolling list of thumbnail + name
+// rows with dashed separators, 閉じる in the top bar. Same opts shape
+// as the fixed155 section picker so duplicate / save / link callers
+// keep working; checkbox mode keeps select-all (overall + per tab)
+// and the confirm button.
+ui3OpenSectionPicker=function(opts){
+  const old=document.getElementById('ui3SubsetOverlay');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id='ui3SubsetOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#000a;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:min(560px,100%);height:min(88dvh,760px);background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+  const bar=document.createElement('div');
+  bar.style.cssText='display:flex;align-items:center;gap:10px;flex:none';
+  const title=document.createElement('strong');title.textContent=opts.title||'選択';
+  title.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  bar.appendChild(title);
+  let allCheck=null;
+  if(opts.checkboxes){
+    const lab=document.createElement('label');
+    lab.style.cssText='display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap';
+    allCheck=document.createElement('input');allCheck.type='checkbox';allCheck.checked=true;
+    allCheck.style.cssText='width:22px;height:22px';
+    lab.append(allCheck,document.createTextNode('全ての項目'));
+    bar.appendChild(lab);
+  }
+  let confirmBtn=null;
+  if(opts.confirmLabel){
+    confirmBtn=document.createElement('button');confirmBtn.type='button';
+    confirmBtn.textContent=opts.confirmLabel;
+    confirmBtn.style.cssText='padding:8px 18px;border-radius:8px;background:#2a5a8a;color:#fff;border:1px solid #6aa6d8;font-size:15px';
+    bar.appendChild(confirmBtn);
+  }
+  const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='閉じる';
+  closeBtn.style.cssText='padding:8px 14px;border-radius:8px;font-size:15px';
+  closeBtn.onclick=()=>overlay.remove();
+  bar.appendChild(closeBtn);
+  panel.appendChild(bar);
+  // tab row
+  const tabRow=document.createElement('div');
+  tabRow.style.cssText='display:flex;gap:6px;flex:none';
+  panel.appendChild(tabRow);
+  const sectionChecks=[];
+  const syncAll=()=>{
+    if(!allCheck)return;
+    const boxes=sectionChecks.flatMap(s=>s.boxes);
+    const on=boxes.filter(b=>b.checked).length;
+    allCheck.checked=boxes.length>0&&on===boxes.length;
+    allCheck.indeterminate=on>0&&on<boxes.length;
+    for(const s of sectionChecks){
+      const son=s.boxes.filter(b=>b.checked).length;
+      s.head.checked=s.boxes.length>0&&son===s.boxes.length;
+      s.head.indeterminate=son>0&&son<s.boxes.length;
+    }
+    if(confirmBtn)confirmBtn.disabled=!boxes.some(b=>b.checked);
+  };
+  const tabBtns=[],tabPages=[];
+  const showTab=i=>{
+    tabBtns.forEach((b,j)=>{
+      b.style.background=j===i?'#2a5a8a':'#38383c';
+      b.style.borderColor=j===i?'#6aa6d8':'#5a5a5e';
+      b.setAttribute('aria-selected',j===i?'true':'false');
+    });
+    tabPages.forEach((p,j)=>{p.style.display=j===i?'flex':'none';});
+  };
+  opts.sections.forEach((sec,si)=>{
+    const tb=document.createElement('button');tb.type='button';
+    tb.textContent=sec.label;
+    tb.setAttribute('data-ui3-tab',sec.key||sec.label);
+    tb.style.cssText='flex:1;padding:9px 4px;border-radius:8px;background:#38383c;color:#eee;border:1px solid #5a5a5e;font-size:15px;cursor:pointer';
+    tb.onclick=()=>showTab(si);
+    tabRow.appendChild(tb);tabBtns.push(tb);
+    const page=document.createElement('div');
+    page.setAttribute('data-ui3-tabpage',sec.key||sec.label);
+    page.style.cssText='flex:1;min-height:0;display:none;flex-direction:column;gap:6px';
+    const boxes=[];
+    if(opts.checkboxes){
+      const head=document.createElement('div');
+      head.style.cssText='display:flex;align-items:center;gap:8px;flex:none';
+      const allLab=document.createElement('label');
+      allLab.style.cssText='display:flex;align-items:center;gap:4px;font-size:13px;color:#ccc;margin-left:auto';
+      const headCheck=document.createElement('input');headCheck.type='checkbox';headCheck.checked=true;
+      headCheck.style.cssText='width:20px;height:20px';
+      allLab.append(headCheck,document.createTextNode('全ての'+sec.label));
+      head.appendChild(allLab);
+      sectionChecks.push({head:headCheck,boxes});
+      headCheck.addEventListener('change',()=>{
+        for(const b of boxes)b.checked=headCheck.checked;
+        syncAll();
+      });
+      page.appendChild(head);
+    }
+    const list=document.createElement('div');
+    list.style.cssText='flex:1;min-height:64px;overflow-y:auto;display:flex;flex-direction:column;padding:2px;overscroll-behavior:contain';
+    if(!sec.entries.length){
+      const none=document.createElement('div');none.textContent='（ありません）';
+      none.style.cssText='color:#999;font-size:13px;padding:8px';
+      list.appendChild(none);
+    }
+    for(const en of sec.entries){
+      const row=document.createElement('div');
+      row.setAttribute('data-ui3-entry',en.key||'');
+      row.style.cssText='display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px dashed #5a5a5e;cursor:pointer;box-sizing:border-box';
+      const thumbWrap=document.createElement('div');
+      thumbWrap.style.cssText='flex:0 0 112px;width:112px';
+      if(en.thumb){
+        en.thumb.style.width='112px';en.thumb.style.height='64px';
+        thumbWrap.appendChild(en.thumb);
+      }
+      row.appendChild(thumbWrap);
+      const texts=document.createElement('div');
+      texts.style.cssText='flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+      const nm=document.createElement('div');nm.textContent=en.name;
+      nm.style.cssText='font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      texts.appendChild(nm);
+      if(en.sub){
+        const sb=document.createElement('div');sb.textContent=en.sub;
+        sb.style.cssText='font-size:12px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        texts.appendChild(sb);
+      }
+      row.appendChild(texts);
+      if(opts.checkboxes){
+        const cb=document.createElement('input');cb.type='checkbox';cb.checked=en.checked!==false;
+        cb.style.cssText='flex:0 0 auto;width:26px;height:26px';
+        cb.addEventListener('click',e=>e.stopPropagation());
+        cb.addEventListener('change',syncAll);
+        row.appendChild(cb);
+        boxes.push(cb);
+        en._check=cb;
+        row.addEventListener('click',()=>{cb.checked=!cb.checked;syncAll();});
+      }else{
+        row.addEventListener('click',()=>{overlay.remove();if(en.onPick)en.onPick();});
+      }
+      list.appendChild(row);
+    }
+    page.appendChild(list);
+    panel.appendChild(page);tabPages.push(page);
+  });
+  if(allCheck)allCheck.addEventListener('change',()=>{
+    for(const s of sectionChecks)for(const b of s.boxes)b.checked=allCheck.checked;
+    syncAll();
+  });
+  if(confirmBtn)confirmBtn.onclick=()=>{
+    const sel={};
+    for(const sec of opts.sections)
+      sel[sec.key]=sec.entries.filter(en=>en._check&&en._check.checked).map(en=>en.key);
+    overlay.remove();
+    if(opts.onConfirm)opts.onConfirm(sel);
+  };
+  overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)overlay.remove();});
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  showTab(0);
+  syncAll();
+  return overlay;
+};
+
+// ---- item 7: ウィンドウ選択 also thumbnail + vertical scroll list ----
+// Same row style as the tab picker (single list, no tabs needed: the
+// candidates are windows only).
+ui3OpenWindowSelectPicker=function(){
+  const targets=(selectedItems.length?selectedItems:(selected?[selected]:[]))
+    .filter(o=>items.includes(o)&&!o.locked&&!o.windowBody);
+  if(!targets.length)return;
+  const old=document.getElementById('ui3WindowSelectOverlay');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id='ui3WindowSelectOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#000a;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:min(560px,100%);height:min(88dvh,760px);background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+  const bar=document.createElement('div');
+  bar.style.cssText='display:flex;align-items:center;gap:10px;flex:none';
+  const title=document.createElement('strong');title.textContent='ウィンドウを選択';
+  title.style.cssText='flex:1;min-width:0';
+  bar.appendChild(title);
+  const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='閉じる';
+  closeBtn.style.cssText='padding:8px 14px;border-radius:8px;font-size:15px';
+  closeBtn.onclick=()=>overlay.remove();
+  bar.appendChild(closeBtn);
+  panel.appendChild(bar);
+  const list=document.createElement('div');
+  list.style.cssText='flex:1;min-height:64px;overflow-y:auto;display:flex;flex-direction:column;padding:2px;overscroll-behavior:contain';
+  if(!ui3Windows.length){
+    const none=document.createElement('div');none.textContent='ウィンドウがまだありません';
+    none.style.cssText='color:#999;font-size:13px;padding:8px';
+    list.appendChild(none);
+  }
+  for(const w of ui3Windows){
+    const on=targets.every(o=>o.windowId===w.id);
+    const row=document.createElement('div');
+    row.setAttribute('data-ui3-entry',w.id);
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px dashed #5a5a5e;cursor:pointer;box-sizing:border-box;'+(on?'background:#2a5a8a;border-radius:8px;':'');
+    const thumbWrap=document.createElement('div');
+    thumbWrap.style.cssText='flex:0 0 112px;width:112px';
+    const thumb=ui3ThumbCanvas(w.data);
+    thumb.style.width='112px';thumb.style.height='64px';
+    thumbWrap.appendChild(thumb);
+    row.appendChild(thumbWrap);
+    const nm=document.createElement('div');
+    nm.textContent=(w.name||'ウィンドウ')+(on?'（現在）':'');
+    nm.style.cssText='flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    row.appendChild(nm);
+    row.addEventListener('click',()=>{
+      const page=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];
+      for(const o of targets)ui3LinkWindowTrigger(o,w.id,ui3CurrentWindowId?null:page);
+      saveHistory();redraw();overlay.remove();
+    });
+    list.appendChild(row);
+  }
+  panel.appendChild(list);
+  overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)overlay.remove();});
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+};
+
+// ---- item 11: thumbnails in the layer list ----
+// Keep the current row format/size; embed a small thumbnail between
+// the grip and the name (row grows only slightly, min-height 42->48).
+(function(){
+  if(typeof refreshLayerList!=='function')return;
+  const orig=refreshLayerList;
+  refreshLayerList=function(){
+    const r=orig.apply(this,arguments);
+    try{
+      const list=document.getElementById('layerList');
+      if(!list)return r;
+      for(const row of list.children){
+        if(!row.dataset||row.dataset.itemIndex===undefined)continue;
+        if(row.querySelector('.ui3-layer-thumb'))continue;
+        const item=items[Number(row.dataset.itemIndex)];
+        if(!item)continue;
+        const members=item.groupId&&typeof groupMembers==='function'
+          ?groupMembers(item):[item];
+        let frame=item;
+        if(members.length>1){
+          const x=Math.min(...members.map(o=>Number(o.x)||0));
+          const y=Math.min(...members.map(o=>Number(o.y)||0));
+          const x2=Math.max(...members.map(o=>(Number(o.x)||0)+(Number(o.w)||0)));
+          const y2=Math.max(...members.map(o=>(Number(o.y)||0)+(Number(o.h)||0)));
+          frame={x,y,w:Math.max(1,x2-x),h:Math.max(1,y2-y)};
+        }
+        const thumb=ui3ThumbCanvas(null,members,frame);
+        thumb.className='ui3-layer-thumb';
+        thumb.style.cssText='flex:0 0 auto;width:56px;height:36px;object-fit:cover;border-radius:5px;background:#fff;display:block;pointer-events:none';
+        row.style.minHeight='48px';
+        const grip=row.children[0];
+        if(grip&&grip.nextSibling)row.insertBefore(thumb,grip.nextSibling);
+        else row.insertBefore(thumb,row.firstChild);
+      }
+    }catch(_){}
+    return r;
+  };
+})();
+
+// ---- item 8: windowize a group ----
+// The object menu only showed ウィンドウ化 for a single part. For a
+// single group (all members unlocked, no window body inside) show it
+// too; windowizing moves the members (plus transitive scroll
+// contents) into the new window at their relative positions, keeps
+// groupId/gui settings, and leaves a window body over the group bbox.
+function ui3GroupWindowizeTargets(){
+  const base=selectedItems.length?selectedItems:(selected?[selected]:[]);
+  if(!base.length)return null;
+  const gid=base[0].groupId;
+  if(!gid||!base.every(o=>o.groupId===gid))return null;
+  const members=items.filter(o=>o.groupId===gid);
+  if(members.length<2)return null;
+  if(members.some(o=>o.locked||o.windowBody))return null;
+  return members;
+}
+(function(){
+  if(typeof showObjectMenu==='function'){
+    const origShow=showObjectMenu;
+    showObjectMenu=function(x,y){
+      const r=origShow(x,y);
+      try{
+        if(ui3GroupWindowizeTargets()){
+          const wzBtn=document.getElementById('windowizeBtn');
+          if(wzBtn){wzBtn.hidden=false;wzBtn.textContent='ウィンドウ化';}
+        }
+      }catch(_){}
+      return r;
+    };
+  }
+  const wzBtn=document.getElementById('windowizeBtn');
+  if(wzBtn&&wzBtn.onclick){
+    const orig=wzBtn.onclick;
+    wzBtn.onclick=()=>{
+      const members=ui3GroupWindowizeTargets();
+      if(!members){orig();return;}
+      hideObjectMenu();
+      // transitive scroll contents travel with their frames
+      const moveSet=new Set(members);
+      let grew=true;
+      while(grew){grew=false;
+        for(const o of [...moveSet]){
+          if(o.scroll&&!o.windowBody&&typeof ui3ScrollMembers==='function'){
+            for(const m of ui3ScrollMembers(o))
+              if(!moveSet.has(m)){moveSet.add(m);grew=true;}
+          }
+        }
+      }
+      const moved=[...moveSet].filter(o=>items.includes(o));
+      const bx=Math.min(...members.map(o=>Number(o.x)||0));
+      const by=Math.min(...members.map(o=>Number(o.y)||0));
+      const bx2=Math.max(...members.map(o=>(Number(o.x)||0)+(Number(o.w)||0)));
+      const by2=Math.max(...members.map(o=>(Number(o.y)||0)+(Number(o.h)||0)));
+      const bw=Math.max(1,bx2-bx),bh=Math.max(1,by2-by);
+      const id='window_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+      const name=(members.find(o=>o.name&&o.name.trim())||{}).name||('ウィンドウ'+(ui3Windows.length+1));
+      const inner=moved.map(o=>{
+        const c=ui3DeepCopyItem(o);
+        c.x=(Number(o.x)||0)-bx;c.y=(Number(o.y)||0)-by;
+        return c;
+      });
+      const w={id,name,sourcePageId:ui3CurrentPageId,
+        sourceWindowId:ui3CurrentWindowId||null,sourceItemId:null,
+        shapeWindow:true,
+        data:{canvas:{width:bw,height:bh},bgColor:'#ffffff',
+          bgImages:[],bgImage:null,items:inner}};
+      ui3Windows.push(w);
+      const body={type:'rect',x:bx,y:by,w:bw,h:bh,fill:'#ffffff',
+        gui:false,windowBody:true,windowId:id,name,
+        dashPx:2,dashColor:'#000000',dashType:'solid',ui3GroupWindowBody:members[0].groupId};
+      const insertAt=Math.min(...moved.map(o=>items.indexOf(o)));
+      items=items.filter(o=>!moveSet.has(o));
+      items.splice(Math.max(0,Math.min(insertAt,items.length)),0,body);
+      if(typeof ui3UnhideWindowBody==='function')ui3UnhideWindowBody(id);
+      ui3EditorWindowBodyEditingId=id;
+      selected=body;selectedItems=[body];
+      saveHistory();
+      if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+      const wp=document.getElementById('ui3WindowPanel');
+      const pp=document.getElementById('ui3PagePanel');
+      if(wp)wp.hidden=false;if(pp)pp.hidden=true;
+      redraw();
+      if(typeof ui3OpenShapeTriggerPicker==='function')ui3OpenShapeTriggerPicker(id);
+    };
+  }
+})();
+
+// Group windowize cancel / unlink restores the group: the synthetic
+// body is removed and the window contents come back at the body's
+// current geometry (picker cancel with no trigger, or deleting the
+// registration while keeping the shape). keepShape=false (body
+// deleted) keeps the usual contents-gone behaviour.
+(function(){
+  if(typeof ui3DeleteWindowRegistration!=='function')return;
+  const origDel=ui3DeleteWindowRegistration;
+  ui3DeleteWindowRegistration=function(wid,keepShape){
+    const w=ui3Windows.find(x=>x.id===wid);
+    const body=items.find(o=>o.windowBody&&o.windowId===wid&&o.ui3GroupWindowBody);
+    if(!keepShape||!w||!body)return origDel(wid,keepShape);
+    const inner=(w.data&&w.data.items||[]).map(o=>ui3DeepCopyItem(o));
+    const cv=(w.data&&w.data.canvas)||{};
+    const sx=(Number(body.w)||1)/Math.max(1,Number(cv.width)||Number(body.w)||1);
+    const sy=(Number(body.h)||1)/Math.max(1,Number(cv.height)||Number(body.h)||1);
+    const geom={x:body.x,y:body.y,w:body.w,h:body.h,angle:Number(body.angle)||0};
+    const restored=inner.map(o=>{
+      const cx=(Number(o.x)||0)*sx+(Number(o.w)||0)*sx/2;
+      const cy=(Number(o.y)||0)*sy+(Number(o.h)||0)*sy/2;
+      const cW=ui3ToWorld(geom,{x:cx+geom.x,y:cy+geom.y});
+      o.w=(Number(o.w)||0)*sx;o.h=(Number(o.h)||0)*sy;
+      o.x=cW.x-o.w/2;o.y=cW.y-o.h/2;
+      o.angle=ui3NormAngle((Number(o.angle)||0)+geom.angle);
+      return o;
+    });
+    const r=origDel(wid,keepShape);
+    const at=items.indexOf(body);
+    if(at>=0){
+      items.splice(at,1,...restored);
+      selected=restored[0]||null;
+      selectedItems=restored.filter(o=>o.groupId);
+      try{ui3SavePageSnapshot();persistProject();}catch(_){}
+      redraw();
+    }
+    return r;
+  };
+})();
 
 })();
 </script>
