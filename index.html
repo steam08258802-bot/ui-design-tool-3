@@ -1111,7 +1111,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
         longPressTimer=setTimeout(()=>{if(pointers.size===1&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)<=18){if(ui3TestMode)return;longPressTriggered=true;ui3PendingSelect=null;start=null;preview=null;selected=hit;selectedItems=[];showObjectMenu(e.clientX,e.clientY);redraw();}},520);
         redraw();return;
       }
-      if(hit&&!hit.locked){const members=groupMembers(hit).filter(o=>!o.locked);
+      if(hit&&!hit.locked){const members=groupMembers(hit).filter(o=>!o.locked&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o)));
         const alreadySelected=members.length>0&&(members.every(o=>selectedItems.includes(o))||(members.length===1&&selected===hit));
         if(!alreadySelected&&!selectionUI.openPanel){
           // press alone does not select (fixed154): tap selects on
@@ -1127,7 +1127,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
         // グループのガイド枠内の空白もグループ操作領域として扱う。
         const bodyEditLock=!ui3TestMode&&ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId);
         const boundsGroup=bodyEditLock||selectionUI.openPanel?null:groupAtBounds(p);
-        if(boundsGroup){const members=groupMembers(boundsGroup).filter(o=>!o.locked);
+        if(boundsGroup){const members=groupMembers(boundsGroup).filter(o=>!o.locked&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o)));
           if(members.length&&(members.every(o=>selectedItems.includes(o))||(members.length===1&&selected===boundsGroup))){syncSelection(members);drag={mode:'groupMove',originItems:members.map(o=>({item:o,x:o.x,y:o.y})),pointer:p,moved:false};}
           else{ui3PendingSelect={hit:boundsGroup,members:members,cx:e.clientX,cy:e.clientY};drag=null;start={x:p.x,y:p.y};preview={type:'selectionRect',x:p.x,y:p.y,w:0,h:0};}
         }
@@ -1304,13 +1304,13 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
       return;}
     const p=point(e);if(longPressTimer&&longPressStart&&Math.hypot(e.clientX-longPressStart.x,e.clientY-longPressStart.y)>2){clearTimeout(longPressTimer);longPressTimer=null;}if(pointers.has(e.pointerId)){pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch){updatePinch();return;}}
     if(drag){
-      if(drag.mode==='groupMove'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;let dx=p.x-drag.pointer.x,dy=p.y-drag.pointer.y;const os=drag.originItems;let gx0=Infinity,gy0=Infinity,gx1=-Infinity,gy1=-Infinity;for(const q of os){gx0=Math.min(gx0,q.x);gy0=Math.min(gy0,q.y);gx1=Math.max(gx1,q.x+q.item.w);gy1=Math.max(gy1,q.y+q.item.h);}const gScale=canvas.getBoundingClientRect().width/ui3LW||1,gSnap=4/gScale;const memberSet=new Set(os.map(q=>q.item));const gTargetXs=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],gTargetYs=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const other of items){if(memberSet.has(other))continue;gTargetXs.push(other.x,other.x+other.w/2,other.x+other.w);gTargetYs.push(other.y,other.y+other.h/2,other.y+other.h);}const gRawL=gx0+dx,gRawT=gy0+dy,gBw=gx1-gx0,gBh=gy1-gy0;const gMovX=[gRawL,gRawL+gBw/2,gRawL+gBw],gMovY=[gRawT,gRawT+gBh/2,gRawT+gBh];let gSx=null,gSy=null,gBx=Infinity,gBy=Infinity,gAdx=dx,gAdy=dy;for(const mp of gMovX)for(const t of gTargetXs){const dd=Math.abs(mp-t);if(dd<=gSnap&&dd<gBx){gBx=dd;gSx=t;gAdx=dx+(t-mp);}}for(const mp of gMovY)for(const t of gTargetYs){const dd=Math.abs(mp-t);if(dd<=gSnap&&dd<gBy){gBy=dd;gSy=t;gAdy=dy+(t-mp);}}for(const q of os){q.item.x=q.x+gAdx;q.item.y=q.y+gAdy;}if(typeof ui3ClampGroupCenter==='function')ui3ClampGroupCenter(os);guides={x:gSx===null?[]:[gSx],y:gSy===null?[]:[gSy]};redraw();return;}
+      if(drag.mode==='groupMove'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;let dx=p.x-drag.pointer.x,dy=p.y-drag.pointer.y;const os=drag.originItems;let gx0=Infinity,gy0=Infinity,gx1=-Infinity,gy1=-Infinity;for(const q of os){gx0=Math.min(gx0,q.x);gy0=Math.min(gy0,q.y);gx1=Math.max(gx1,q.x+q.item.w);gy1=Math.max(gy1,q.y+q.item.h);}const gScale=canvas.getBoundingClientRect().width/ui3LW||1,gSnap=4/gScale;const memberSet=new Set(os.map(q=>q.item));const gTargetXs=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],gTargetYs=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const other of items){if(memberSet.has(other))continue;if(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(other))continue;gTargetXs.push(other.x,other.x+other.w/2,other.x+other.w);gTargetYs.push(other.y,other.y+other.h/2,other.y+other.h);}const gRawL=gx0+dx,gRawT=gy0+dy,gBw=gx1-gx0,gBh=gy1-gy0;const gMovX=[gRawL,gRawL+gBw/2,gRawL+gBw],gMovY=[gRawT,gRawT+gBh/2,gRawT+gBh];let gSx=null,gSy=null,gBx=Infinity,gBy=Infinity,gAdx=dx,gAdy=dy;for(const mp of gMovX)for(const t of gTargetXs){const dd=Math.abs(mp-t);if(dd<=gSnap&&dd<gBx){gBx=dd;gSx=t;gAdx=dx+(t-mp);}}for(const mp of gMovY)for(const t of gTargetYs){const dd=Math.abs(mp-t);if(dd<=gSnap&&dd<gBy){gBy=dd;gSy=t;gAdy=dy+(t-mp);}}for(const q of os){q.item.x=q.x+gAdx;q.item.y=q.y+gAdy;}if(typeof ui3ClampGroupCenter==='function')ui3ClampGroupCenter(os);guides={x:gSx===null?[]:[gSx],y:gSy===null?[]:[gSy]};redraw();return;}
       if(drag.mode==='groupRotate'){let dA=(Math.atan2(p.y-drag.cy,p.x-drag.cx)-drag.startA)*180/Math.PI;dA=((dA+540)%360)-180;const refA=drag.orig[0].grot0!=null?drag.orig[0].grot0:drag.orig[0].angle;const snapped=Math.round((refA+dA)/45)*45;if(Math.abs(refA+dA-snapped)<=3)dA=snapped-refA;for(const q of drag.orig){const np=ui3RotAround(drag.cx,drag.cy,{x:q.rcx,y:q.rcy},dA);q.o.x=q.x+(np.x-q.rcx);q.o.y=q.y+(np.y-q.rcy);q.o.angle=ui3NormAngle(q.angle+dA);q.o.grot=ui3NormAngle((q.grot0!=null?q.grot0:0)+dA);}drag.moved=true;updateSelectionControls();redraw();return;}
       if(drag.mode==='rotate'&&drag.item){const th=Math.atan2(p.y-drag.cy,p.x-drag.cx)*180/Math.PI;let na=ui3NormAngle(th-90);const snapA=Math.round(na/45)*45;if(Math.abs(na-snapA)<=3)na=snapA;drag.item.angle=na;drag.moved=true;updateSelectionControls();redraw();return;}
       if(drag.mode==='vertex'&&drag.item&&(drag.item.points||drag.item.cropPoly)){const vq=ui3ToItemSpace(drag.item,p);const vScale=canvas.getBoundingClientRect().width/ui3LW||1,vSnap=6/vScale;const vTx=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],vTy=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const o of items){if(o===drag.item)continue;vTx.push(o.x,o.x+(o.w||0)/2,o.x+(o.w||0));vTy.push(o.y,o.y+(o.h||0)/2,o.y+(o.h||0));}try{const vpts=ui3VEAbs(drag.item);vpts.forEach((q,qi)=>{if(qi!==drag.index){vTx.push(q.x);vTy.push(q.y);}});}catch(_){}let vGx=null,vGy=null,vBx=Infinity,vBy=Infinity;for(const t of vTx){const d=Math.abs(vq.x-t);if(d<=vSnap&&d<vBx){vBx=d;vGx=t;}}for(const t of vTy){const d=Math.abs(vq.y-t);if(d<=vSnap&&d<vBy){vBy=d;vGy=t;}}if(vGx!==null)vq.x=vGx;if(vGy!==null)vq.y=vGy;guides={x:vGx===null?[]:[vGx],y:vGy===null?[]:[vGy]};ui3VESet(drag.item,drag.index,vq.x,vq.y);drag.moved=true;redraw();return;}
       if(drag.mode==='ui3Crop'){const o=drag.item,c0=drag.origin,pp=ui3ToItemSpace(o,p),c={l:c0.l,t:c0.t,r:c0.r,b:c0.b},h=drag.handle;const L=o.x+c0.l*o.w,Rr=o.x+o.w-c0.r*o.w,T=o.y+c0.t*o.h,B=o.y+o.h-c0.b*o.h;if(h.includes('e')){const nr=Math.min(o.x+o.w,Math.max(L+8,pp.x));c.r=(o.x+o.w-nr)/o.w;}if(h.includes('w')){const nl=Math.max(o.x,Math.min(Rr-8,pp.x));c.l=(nl-o.x)/o.w;}if(h.includes('s')){const nb=Math.min(o.y+o.h,Math.max(T+8,pp.y));c.b=(o.y+o.h-nb)/o.h;}if(h.includes('n')){const nt=Math.max(o.y,Math.min(B-8,pp.y));c.t=(nt-o.y)/o.h;}o.crop=c;drag.moved=true;redraw();return;}
       if(drag.mode==='bgMove'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;bgImage.x=drag.origin.x+p.x-drag.pointer.x;bgImage.y=drag.origin.y+p.y-drag.pointer.y;if(typeof ui3ClampMoveCenter==='function')ui3ClampMoveCenter(bgImage);ui3RedrawSoon();return;}
-      if(drag.mode==='groupResize'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;const b=drag.bounds,h=drag.handle,gp=drag.gf?ui3RotAround(drag.gf.px,drag.gf.py,p,-drag.gf.th):p,gsp=drag.gf?drag.gsp:drag.pointer,dx=gp.x-gsp.x,dy=gp.y-gsp.y;let l=b.x,r=b.x+b.w,t=b.y,bt=b.y+b.h;if(h.includes('w'))l+=dx;if(h.includes('e'))r+=dx;if(h.includes('n'))t+=dy;if(h.includes('s'))bt+=dy;let nw=Math.max(4,Math.abs(r-l)),nh=Math.max(4,Math.abs(bt-t)),nx=Math.min(l,r),ny=Math.min(t,bt),sx=nw/b.w,sy=nh/b.h;if(h.length===2){const px=(h.includes('e')?dx:-dx)/b.w,py=(h.includes('s')?dy:-dy)/b.h;const s=Math.max(.05,1+(px+py)/2);sx=sy=s;nw=b.w*s;nh=b.h*s;if(h.includes('w'))nx=b.x+b.w-nw;else nx=b.x;if(h.includes('n'))ny=b.y+b.h-nh;else ny=b.y;}let ggx=null,ggy=null;if(!drag.gf){const gs2=canvas.getBoundingClientRect().width/ui3LW||1,gsnap=4/gs2;const gmem=new Set(drag.originItems.map(q=>q.item));const gtX=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],gtY=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const other of items){if(gmem.has(other))continue;gtX.push(other.x,other.x+other.w/2,other.x+other.w);gtY.push(other.y,other.y+other.h/2,other.y+other.h);}let gbx=Infinity,gby=Infinity;if(h.includes('w')||h.includes('e')){const edge=h.includes('w')?nx:nx+nw;for(const target of gtX){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gbx){gbx=dist;ggx=target;if(h.includes('w')){nw=Math.max(4,b.x+b.w-target);nx=b.x+b.w-nw;}else nw=Math.max(4,target-nx);}}}if(h.includes('n')||h.includes('s')){const edge=h.includes('n')?ny:ny+nh;for(const target of gtY){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gby){gby=dist;ggy=target;if(h.includes('n')){nh=Math.max(4,b.y+b.h-target);ny=b.y+b.h-nh;}else nh=Math.max(4,target-ny);}}}sx=nw/b.w;sy=nh/b.h;}for(const q of drag.originItems){const w2=Math.max(1,q.w*sx),h2=Math.max(1,q.h*sy);if(drag.gf){const cc=ui3RotAround(drag.gf.px,drag.gf.py,{x:nx+(q.gcx-b.x)*sx,y:ny+(q.gcy-b.y)*sy},drag.gf.th);q.item.x=cc.x-w2/2;q.item.y=cc.y-h2/2;}else{q.item.x=nx+(q.x-b.x)*sx;q.item.y=ny+(q.y-b.y)*sy;}q.item.w=w2;q.item.h=h2;if(q.pts){const fx=q.w>0.001?w2/q.w:1,fy=q.h>0.001?h2/q.h:1;q.item.points=q.pts.map(pt=>({...pt,x:pt.x*fx,y:pt.y*fy}));}}guides={x:ggx===null?[]:[ggx],y:ggy===null?[]:[ggy]};redraw();return;}
+      if(drag.mode==='groupResize'){if(Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;const b=drag.bounds,h=drag.handle,gp=drag.gf?ui3RotAround(drag.gf.px,drag.gf.py,p,-drag.gf.th):p,gsp=drag.gf?drag.gsp:drag.pointer,dx=gp.x-gsp.x,dy=gp.y-gsp.y;let l=b.x,r=b.x+b.w,t=b.y,bt=b.y+b.h;if(h.includes('w'))l+=dx;if(h.includes('e'))r+=dx;if(h.includes('n'))t+=dy;if(h.includes('s'))bt+=dy;let nw=Math.max(4,Math.abs(r-l)),nh=Math.max(4,Math.abs(bt-t)),nx=Math.min(l,r),ny=Math.min(t,bt),sx=nw/b.w,sy=nh/b.h;if(h.length===2){const px=(h.includes('e')?dx:-dx)/b.w,py=(h.includes('s')?dy:-dy)/b.h;const s=Math.max(.05,1+(px+py)/2);sx=sy=s;nw=b.w*s;nh=b.h*s;if(h.includes('w'))nx=b.x+b.w-nw;else nx=b.x;if(h.includes('n'))ny=b.y+b.h-nh;else ny=b.y;}let ggx=null,ggy=null;if(!drag.gf){const gs2=canvas.getBoundingClientRect().width/ui3LW||1,gsnap=4/gs2;const gmem=new Set(drag.originItems.map(q=>q.item));const gtX=[0,ui3LW/3,ui3LW/2,ui3LW*2/3,ui3LW],gtY=[0,ui3LH/3,ui3LH/2,ui3LH*2/3,ui3LH];for(const other of items){if(gmem.has(other))continue;if(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(other))continue;gtX.push(other.x,other.x+other.w/2,other.x+other.w);gtY.push(other.y,other.y+other.h/2,other.y+other.h);}let gbx=Infinity,gby=Infinity;if(h.includes('w')||h.includes('e')){const edge=h.includes('w')?nx:nx+nw;for(const target of gtX){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gbx){gbx=dist;ggx=target;if(h.includes('w')){nw=Math.max(4,b.x+b.w-target);nx=b.x+b.w-nw;}else nw=Math.max(4,target-nx);}}}if(h.includes('n')||h.includes('s')){const edge=h.includes('n')?ny:ny+nh;for(const target of gtY){const dist=Math.abs(edge-target);if(dist<=gsnap&&dist<gby){gby=dist;ggy=target;if(h.includes('n')){nh=Math.max(4,b.y+b.h-target);ny=b.y+b.h-nh;}else nh=Math.max(4,target-ny);}}}sx=nw/b.w;sy=nh/b.h;}for(const q of drag.originItems){const w2=Math.max(1,q.w*sx),h2=Math.max(1,q.h*sy);if(drag.gf){const cc=ui3RotAround(drag.gf.px,drag.gf.py,{x:nx+(q.gcx-b.x)*sx,y:ny+(q.gcy-b.y)*sy},drag.gf.th);q.item.x=cc.x-w2/2;q.item.y=cc.y-h2/2;}else{q.item.x=nx+(q.x-b.x)*sx;q.item.y=ny+(q.y-b.y)*sy;}q.item.w=w2;q.item.h=h2;if(q.pts){const fx=q.w>0.001?w2/q.w:1,fy=q.h>0.001?h2/q.h:1;q.item.points=q.pts.map(pt=>({...pt,x:pt.x*fx,y:pt.y*fy}));}}guides={x:ggx===null?[]:[ggx],y:ggy===null?[]:[ggy]};redraw();return;}
       if(drag.mode==='move'&&Math.hypot(p.x-drag.pointer.x,p.y-drag.pointer.y)>2)drag.moved=true;
       if(drag.mode==='move'){
         const rawX=drag.origin.x+p.x-drag.pointer.x,rawY=drag.origin.y+p.y-drag.pointer.y;
@@ -1384,7 +1384,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
     if(Number(d.item.angle)){const _th=Number(d.item.angle)*Math.PI/180,_cs=Math.cos(_th),_sn=Math.sin(_th),_ax=h.includes('e')?0:h.includes('w')?o.w:o.w/2,_ay=h.includes('s')?0:h.includes('n')?o.h:o.h/2,_c0x=ui3RotCenter(o).x,_c0y=ui3RotCenter(o).y,_a0x=o.x+_ax,_a0y=o.y+_ay,_w0x=_c0x+(_a0x-_c0x)*_cs-(_a0y-_c0y)*_sn,_w0y=_c0y+(_a0x-_c0x)*_sn+(_a0y-_c0y)*_cs,_a1x=d.item.x+(o.w?_ax/o.w*d.item.w:0),_a1y=d.item.y+(o.h?_ay/o.h*d.item.h:0),_c1x=ui3RotCenter(d.item).x,_c1y=ui3RotCenter(d.item).y,_w1x=_c1x+(_a1x-_c1x)*_cs-(_a1y-_c1y)*_sn,_w1y=_c1y+(_a1x-_c1x)*_sn+(_a1y-_c1y)*_cs;d.item.x+=_w0x-_w1x;d.item.y+=_w0y-_w1y;}
     guides={x:gx===null?[]:[gx],y:gy===null?[]:[gy]};
   }
-  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!ui3TestMode&&!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
+  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!ui3TestMode&&!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o))&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
   window.addEventListener('pointerup',endPointer);
   function cancelPointer(e){
     ui3PendingSelect=null;
@@ -1615,7 +1615,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
   document.getElementById('dashMinusBtn').onclick=()=>applyDashSize((Number(ui3DashTarget()?.dashPx)||0)-1,true);document.getElementById('dashPlusBtn').onclick=()=>applyDashSize((Number(ui3DashTarget()?.dashPx)||0)+1,true);
   document.getElementById('dashColorBtn').onclick=()=>{const t=ui3DashTarget();if(t&&!t.locked)ui3OpenColorMode('dash');};
   document.getElementById('dashColorInput').oninput=e=>{const tg=ui3DashTargets();if(tg.length){let changed=false;for(const o of tg){o.dashColor=e.target.value;changed=true;}if(changed)redraw();}};document.getElementById('dashColorInput').onchange=()=>saveHistory();
-  document.getElementById('groupItemBtn').onclick=()=>{const baseTargets=selectedItems.length?selectedItems:(selected?[selected]:[]);const targets=[...new Set(baseTargets.flatMap(o=>o.groupId?groupMembers(o):[o]))].filter(o=>items.includes(o)&&!o.locked);const singleGroup=targets.length>0&&targets.every(o=>o.groupId&&o.groupId===targets[0].groupId);if(singleGroup){const id=targets[0].groupId;for(const o of items)if(o.groupId===id){const stack=Array.isArray(o.groupRestore)?o.groupRestore:[];const restore=stack.findLast?stack.findLast(v=>v.groupId===id):[...stack].reverse().find(v=>v.groupId===id);if(restore&&restore.previousGroupId)o.groupId=restore.previousGroupId;else delete o.groupId;if(restore&&restore.previousGrot!=null)o.grot=restore.previousGrot;else delete o.grot;o.groupRestore=stack.filter(v=>v.groupId!==id);if(!o.groupRestore.length)delete o.groupRestore;}syncSelection(targets);saveHistory();redraw();}else if(targets.length>=2){const ng=(targets.every(o=>o.groupId&&o.groupId===targets[0].groupId)&&targets[0].grot!=null)?targets[0].grot:(targets.every(o=>ui3NormAngle(o.angle||0)===ui3NormAngle(targets[0].angle||0))?ui3NormAngle(targets[0].angle||0):0);const id='grp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);for(const o of targets){const stack=Array.isArray(o.groupRestore)?o.groupRestore.slice():[];stack.push({groupId:id,previousGroupId:o.groupId||null,previousGrot:o.grot!=null?o.grot:null});o.groupRestore=stack;o.groupId=id;o.grot=ng;}syncSelection(targets);saveHistory();redraw();}hideObjectMenu();};
+  document.getElementById('groupItemBtn').onclick=()=>{const baseTargets=selectedItems.length?selectedItems:(selected?[selected]:[]);const targets=[...new Set(baseTargets.flatMap(o=>o.groupId?groupMembers(o):[o]))].filter(o=>items.includes(o)&&!o.locked&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o)));const singleGroup=targets.length>0&&targets.every(o=>o.groupId&&o.groupId===targets[0].groupId);if(singleGroup){const id=targets[0].groupId;for(const o of items)if(o.groupId===id){const stack=Array.isArray(o.groupRestore)?o.groupRestore:[];const restore=stack.findLast?stack.findLast(v=>v.groupId===id):[...stack].reverse().find(v=>v.groupId===id);if(restore&&restore.previousGroupId)o.groupId=restore.previousGroupId;else delete o.groupId;if(restore&&restore.previousGrot!=null)o.grot=restore.previousGrot;else delete o.grot;o.groupRestore=stack.filter(v=>v.groupId!==id);if(!o.groupRestore.length)delete o.groupRestore;}syncSelection(targets);saveHistory();redraw();}else if(targets.length>=2){const ng=(targets.every(o=>o.groupId&&o.groupId===targets[0].groupId)&&targets[0].grot!=null)?targets[0].grot:(targets.every(o=>ui3NormAngle(o.angle||0)===ui3NormAngle(targets[0].angle||0))?ui3NormAngle(targets[0].angle||0):0);const id='grp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);for(const o of targets){const stack=Array.isArray(o.groupRestore)?o.groupRestore.slice():[];stack.push({groupId:id,previousGroupId:o.groupId||null,previousGrot:o.grot!=null?o.grot:null});o.groupRestore=stack;o.groupId=id;o.grot=ng;}syncSelection(targets);saveHistory();redraw();}hideObjectMenu();};
   
 // UI3 GUI/page features: first iteration
 const ui3GuiBtn=document.getElementById('guiizeBtn'),ui3UnlinkBtn=document.getElementById('guiUnlinkBtn'),ui3GuiSub=document.getElementById('guiSubMenu');
@@ -3971,7 +3971,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.7 (fixed158) is replaced by the build script.
+// v1.7 (fixed159) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4044,7 +4044,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.7 (fixed158))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.7 (fixed159))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -7226,6 +7226,119 @@ document.addEventListener('click',e=>{
       ui3ScrollPropagateFinal();},0);
   }
 },true);
+
+// ---------- fixed159 (v1.7): scroll member in group / multi-select ----------
+// Shion 2026-12-29 (videos): a scroll frame WITH internal parts, grouped
+// or multi-selected together with another object, breaks geometry; an
+// empty frame is fine. Root cause: band selection (and group expansion)
+// pulled the scroll MEMBERS into the selection as independent items.
+// The core then transformed each member directly (group move / resize /
+// rotate origin capture — during the press the member is also displaced
+// +100000px by the member-press hiding, so origins were captured in
+// displaced space and the group centre clamp flung everything), while
+// scroll propagation transformed the same members again through the
+// frame. Double transform + displaced origins = destroyed shapes.
+//
+// Invariant enforced here: on the page (container frame present in
+// items) a scroll member is never an independent selection / group
+// member — it rides its frame. Selecting a member lands on its
+// outermost container frame (also fixes the long-press visual: the
+// member showed selection handles and its own menu on device).
+// Inside the internal editor the outer frame is absent from items, so
+// contents stay selectable/groupable there; a nested frame's contents
+// map to the nested frame while editing the outer screen.
+function ui3ScrollDirectContainers159(o){
+  if(!o)return [];
+  const out=[];
+  for(const F of items){
+    if(!F.scroll||F.windowBody||F===o)continue;
+    if(Array.isArray(F.scroll.members)){
+      if(!o.id||!F.scroll.members.includes(o.id))continue;
+    }
+    if(ui3ScrollMembers(F).includes(o))out.push(F);
+  }
+  return out;
+}
+function ui3ScrollOutermostContainer(o){
+  let cur=o,seen=new Set(),found=null;
+  while(cur&&!seen.has(cur)){
+    seen.add(cur);
+    const cs=ui3ScrollDirectContainers159(cur);
+    if(!cs.length)break;
+    // prefer a container that is not itself a member of another frame
+    cur=cs.find(c=>!ui3ScrollDirectContainers159(c).length)||cs[0];
+    found=cur;
+  }
+  return found;
+}
+function ui3ScrollIsPageMember(o){
+  return !!ui3ScrollOutermostContainer(o);
+}
+// Heal a member that was grouped with page-level objects by the old
+// bug: its groupId would keep pulling it into group transforms.
+// A group made inside the internal editor (all mates are members of
+// the same container) is legitimate and kept.
+function ui3ScrollHealMemberGroup(o){
+  if(!o||!o.groupId)return;
+  const mates=items.filter(x=>x.groupId===o.groupId&&x!==o);
+  if(!mates.length)return;
+  const cont=ui3ScrollOutermostContainer(o);
+  const legit=cont&&mates.every(m=>ui3ScrollOutermostContainer(m)===cont);
+  if(legit)return;
+  const id=o.groupId;
+  delete o.groupId;delete o.grot;
+  if(Array.isArray(o.groupRestore)){
+    o.groupRestore=o.groupRestore.filter(v=>v.groupId!==id);
+    if(!o.groupRestore.length)delete o.groupRestore;
+  }
+}
+function ui3ScrollMapSelection(arr){
+  const out=[],seen=new Set();
+  for(const o of arr||[]){
+    if(!o)continue;
+    const c=ui3ScrollOutermostContainer(o);
+    if(c)ui3ScrollHealMemberGroup(o);
+    const t=c||o;
+    if(seen.has(t))continue;
+    seen.add(t);out.push(t);
+  }
+  return out;
+}
+(function(){
+  if(typeof syncSelection==='function'){
+    const origSync=syncSelection;
+    syncSelection=function(arr){
+      origSync(ui3ScrollMapSelection(arr));
+      // group expansion inside origSync can still pull members in
+      // through a shared groupId (pre-existing corrupted groups)
+      if(selectedItems.some(o=>ui3ScrollIsPageMember(o))){
+        selectedItems=ui3ScrollMapSelection(selectedItems);
+        selected=selectedItems.length
+          ?selectedItems[selectedItems.length-1]:null;
+      }
+    };
+  }
+  // direct assignments (locked hit, layer rows) can still land the
+  // selection on a member: heal before the menu / handles are drawn
+  const healSelection=()=>{
+    const selBad=selected&&ui3ScrollIsPageMember(selected);
+    const itemsBad=selectedItems.some(o=>ui3ScrollIsPageMember(o));
+    if(!selBad&&!itemsBad)return;
+    const base=selectedItems.length?selectedItems:(selected?[selected]:[]);
+    selectedItems=ui3ScrollMapSelection(base)
+      .filter(o=>items.includes(o)&&!o.locked);
+    selected=selectedItems.length
+      ?selectedItems[selectedItems.length-1]:null;
+  };
+  if(typeof showObjectMenu==='function'){
+    const origShow=showObjectMenu;
+    showObjectMenu=function(x,y){healSelection();return origShow(x,y);};
+  }
+  if(typeof redraw==='function'){
+    const origRedraw=redraw;
+    redraw=function(){healSelection();return origRedraw();};
+  }
+})();
 
 })();
 </script>
