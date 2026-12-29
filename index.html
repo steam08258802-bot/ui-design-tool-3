@@ -2349,6 +2349,29 @@ function ui3ScrollDrawFrameIcons(){
     ctx.restore();
   }
 }
+
+// A scroll frame's interior as a path subpath, at its DRAWN position
+// (members are already shifted when the erase passes run). The hole in
+// the erase clip used to be the frame's bounding rect, so contents of a
+// circle / triangle / rounded frame showed in the corners outside the
+// frame's actual shape (Shion, fixed158). Rect frames with no rounding
+// keep the exact old rect hole.
+function ui3ScrollAddFramePath(F){
+  const ang=Number(F.angle)||0;
+  ctx.save();
+  if(ang){const rc=ui3RotCenter(F);ctx.translate(rc.x,rc.y);ctx.rotate(ang*Math.PI/180);ctx.translate(-rc.x,-rc.y);}
+  if(F.type==='shape'&&F.shape==='circle'){
+    ctx.ellipse(F.x+F.w/2,F.y+F.h/2,Math.abs(F.w/2),Math.abs(F.h/2),0,0,Math.PI*2);
+  }else if(F.type==='shape'&&F.shape!=='edge'&&typeof ui3ShapePoints==='function'){
+    const pts=ui3ShapePoints(F);
+    if(pts.length>=3){ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();}
+    else ctx.rect(F.x,F.y,F.w,F.h);
+  }else{
+    const r=Math.min(F.w,F.h)*Math.max(0,Math.min(100,Number(F.rounding??0)))/200;
+    if(r>0&&ctx.roundRect)ctx.roundRect(F.x,F.y,F.w,F.h,r);else ctx.rect(F.x,F.y,F.w,F.h);
+  }
+  ctx.restore();
+}
 const ui3ScrollOrigRedraw=redraw;
 redraw=function(){
   // Creation compensation (Shion, fixed127): the core stores a newly created item
@@ -2382,93 +2405,90 @@ redraw=function(){
   for(const o of items){if(ui3ScrollDragSet&&ui3ScrollDragSet.has(o))continue;const sh=ui3ScrollShiftOf(o);if(sh){o.x-=sh.x;o.y-=sh.y;shifted.push([o,sh.x,sh.y]);}}
   let winShifted=[];
   if(ui3TestMode)for(const w of ui3Windows){const sc=w.data&&w.data.scroll;if(!sc)continue;if(ui3ScrollExpand&&ui3ScrollExpand.kind==='win'&&ui3ScrollExpand.id===w.id)continue;const mem=ui3ScrollDataMembers(w.data.items||[],sc),shx=(sc.dx||0)+(sc.ox||0),shy=(sc.dy||0)+(sc.oy||0);for(const m of mem){m.x-=shx;m.y-=shy;winShifted.push([m,shx,shy]);}}
-  // Erase passes: repaint the scene with the frame members temporarily removed,
-  // clipped to everything EXCEPT the areas where members may legitimately show.
-  // Pass 1 (topRect null) covers the frame interiors (+ expanded content rects):
-  // member overflow outside a scroll frame is painted over (Shion, fixed133:
-  // this must hold in test mode too).
-  // Pass 2 covers the top OPEN window's rect in test mode: the core draws an
-  // open window without clipping its contents (except shape windows), so a
-  // scrolled window's members spill outside the window — repaint the outside
-  // with the top window closed so the spill is painted over by the page scene.
-  const repaintWithout=(topRect)=>{
-    // Decide the clip holes BEFORE splicing members out: the container
-    // chain is resolved through the live items array, so after removal a
-    // nested frame looks parentless and punches its own hole (fixed152).
-    // Corners below use ui3ScrollCorners directly: member positions are
-    // already shifted to drawn coords for this paint, so subtracting the
-    // shift again (ui3ScrollFrameDrawnCorners) double-shifted nested
-    // frames and the erase clip landed in the wrong place (fixed152).
-    const holeFrames=collapsedFrames.filter(F=>!ui3ScrollContainerChain(F).some(A=>collapsedFrames.includes(A)));
-    const removed=[];for(let i=items.length-1;i>=0;i--){if(memSet.has(items[i])){removed.push([i,items[i]]);items.splice(i,1);}}
+  // Erase passes (fixed158): repaint the scene with some members
+  // temporarily removed, clipped to a region where those members may
+  // not legitimately show, so member overflow is painted over in edit
+  // and test mode alike (Shion, fixed133). The old single pass clipped
+  // to "canvas minus every frame interior" as ONE evenodd path, which
+  // is a symmetric difference, not a union subtraction:
+  //  - a member spilling into ANOTHER frame's interior landed in that
+  //    frame's hole and was never erased (contents rendered outside
+  //    their frame while dragging in test mode, Shion 2026-12-29);
+  //  - where two interiors overlapped, the overlap toggled back into
+  //    the clip and legit contents there were painted over (an
+  //    unregistered inner frame's contents vanished, spill remained).
+  // Instead the canvas is partitioned into disjoint regions, each
+  // repainted without exactly the members that are illegitimate there:
+  //  R0: outside every collapsed frame (and outside any expanded
+  //      content rect) — repaint without ALL members. Sequential
+  //      evenodd clips intersect the complements, giving the true
+  //      union subtraction the single path could not express.
+  //  Ri: inside frame i but outside every other frame — repaint
+  //      without other frames' members and without descendant frames'
+  //      members (inner spill in the outer ring, fixed151), keeping
+  //      frame i's own direct members. This also covers a frame
+  //      sticking out of its ancestor (fixed152): the part outside
+  //      the ancestor is its own Ri, the ring is the ancestor's.
+  // Regions are disjoint, so no pass can reintroduce another frame's
+  // spill or erase its legit contents. Frame interiors are the
+  // frame's actual shape (ui3ScrollAddFramePath), not its bbox.
+  // Pass 2 (topRect) covers the top OPEN window's rect in test mode:
+  // the core draws an open window without clipping its contents
+  // (except shape windows), so a scrolled window's members spill
+  // outside the window — repaint outside it (and outside every frame
+  // interior, protecting legit frame contents) with the top window
+  // closed so the spill is painted over by the page scene.
+  const extraHoles=[];
+  if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item&&ui3ScrollExpand.item.scroll){const F=ui3ScrollExpand.item,sc=F.scroll,sh=ui3ScrollShiftOf(F)||{x:0,y:0};const local=[{x:F.x+sc.dx,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy+sc.h},{x:F.x+sc.dx,y:F.y+sc.dy+sc.h}];extraHoles.push(local.map(q=>{const w=ui3ToWorld(F,q);return {x:w.x-sh.x,y:w.y-sh.y};}));}
+  if(ui3ScrollExpand&&ui3ScrollExpand.kind==='page'&&ui3PageScroll){const sc=ui3PageScroll;extraHoles.push([{x:sc.dx,y:sc.dy},{x:sc.dx+sc.w,y:sc.dy},{x:sc.dx+sc.w,y:sc.dy+sc.h},{x:sc.dx,y:sc.dy+sc.h}]);}
+  const clipOutsidePath=(addPath)=>{ctx.beginPath();ctx.rect(0,0,ui3LW,ui3LH);addPath();ctx.clip('evenodd');};
+  const clipOutsidePts=(pts)=>clipOutsidePath(()=>{ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();});
+  const repaintErase=(removeSet,clipFn,topRect)=>{
+    const removed=[];for(let i=items.length-1;i>=0;i--){if(removeSet.has(items[i])){removed.push([i,items[i]]);items.splice(i,1);}}
     let popped=null;
     if(topRect)popped=ui3TestWindowStack.pop();
     try{
       ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
-      ctx.beginPath();ctx.rect(0,0,ui3LW,ui3LH);
-      // Only outermost collapsed frames punch a hole in the erase clip
-      // (Shion, fixed152): with evenodd, a nested frame's interior inside
-      // its ancestor toggles back INTO the clip, so this member-less
-      // repaint painted over the inner contents and they vanished on the
-      // page / in test mode. Inner overflow inside the ancestor is the
-      // per-frame repaintFrame pass's job below.
-      for(const F of holeFrames){const cs=ui3ScrollCorners(F);ctx.moveTo(cs[0].x,cs[0].y);for(let i=1;i<4;i++)ctx.lineTo(cs[i].x,cs[i].y);ctx.closePath();}
-      if(ui3ScrollExpand&&ui3ScrollExpand.kind==='item'&&ui3ScrollExpand.item&&ui3ScrollExpand.item.scroll){const F=ui3ScrollExpand.item,sc=F.scroll,sh=ui3ScrollShiftOf(F)||{x:0,y:0};const local=[{x:F.x+sc.dx,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy},{x:F.x+sc.dx+sc.w,y:F.y+sc.dy+sc.h},{x:F.x+sc.dx,y:F.y+sc.dy+sc.h}];const world=local.map(q=>{const w=ui3ToWorld(F,q);return {x:w.x-sh.x,y:w.y-sh.y};});ctx.moveTo(world[0].x,world[0].y);for(let i=1;i<4;i++)ctx.lineTo(world[i].x,world[i].y);ctx.closePath();}
-      if(ui3ScrollExpand&&ui3ScrollExpand.kind==='page'&&ui3PageScroll){const sc=ui3PageScroll;ctx.rect(sc.dx,sc.dy,sc.w,sc.h);}
-      if(topRect)ctx.rect(topRect.x,topRect.y,topRect.w,topRect.h);
-      ctx.clip('evenodd');
+      clipFn();
       ui3ScrollOrigRedraw();
       ctx.restore();
     }finally{for(const [i,o] of removed.reverse())items.splice(i,0,o);if(popped!=null&&popped!==undefined)ui3TestWindowStack.push(popped);}
   };
-  // Nested frames (Shion, fixed151): one union erase pass cannot clip an
-  // inner frame's overflow that lands INSIDE the outer frame (the outer
-  // interior is excluded from the erase clip), so inner contents stayed
-  // visible outside their own frame in edit and test. Erase per frame:
-  // repaint the scene without that frame's transitive contents, clipped
-  // to (ancestors' visible area) minus the frame's own interior. The
-  // ring inside the outer frame is repainted with the outer contents
-  // present, so only the inner overflow is painted over.
-  const repaintFrame=(F)=>{
-    const trans=new Set(ui3ScrollTransitiveMembers(F));
-    if(!trans.size)return;
-    const removed=[];for(let i=items.length-1;i>=0;i--){if(trans.has(items[i])){removed.push([i,items[i]]);items.splice(i,1);}}
-    try{
-      ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
-      let rx=0,ry=0,rw=ui3LW,rh=ui3LH;
-      for(const A of ui3ScrollContainerChain(F)){
-        if(ui3ScrollIsExpandedFor(A))continue;
-        const cs=ui3ScrollCorners(A);
-        const ax0=Math.min(...cs.map(c=>c.x)),ax1=Math.max(...cs.map(c=>c.x)),ay0=Math.min(...cs.map(c=>c.y)),ay1=Math.max(...cs.map(c=>c.y));
-        const nx=Math.max(rx,ax0),ny=Math.max(ry,ay0);
-        rw=Math.min(rx+rw,ax1)-nx;rh=Math.min(ry+rh,ay1)-ny;rx=nx;ry=ny;
-      }
-      if(rw>0&&rh>0){
-        // Intersect with the ancestors' area first, then subtract the
-        // frame interior: a single evenodd path is a symmetric
-        // difference, so the part of the frame sticking OUT of its
-        // ancestor toggled back into the clip and its border/content
-        // spill was repainted instead of erased (fixed152).
-        ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
-        ctx.beginPath();ctx.rect(0,0,ui3LW,ui3LH);
-        const cs=ui3ScrollCorners(F);ctx.moveTo(cs[0].x,cs[0].y);for(let i=1;i<4;i++)ctx.lineTo(cs[i].x,cs[i].y);ctx.closePath();
-        ctx.clip('evenodd');
-        ui3ScrollOrigRedraw();
-      }
-      ctx.restore();
-    }finally{for(const [i,o] of removed.reverse())items.splice(i,0,o);}
+  const eraseOutsideAll=(topRect)=>{
+    repaintErase(memSet,()=>{
+      for(const F of collapsedFrames)clipOutsidePath(()=>ui3ScrollAddFramePath(F));
+      for(const pts of extraHoles)clipOutsidePts(pts);
+      if(topRect)clipOutsidePath(()=>ctx.rect(topRect.x,topRect.y,topRect.w,topRect.h));
+    },topRect);
+  };
+  const eraseInsideFrame=(F)=>{
+    const descMem=new Set();
+    for(const G of collapsedFrames){if(G===F)continue;if(ui3ScrollContainerChain(G).includes(F))for(const m of ui3ScrollTransitiveMembers(G))descMem.add(m);}
+    const keep=new Set(ui3ScrollMembers(F).filter(m=>!descMem.has(m)));
+    const removeSet=new Set([...memSet].filter(m=>!keep.has(m)));
+    if(!removeSet.size)return;
+    // skip the repaint when no removed member's drawn bbox can reach
+    // this frame (the common case: frames far apart, no spill here)
+    const cs=ui3ScrollCorners(F);
+    const fx0=Math.min(...cs.map(c=>c.x)),fx1=Math.max(...cs.map(c=>c.x)),fy0=Math.min(...cs.map(c=>c.y)),fy1=Math.max(...cs.map(c=>c.y));
+    let reach=false;
+    for(const m of removeSet){const d=Math.hypot(m.w||0,m.h||0)/2+4,cx=m.x+(m.w||0)/2,cy=m.y+(m.h||0)/2;
+      if(cx+d>=fx0&&cx-d<=fx1&&cy+d>=fy0&&cy-d<=fy1){reach=true;break;}}
+    if(!reach)return;
+    repaintErase(removeSet,()=>{
+      ctx.beginPath();ui3ScrollAddFramePath(F);ctx.clip();
+      for(const G of collapsedFrames)if(G!==F)clipOutsidePath(()=>ui3ScrollAddFramePath(G));
+      for(const pts of extraHoles)clipOutsidePts(pts);
+    },null);
   };
   ui3ScrollOrigRedraw();
   if(memSet.size){
-    repaintWithout(null);
-    // inner frames last: their ring repaint must not be undone by an
-    // outer pass redrawing inner contents outside the inner frame
-    const depth=F=>ui3ScrollContainerChain(F).length;
-    for(const F of collapsedFrames.slice().sort((a,b)=>depth(a)-depth(b)))if(depth(F)>0)repaintFrame(F);
+    eraseOutsideAll(null);
+    for(const F of collapsedFrames)eraseInsideFrame(F);
   }
   if(ui3TestMode&&typeof ui3TestWindowStack!=='undefined'&&ui3TestWindowStack.length){
     try{const chain=ui3TestChain(),topLv=chain[chain.length-1];
-      if(topLv&&topLv.win&&topLv.win.data&&topLv.win.data.scroll&&!Number(topLv.body.angle))repaintWithout(topLv.rect);
+      if(topLv&&topLv.win&&topLv.win.data&&topLv.win.data.scroll&&!Number(topLv.body.angle))eraseOutsideAll(topLv.rect);
     }catch(_){}
   }
   ui3ScrollDrawFrameIcons();
@@ -3951,7 +3971,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.6 (fixed156) is replaced by the build script.
+// v1.7 (fixed158) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4024,7 +4044,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.6 (fixed156))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.7 (fixed158))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4085,6 +4105,17 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.7',[
+      'ウィンドウ化したオブジェクトの長押しメニューに「ウィンドウ化解除」が追加されました。中身は本体の場所に戻ります。',
+      'ウィンドウ化のトリガー選択画面に、オブジェクトの画像が表示されるようになりました。',
+      'ウィンドウ選択では、ウィンドウだけでなく全ての図形から選べるようになりました。普通の図形を選ぶと、その図形がウィンドウ化されて開く対象になります。',
+      'スクロールとウィンドウの両方を設定した物は、ウィンドウ一覧とスクロール一覧の両方でハイライトされるようになりました。',
+      'リンク先・ウィンドウ選択・トリガー選択などの一覧が、ページごと・ウィンドウごと・スクロールごとに分かれて表示されるようになりました。各まとまりは最初は見出しだけの表示で、見出しをタップすると中身が開きます。',
+      'レイヤー一覧で、ウィンドウやスクロールの内部のオブジェクトも表示されるようになりました。',
+      'グループ・複数選択の編集バーに「配列」が追加されました。「間隔」で選択内のオブジェクト同士の間隔を、「段」で今ある図形を何段の列に並べ替えるかを変えられます（コピーは増えません。段の上限は図形の数までです）。',
+      '長押しメニューのGUI化で「ウィンドウ」を押すと、「ウィンドウ制作」と「ウィンドウ選択」を選べるようになりました。',
+      'スクロール枠の辺を動かすと、ウィンドウ本体と同じように中身も一緒に変形するようになりました。'
+    ]],
     ['v1.6',[
       'ウィンドウを削除しても、トリガーのアイコンがウィンドウGUIのまま変わらなくなりました。',
       'グループや複数選択の辺を編集する時も、スナップが効くようになりました。',
@@ -5967,6 +5998,1234 @@ function ui3GroupWindowizeTargets(){
     return r;
   };
 })();
+
+// ---------- fixed157 (v1.7): Shion's 9-item list (2026-12-29) ----------
+// (1) un-windowize button, (2) trigger picker thumbnails,
+// (3) window select lists ALL shapes, (4) scroll+window both highlight,
+// (5) pickers grouped by container, compact collapsed headers
+//     (fixed158), (6) layer list internal objects,
+// (7) 配列 (spacing + 段 rows, no copies; fixed158 rework),
+// (8) gui submenu ウィンドウ split,
+// (9) scroll frame resize deforms contents like a window body.
+
+// ---- items 2+3+5: grouped tab picker (compact: fixed158) ----
+// Same opts as fixed156 ui3OpenSectionPicker, plus:
+//  - en.group {key,label,sub,thumb} -> container header row (whole
+//    page/window/scroll thumbnail + name + entry count). Fixed158:
+//    each group is COLLAPSED by default (header only); tapping the
+//    header expands its entries, tapping again collapses. The whole
+//    list still scrolls vertically; tabs and 閉じる are unchanged.
+//    Exception: a group holding a selected entry (trigger/current,
+//    non-checkbox pickers) starts expanded so the current state is
+//    visible without a tap. Checkbox groups stay collapsed and the
+//    header shows the checked count plus a group checkbox that
+//    toggles the whole container without expanding; checked state
+//    lives on the entry checkboxes, so collapse/expand and the
+//    per-tab / global select-all keep working while collapsed.
+//    Entries with no group (duplicate/save ページ・ウィンドウ tabs,
+//    where each row already is one container) stay a flat list.
+//  - en.selected -> highlighted row; opts.keepOpen -> tap does not
+//    close, onPick return value updates the highlight
+//  - opts.note, opts.onClose, opts.closeLabelFn for the trigger picker
+ui3OpenSectionPicker=function(opts){
+  const old=document.getElementById('ui3SubsetOverlay');if(old)old.remove();
+  const overlay=document.createElement('div');overlay.id=opts.overlayId||'ui3SubsetOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#000a;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:min(560px,100%);height:min(88dvh,760px);background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+  const bar=document.createElement('div');
+  bar.style.cssText='display:flex;align-items:center;gap:10px;flex:none';
+  const title=document.createElement('strong');title.textContent=opts.title||'選択';
+  title.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  bar.appendChild(title);
+  let allCheck=null;
+  if(opts.checkboxes){
+    const lab=document.createElement('label');
+    lab.style.cssText='display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap';
+    allCheck=document.createElement('input');allCheck.type='checkbox';allCheck.checked=true;
+    allCheck.style.cssText='width:22px;height:22px';
+    lab.append(allCheck,document.createTextNode('全ての項目'));
+    bar.appendChild(lab);
+  }
+  let confirmBtn=null;
+  if(opts.confirmLabel){
+    confirmBtn=document.createElement('button');confirmBtn.type='button';
+    confirmBtn.textContent=opts.confirmLabel;
+    confirmBtn.style.cssText='padding:8px 18px;border-radius:8px;background:#2a5a8a;color:#fff;border:1px solid #6aa6d8;font-size:15px';
+    bar.appendChild(confirmBtn);
+  }
+  const closeBtn=document.createElement('button');closeBtn.type='button';
+  closeBtn.textContent=opts.closeLabelFn?opts.closeLabelFn():'閉じる';
+  closeBtn.style.cssText='padding:8px 14px;border-radius:8px;font-size:15px';
+  const doClose=()=>{overlay.remove();if(opts.onClose)opts.onClose();};
+  closeBtn.onclick=doClose;
+  bar.appendChild(closeBtn);
+  panel.appendChild(bar);
+  if(opts.note){
+    const note=document.createElement('div');note.textContent=opts.note;
+    note.style.cssText='flex:none;font-size:12px;color:#bbb';
+    panel.appendChild(note);
+  }
+  const tabRow=document.createElement('div');
+  tabRow.style.cssText='display:flex;gap:6px;flex:none';
+  panel.appendChild(tabRow);
+  const sectionChecks=[];
+  const groupChecks=[]; // fixed158: per-container header checkboxes
+  const groupMetas=[];  // fixed158: per-container header count lines
+  const refreshGroupMetas=()=>{for(const m of groupMetas)m();};
+  const syncAll=()=>{
+    refreshGroupMetas();
+    if(!allCheck)return;
+    const boxes=sectionChecks.flatMap(s=>s.boxes);
+    const on=boxes.filter(b=>b.checked).length;
+    allCheck.checked=boxes.length>0&&on===boxes.length;
+    allCheck.indeterminate=on>0&&on<boxes.length;
+    for(const s of sectionChecks){
+      const son=s.boxes.filter(b=>b.checked).length;
+      s.head.checked=s.boxes.length>0&&son===s.boxes.length;
+      s.head.indeterminate=son>0&&son<s.boxes.length;
+    }
+    for(const g of groupChecks){
+      const gon=g.boxes.filter(b=>b.checked).length;
+      g.head.checked=g.boxes.length>0&&gon===g.boxes.length;
+      g.head.indeterminate=gon>0&&gon<g.boxes.length;
+    }
+    if(confirmBtn)confirmBtn.disabled=!boxes.some(b=>b.checked);
+  };
+  const tabBtns=[],tabPages=[];
+  const showTab=i=>{
+    tabBtns.forEach((b,j)=>{
+      b.style.background=j===i?'#2a5a8a':'#38383c';
+      b.style.borderColor=j===i?'#6aa6d8':'#5a5a5e';
+      b.setAttribute('aria-selected',j===i?'true':'false');
+    });
+    tabPages.forEach((p,j)=>{p.style.display=j===i?'flex':'none';});
+  };
+  opts.sections.forEach((sec,si)=>{
+    const tb=document.createElement('button');tb.type='button';
+    tb.textContent=sec.label;
+    tb.setAttribute('data-ui3-tab',sec.key||sec.label);
+    tb.style.cssText='flex:1;padding:9px 4px;border-radius:8px;background:#38383c;color:#eee;border:1px solid #5a5a5e;font-size:15px;cursor:pointer';
+    tb.onclick=()=>showTab(si);
+    tabRow.appendChild(tb);tabBtns.push(tb);
+    const page=document.createElement('div');
+    page.setAttribute('data-ui3-tabpage',sec.key||sec.label);
+    page.style.cssText='flex:1;min-height:0;display:none;flex-direction:column;gap:6px';
+    const boxes=[];
+    if(opts.checkboxes){
+      const head=document.createElement('div');
+      head.style.cssText='display:flex;align-items:center;gap:8px;flex:none';
+      const allLab=document.createElement('label');
+      allLab.style.cssText='display:flex;align-items:center;gap:4px;font-size:13px;color:#ccc;margin-left:auto';
+      const headCheck=document.createElement('input');headCheck.type='checkbox';headCheck.checked=true;
+      headCheck.style.cssText='width:20px;height:20px';
+      allLab.append(headCheck,document.createTextNode('全ての'+sec.label));
+      head.appendChild(allLab);
+      sectionChecks.push({head:headCheck,boxes});
+      headCheck.addEventListener('change',()=>{
+        for(const b of boxes)b.checked=headCheck.checked;
+        syncAll();
+      });
+      page.appendChild(head);
+    }
+    const list=document.createElement('div');
+    list.style.cssText='flex:1;min-height:64px;overflow-y:auto;display:flex;flex-direction:column;padding:2px;overscroll-behavior:contain';
+    if(!sec.entries.length){
+      const none=document.createElement('div');none.textContent='（ありません）';
+      none.style.cssText='color:#999;font-size:13px;padding:8px';
+      list.appendChild(none);
+    }
+    // group entries by container, first-appearance order
+    const groups=[],byKey=new Map();
+    for(const en of sec.entries){
+      const g=en.group||null;
+      const key=g?g.key:'';
+      if(!byKey.has(key)){const grp={group:g,entries:[]};byKey.set(key,grp);groups.push(grp);}
+      byKey.get(key).entries.push(en);
+    }
+    for(const grp of groups){
+      // fixed158: entries live in a collapsible wrap under the header
+      const entriesWrap=document.createElement('div');
+      entriesWrap.style.cssText='display:flex;flex-direction:column';
+      if(grp.group){
+        entriesWrap.setAttribute('data-ui3-group-entries',grp.group.key);
+        const gh=document.createElement('div');
+        gh.setAttribute('data-ui3-group',grp.group.key);
+        gh.setAttribute('role','button');
+        gh.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 6px;border-top:2px dashed #6a6a6e;margin-top:4px;box-sizing:border-box;cursor:pointer';
+        const tw=document.createElement('div');
+        tw.style.cssText='flex:0 0 112px;width:112px';
+        const th=typeof grp.group.thumb==='function'?grp.group.thumb():grp.group.thumb;
+        if(th){th.style.width='112px';th.style.height='64px';tw.appendChild(th);}
+        gh.appendChild(tw);
+        const gt=document.createElement('div');
+        gt.style.cssText='flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+        const gl=document.createElement('div');gl.textContent=grp.group.label;
+        gl.style.cssText='font-size:15px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        gt.appendChild(gl);
+        const gs=document.createElement('div');
+        gs.style.cssText='font-size:12px;color:#aaa';
+        gt.appendChild(gs);
+        gh.appendChild(gt);
+        const grpBoxes=[];
+        if(opts.checkboxes){
+          const gcb=document.createElement('input');gcb.type='checkbox';
+          gcb.checked=true;
+          gcb.setAttribute('data-ui3-group-check',grp.group.key);
+          gcb.style.cssText='flex:0 0 auto;width:26px;height:26px';
+          gcb.addEventListener('click',e=>e.stopPropagation());
+          gcb.addEventListener('change',()=>{
+            for(const b of grpBoxes)b.checked=gcb.checked;
+            syncAll();
+          });
+          gh.appendChild(gcb);
+          groupChecks.push({head:gcb,boxes:grpBoxes});
+          grp._boxes=grpBoxes;
+        }
+        const chev=document.createElement('div');
+        chev.style.cssText='flex:0 0 auto;font-size:18px;color:#ccc;padding:0 2px';
+        gh.appendChild(chev);
+        // collapsed by default; a selected entry (non-checkbox)
+        // starts expanded so trigger/current is visible at once
+        let open=!opts.checkboxes&&grp.entries.some(en=>en.selected);
+        const paintHead=()=>{
+          entriesWrap.style.display=open?'flex':'none';
+          chev.textContent=open?'▾':'▸';
+          gh.setAttribute('aria-expanded',open?'true':'false');
+          gh.setAttribute('data-ui3-group-open',open?'1':'0');
+        };
+        gh.addEventListener('click',()=>{open=!open;paintHead();});
+        paintHead();
+        const baseSub=grp.group.sub||'';
+        groupMetas.push(()=>{
+          let extra='';
+          if(opts.checkboxes){
+            const on=grp.entries.filter(en=>en._check&&en._check.checked).length;
+            extra='（選択 '+on+'件）';
+          }else{
+            const on=grp.entries.filter(en=>en.selected).length;
+            if(on)extra='（選択中 '+on+'件）';
+          }
+          gs.textContent=(baseSub?baseSub+'・':'')
+            +grp.entries.length+'件'+extra;
+        });
+        list.appendChild(gh);
+      }
+      list.appendChild(entriesWrap);
+      for(const en of grp.entries){
+        const row=document.createElement('div');
+        row.setAttribute('data-ui3-entry',en.key||'');
+        const paint=()=>{
+          row.style.cssText='display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px dashed #5a5a5e;cursor:pointer;box-sizing:border-box;'
+            +(en.selected?'background:#2a5a8a;border-radius:8px;':'');
+        };
+        paint();
+        const thumbWrap=document.createElement('div');
+        thumbWrap.style.cssText='flex:0 0 112px;width:112px';
+        if(en.thumb){
+          en.thumb.style.width='112px';en.thumb.style.height='64px';
+          thumbWrap.appendChild(en.thumb);
+        }
+        row.appendChild(thumbWrap);
+        const texts=document.createElement('div');
+        texts.style.cssText='flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+        const nm=document.createElement('div');
+        nm.textContent=en.name+(en.selected&&en.selectedLabel?en.selectedLabel:'');
+        nm.style.cssText='font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        texts.appendChild(nm);
+        if(en.sub){
+          const sb=document.createElement('div');sb.textContent=en.sub;
+          sb.style.cssText='font-size:12px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+          texts.appendChild(sb);
+        }
+        row.appendChild(texts);
+        if(opts.checkboxes){
+          const cb=document.createElement('input');cb.type='checkbox';cb.checked=en.checked!==false;
+          cb.style.cssText='flex:0 0 auto;width:26px;height:26px';
+          cb.addEventListener('click',e=>e.stopPropagation());
+          cb.addEventListener('change',syncAll);
+          row.appendChild(cb);
+          boxes.push(cb);
+          if(grp._boxes)grp._boxes.push(cb);
+          en._check=cb;
+          row.addEventListener('click',()=>{cb.checked=!cb.checked;syncAll();});
+        }else if(opts.keepOpen){
+          row.addEventListener('click',()=>{
+            if(!en.onPick)return;
+            const r=en.onPick();
+            if(typeof r==='boolean'){
+              en.selected=r;paint();
+              nm.textContent=en.name+(en.selected&&en.selectedLabel?en.selectedLabel:'');
+            }
+            if(opts.closeLabelFn)closeBtn.textContent=opts.closeLabelFn();
+            refreshGroupMetas();
+          });
+        }else{
+          row.addEventListener('click',()=>{overlay.remove();if(en.onPick)en.onPick();});
+        }
+        entriesWrap.appendChild(row);
+      }
+    }
+    page.appendChild(list);
+    panel.appendChild(page);tabPages.push(page);
+  });
+  if(allCheck)allCheck.addEventListener('change',()=>{
+    for(const s of sectionChecks)for(const b of s.boxes)b.checked=allCheck.checked;
+    syncAll();
+  });
+  if(confirmBtn)confirmBtn.onclick=()=>{
+    const sel={};
+    for(const sec of opts.sections)
+      sel[sec.key]=sec.entries.filter(en=>en._check&&en._check.checked).map(en=>en.key);
+    overlay.remove();
+    if(opts.onConfirm)opts.onConfirm(sel);
+  };
+  overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)doClose();});
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  showTab(opts.initialTab||0);
+  syncAll();
+  return overlay;
+};
+
+// Candidates with container info (item 5): each candidate knows its
+// host page/window and, when inside a scroll, which frame holds it.
+// opts.includeBodies also lists window bodies (item 3).
+function ui3LinkCandidates157(excludeWindowId,opts){
+  opts=opts||{};
+  ui3SavePageSnapshot();
+  const secs={page:[],window:[],scroll:[]};
+  const scan=(arr,host)=>{
+    arr=arr||[];
+    const frameOf=new Map();
+    for(const o of arr)
+      if(o&&o.scroll&&!o.windowBody)
+        for(const mid of o.scroll.members||[])
+          if(!frameOf.has(mid))frameOf.set(mid,o);
+    const seen=new Set();
+    arr.forEach((obj,i)=>{
+      if(!obj)return;
+      if(obj.windowBody&&!opts.includeBodies)return;
+      const key=obj.groupId?'group:'+obj.groupId:'item:'+i;
+      if(seen.has(key))return;seen.add(key);
+      const members=obj.groupId?arr.filter(m=>m.groupId===obj.groupId):[obj];
+      const frame=members.map(m=>frameOf.get(m.id)).find(Boolean)||null;
+      const kind=frame?'scroll':(host.kind==='page'?'page':'window');
+      secs[kind].push({obj,members,place:host.place,page:host.page||null,
+        index:i,isGroup:!!obj.groupId,host,frame,arr});
+    });
+  };
+  for(const pg of ui3Pages){
+    const cur=!ui3CurrentWindowId&&pg.id===ui3CurrentPageId;
+    scan(cur?items:(pg.data&&pg.data.items),
+      {kind:'page',id:pg.id,name:pg.name||'ページ',place:pg.name,page:pg,
+       data:cur?{canvas:{width:ui3LW,height:ui3LH},bgColor:bgColor,items}:pg.data});
+  }
+  for(const wn of ui3Windows){
+    if(excludeWindowId&&wn.id===excludeWindowId)continue;
+    const cur=ui3CurrentWindowId===wn.id;
+    scan(cur?items:(wn.data&&wn.data.items),
+      {kind:'window',id:wn.id,name:wn.name||'ウィンドウ',
+       place:'ウィンドウ：'+(wn.name||'ウィンドウ'),page:null,win:wn,
+       data:cur?{canvas:(wn.data&&wn.data.canvas)||{width:ui3LW,height:ui3LH},
+         bgColor:(wn.data&&wn.data.bgColor)||bgColor,items}:wn.data});
+  }
+  return secs;
+}
+ui3LinkCandidates=function(excludeWindowId){return ui3LinkCandidates157(excludeWindowId);};
+function ui3CandidateGroup(c){
+  if(c.frame){
+    return {key:'scr:'+(c.frame.id||c.place),
+      label:c.frame.name||'スクロール画面',
+      sub:c.place+' の中',
+      thumb:()=>ui3ThumbCanvas(null,[c.frame,...ui3ScrollMembers(c.frame,c.arr)],c.frame)};
+  }
+  return {key:c.host.kind+':'+c.host.id,label:c.host.name,
+    sub:c.host.kind==='page'?'ページ全体':'ウィンドウ全体',
+    thumb:()=>ui3ThumbCanvas(c.host.data)};
+}
+function ui3CandidateName(c){
+  if(c.obj.windowBody&&c.obj.windowId){
+    const w=ui3Windows.find(x=>x.id===c.obj.windowId);
+    return (w?w.name||'ウィンドウ':'ウィンドウ')+'（ウィンドウ本体）';
+  }
+  return (c.obj.name||('図形・画像 '+(c.index+1)))+(c.isGroup?'（グループ）':'');
+}
+function ui3CandidateThumb(c){
+  if(c.obj.windowBody&&c.obj.windowId){
+    const w=ui3Windows.find(x=>x.id===c.obj.windowId);
+    if(w)return ui3ThumbCanvas(w.data);
+  }
+  return ui3ThumbCanvas(null,c.members.length>1?c.members:[c.obj],
+    c.members.length>1?ui3MembersFrame(c.members):c.obj);
+}
+function ui3MembersFrame(members){
+  const x=Math.min(...members.map(o=>Number(o.x)||0));
+  const y=Math.min(...members.map(o=>Number(o.y)||0));
+  const x2=Math.max(...members.map(o=>(Number(o.x)||0)+(Number(o.w)||0)));
+  const y2=Math.max(...members.map(o=>(Number(o.y)||0)+(Number(o.h)||0)));
+  return {x,y,w:Math.max(1,x2-x),h:Math.max(1,y2-y)};
+}
+
+// link picker with container grouping (item 5)
+ui3OpenLinkPicker155=function(mode){
+  const wid=mode==='window'
+    ?(ui3CurrentWindowId||ui3EditorWindowBodyEditingId):null;
+  if(mode==='window'&&!wid)return;
+  const secs=ui3LinkCandidates157(mode==='window'?wid:null);
+  const mkEntries=list=>list.map(c=>({
+    key:c.host.kind+':'+c.host.id+':'+c.index,
+    name:ui3CandidateName(c),sub:c.place,group:ui3CandidateGroup(c),
+    thumb:ui3CandidateThumb(c),
+    onPick:()=>{
+      if(mode==='window'){
+        for(const m of c.members)ui3LinkWindowTrigger(m,wid,c.page);
+        saveHistory();redraw();
+        if(typeof ui3RenderWindowTriggers==='function')ui3RenderWindowTriggers();
+      }else{
+        for(const m of c.members){
+          m.gui=true;m.targetPageId=ui3CurrentPageId;
+          delete m.windowId;delete m.windowGui;
+        }
+        saveHistory();redraw();
+        if(typeof ui3RenderIncomingLinks==='function')ui3RenderIncomingLinks();
+      }
+    }
+  }));
+  const oldPanel=document.getElementById('ui3PickerPanel');
+  if(oldPanel)oldPanel.hidden=true;
+  ui3OpenSectionPicker({
+    title:'リンクするオブジェクトを選択',
+    checkboxes:false,confirmLabel:null,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',entries:mkEntries(secs.window)},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
+ui3OpenLinkPicker=function(){ui3OpenLinkPicker155('page');};
+ui3OpenWindowTriggerPicker=function(){ui3OpenLinkPicker155('window');};
+
+// duplicate / save picker: scroll entries grouped by host (item 5)
+(function(){
+  const orig=ui3SubsetSections;
+  ui3SubsetSections=function(pd){
+    const secs=orig(pd);
+    const frames=ui3CollectScrollFrames(pd);
+    const byId=new Map(frames.map(f=>[f.frame.id,f]));
+    for(const sec of secs){
+      if(sec.key!=='scrolls')continue;
+      for(const en of sec.entries){
+        const f=byId.get(en.key);
+        if(!f)continue;
+        const hostData=f.hostKind==='page'
+          ?((pd.pages||[]).find(p=>p.id===f.hostId)||{}).data
+          :((pd.windows||[]).find(w=>w.id===f.hostId)||{}).data;
+        en.group={key:f.hostKind+':'+f.hostId,
+          label:f.hostName||(f.hostKind==='page'?'ページ':'ウィンドウ'),
+          sub:f.hostKind==='page'?'ページ全体':'ウィンドウ全体',
+          thumb:()=>ui3ThumbCanvas(hostData)};
+      }
+    }
+    return secs;
+  };
+})();
+
+// ---- item 2: trigger picker with thumbnails + grouping ----
+// Same semantics as core: toggle triggers, closing with zero triggers
+// cancels the windowize. Group candidates toggle as a unit.
+ui3OpenShapeTriggerPicker=function(wid){
+  const w=ui3Windows.find(x=>x.id===wid);
+  if(!w)return;
+  const countTriggers=()=>{
+    let n=0;
+    const scan=arr=>{for(const o of arr||[])if(o&&o.gui&&o.windowId===wid)n++;};
+    scan(items);
+    for(const pg of ui3Pages)if(!(!ui3CurrentWindowId&&pg.id===ui3CurrentPageId))scan(pg.data&&pg.data.items);
+    for(const wn of ui3Windows)if(wn.id!==wid&&ui3CurrentWindowId!==wn.id)scan(wn.data&&wn.data.items);
+    return n;
+  };
+  const secs=ui3LinkCandidates157(wid);
+  const mkEntries=list=>list
+    .filter(c=>!c.members.some(m=>m.windowBody))
+    .map(c=>({
+      key:c.host.kind+':'+c.host.id+':'+c.index,
+      name:ui3CandidateName(c),sub:c.place,group:ui3CandidateGroup(c),
+      thumb:ui3CandidateThumb(c),
+      selected:c.members.every(m=>m.gui&&m.windowId===wid),
+      selectedLabel:'（トリガー中）',
+      onPick:()=>{
+        const on=c.members.every(m=>m.gui&&m.windowId===wid);
+        if(on){
+          for(const m of c.members){delete m.windowId;m.windowGui=true;}
+        }else{
+          for(const m of c.members)ui3LinkWindowTrigger(m,wid,c.page);
+        }
+        saveHistory();redraw();
+        if(typeof ui3RenderWindowTriggers==='function')ui3RenderWindowTriggers();
+        return !on;
+      }
+    }));
+  ui3OpenSectionPicker({
+    title:'トリガーを選択（'+(w.name||'ウィンドウ')+'）',
+    overlayId:'ui3ShapeTriggerOverlay',
+    note:'タップでトリガーの付け外しができます。トリガーが1つも無いまま閉じるとウィンドウ化は取り消されます。',
+    checkboxes:false,confirmLabel:null,keepOpen:true,
+    closeLabelFn:()=>countTriggers()===0?'閉じる（ウィンドウ化を取り消す）':'閉じる',
+    onClose:()=>{
+      if(countTriggers()===0){
+        ui3DeleteWindowRegistration(wid,true);
+        if(ui3EditorWindowBodyEditingId===wid)ui3EditorWindowBodyEditingId=null;
+        saveHistory();
+        if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+        if(!ui3CurrentWindowId){
+          const wp=document.getElementById('ui3WindowPanel');
+          const pp=document.getElementById('ui3PagePanel');
+          if(wp)wp.hidden=true;if(pp)pp.hidden=false;
+        }
+        redraw();
+      }
+    },
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',entries:mkEntries(secs.window)},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
+
+// ---- item 3: window select lists ALL shapes ----
+// Picking an existing window/body links as before; picking a plain
+// shape windowizes it (wherever it lives) and links the trigger.
+function ui3WindowizeCandidate(c){
+  const obj=c.obj,arr=c.arr;
+  if(obj.windowBody&&obj.windowId)return obj.windowId;
+  if(c.isGroup){
+    const members=c.members.filter(o=>!o.locked&&!o.windowBody);
+    if(members.length<2)return null;
+    const moveSet=new Set(members);
+    let grew=true;
+    while(grew){grew=false;
+      for(const o of [...moveSet])
+        if(o.scroll&&!o.windowBody)
+          for(const m of ui3ScrollMembers(o,arr))
+            if(!moveSet.has(m)){moveSet.add(m);grew=true;}
+    }
+    const moved=[...moveSet].filter(o=>arr.includes(o));
+    const bx=Math.min(...members.map(o=>Number(o.x)||0));
+    const by=Math.min(...members.map(o=>Number(o.y)||0));
+    const bx2=Math.max(...members.map(o=>(Number(o.x)||0)+(Number(o.w)||0)));
+    const by2=Math.max(...members.map(o=>(Number(o.y)||0)+(Number(o.h)||0)));
+    const bw=Math.max(1,bx2-bx),bh=Math.max(1,by2-by);
+    const id=ui3NewId('window');
+    const name=(members.find(o=>o.name&&o.name.trim())||{}).name
+      ||('ウィンドウ'+(ui3Windows.length+1));
+    const inner=moved.map(o=>{
+      const cp=ui3DeepCopyItem(o);
+      cp.x=(Number(o.x)||0)-bx;cp.y=(Number(o.y)||0)-by;
+      return cp;
+    });
+    ui3Windows.push({id,name,
+      sourcePageId:c.host.kind==='page'?c.host.id:null,
+      sourceWindowId:c.host.kind==='window'?c.host.id:null,
+      sourceItemId:null,shapeWindow:true,
+      data:{canvas:{width:bw,height:bh},bgColor:'#ffffff',
+        bgImages:[],bgImage:null,items:inner}});
+    const body={type:'rect',x:bx,y:by,w:bw,h:bh,fill:'#ffffff',
+      gui:false,windowBody:true,windowId:id,name,
+      dashPx:2,dashColor:'#000000',dashType:'solid',
+      ui3GroupWindowBody:members[0].groupId};
+    if(!body.id)body.id=ui3NewId('it');
+    const insertAt=Math.min(...moved.map(o=>arr.indexOf(o)));
+    for(let i=arr.length-1;i>=0;i--)if(moveSet.has(arr[i]))arr.splice(i,1);
+    arr.splice(Math.max(0,Math.min(insertAt,arr.length)),0,body);
+    if(c.frame&&Array.isArray(c.frame.scroll.members)
+        &&!c.frame.scroll.members.includes(body.id))
+      c.frame.scroll.members.push(body.id);
+    return id;
+  }
+  const t=obj;
+  if(t.locked)return null;
+  const id=ui3NewId('window');
+  const w={id,name:(t.name||'ウィンドウ'+(ui3Windows.length+1)),
+    sourcePageId:c.host.kind==='page'?c.host.id:null,
+    sourceWindowId:c.host.kind==='window'?c.host.id:null,
+    sourceItemId:t.id||null,shapeWindow:true,
+    data:{canvas:{width:Math.max(1,Number(t.w)||200),
+      height:Math.max(1,Number(t.h)||200)},
+      bgColor:'#ffffff',bgImages:[],bgImage:null,items:[]}};
+  ui3Windows.push(w);
+  // text carry-over, same as windowize button (fix148 stash + fix154)
+  if(t.text){
+    t.ui3SavedText=t.text;
+    if(typeof ui3TextCarryShape==='function')
+      w.data.items.push(ui3TextCarryShape(t,0,0));
+    t.text='';
+  }
+  // scroll frame: contents migrate into the window (scroll_module)
+  if(t.scroll){
+    const mem=ui3ScrollMembers(t,arr);
+    const sc=ui3DeepCopyItem(t.scroll);delete sc.members;
+    w.data.scroll=sc;
+    for(const m of mem){
+      const cp=ui3DeepCopyItem(m);
+      cp.x=(Number(m.x)||0)-(Number(t.x)||0);
+      cp.y=(Number(m.y)||0)-(Number(t.y)||0);
+      w.data.items.push(cp);
+    }
+    for(let i=arr.length-1;i>=0;i--)
+      if(mem.includes(arr[i]))arr.splice(i,1);
+    delete t.scroll;
+  }
+  t.gui=false;delete t.targetPageId;
+  t.windowBody=true;t.windowId=id;
+  t.winPrevFill=(t.fill==null?'#d9d9d9':String(t.fill));
+  t.winPrevDash=[t.dashPx||0,t.dashColor||'#000000',t.dashType||'solid'];
+  const def=t.winPrevFill.toLowerCase()==='#d9d9d9';
+  t.winAppliedFill=def?'#ffffff':t.winPrevFill;
+  if(def)t.fill='#ffffff';else w.data.bgColor=t.winPrevFill;
+  t.dashPx=2;t.dashColor='#000000';t.dashType='solid';
+  return id;
+}
+ui3OpenWindowSelectPicker=function(){
+  const targets=(selectedItems.length?selectedItems:(selected?[selected]:[]))
+    .filter(o=>items.includes(o)&&!o.locked&&!o.windowBody);
+  if(!targets.length)return;
+  const secs=ui3LinkCandidates157(null,{includeBodies:true});
+  const page=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];
+  const linkTo=wid=>{
+    for(const o of targets)
+      ui3LinkWindowTrigger(o,wid,ui3CurrentWindowId?null:page);
+    saveHistory();redraw();
+    if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+    if(typeof refreshLayerList==='function')refreshLayerList();
+  };
+  const mkEntries=list=>list
+    .filter(c=>!c.members.some(m=>targets.includes(m)))
+    .filter(c=>!(c.frame&&c.members.length===1&&targets.includes(c.frame)))
+    .map(c=>({
+      key:c.host.kind+':'+c.host.id+':'+c.index,
+      name:ui3CandidateName(c),
+      sub:c.obj.windowBody?c.place:c.place+'（選ぶとウィンドウ化）',
+      group:ui3CandidateGroup(c),
+      thumb:ui3CandidateThumb(c),
+      selected:!!(c.obj.windowBody&&c.obj.windowId
+        &&targets.every(o=>o.windowId===c.obj.windowId)),
+      selectedLabel:'（現在）',
+      onPick:()=>{
+        const wid=ui3WindowizeCandidate(c);
+        if(wid)linkTo(wid);
+      }
+    }));
+  // windows with no body anywhere still selectable
+  const bodyWinIds=new Set();
+  for(const k of ['page','window','scroll'])
+    for(const c of secs[k])
+      if(c.obj.windowBody&&c.obj.windowId)bodyWinIds.add(c.obj.windowId);
+  const orphanEntries=ui3Windows
+    .filter(w=>!bodyWinIds.has(w.id))
+    .map(w=>({
+      key:'win:'+w.id,name:(w.name||'ウィンドウ')+'（ウィンドウ）',
+      sub:'本体なし',
+      group:{key:'winlist',label:'ウィンドウ一覧',sub:'登録済みウィンドウ',
+        thumb:()=>ui3ThumbCanvas(null,[],{x:0,y:0,w:1280,h:720})},
+      thumb:ui3ThumbCanvas(w.data),
+      selected:targets.every(o=>o.windowId===w.id),
+      selectedLabel:'（現在）',
+      onPick:()=>linkTo(w.id)
+    }));
+  ui3OpenSectionPicker({
+    title:'ウィンドウを選択',
+    note:'全ての図形から選べます。普通の図形を選ぶと、その図形がウィンドウ化されて開く対象になります。',
+    checkboxes:false,confirmLabel:null,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',
+        entries:[...orphanEntries,...mkEntries(secs.window)]},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
+
+// ---- item 1: un-windowize ----
+// Contents return onto the page at the body's place (least loss),
+// triggers stay as unlinked window gui. The restore lives in the
+// delete-registration wrapper so trigger-picker cancel also keeps
+// contents for plain shape windows.
+(function(){
+  if(typeof ui3DeleteWindowRegistration==='function'){
+    const origDel=ui3DeleteWindowRegistration;
+    ui3DeleteWindowRegistration=function(wid,keepShape){
+      const w=ui3Windows.find(x=>x.id===wid);
+      const body=items.find(o=>o.windowBody&&o.windowId===wid);
+      if(!keepShape||!w||!body||body.ui3GroupWindowBody
+          ||(w.data&&w.data.scroll))
+        return origDel(wid,keepShape);
+      let inner=(w.data&&w.data.items||[]).map(o=>ui3DeepCopyItem(o));
+      const savedText=body.ui3SavedText;
+      inner=inner.filter(o=>{
+        if(o.ui3TextCarry){
+          if(o.text===(savedText||''))return false; // unedited: body text revives
+          delete o.ui3TextCarry;
+        }
+        return true;
+      });
+      for(const o of inner){
+        if(o.windowId===wid){
+          if(o.windowBody){delete o.windowBody;delete o.windowId;}
+          else{delete o.windowId;if(o.gui)o.windowGui=true;}
+        }
+      }
+      const cv=(w.data&&w.data.canvas)||{};
+      const sx=(Number(body.w)||1)/Math.max(1,Number(cv.width)||Number(body.w)||1);
+      const sy=(Number(body.h)||1)/Math.max(1,Number(cv.height)||Number(body.h)||1);
+      const geom={x:body.x,y:body.y,w:body.w,h:body.h,angle:Number(body.angle)||0};
+      const restored=inner.map(o=>{
+        const cx=(Number(o.x)||0)*sx+(Number(o.w)||0)*sx/2;
+        const cy=(Number(o.y)||0)*sy+(Number(o.h)||0)*sy/2;
+        const cW=ui3ToWorld(geom,{x:cx+geom.x,y:cy+geom.y});
+        o.w=(Number(o.w)||0)*sx;o.h=(Number(o.h)||0)*sy;
+        if(o.fontSize)o.fontSize=o.fontSize*sy;
+        if(o.points)o.points=o.points.map(q=>({x:q.x*sx,y:q.y*sy}));
+        o.x=cW.x-o.w/2;o.y=cW.y-o.h/2;
+        o.angle=ui3NormAngle((Number(o.angle)||0)+geom.angle);
+        return o;
+      });
+      const r=origDel(wid,keepShape);
+      const at=items.indexOf(body);
+      if(at>=0&&restored.length){
+        items.splice(at+1,0,...restored);
+        try{ui3SavePageSnapshot();persistProject();}catch(_){}
+        redraw();
+      }
+      return r;
+    };
+  }
+  const actions=document.getElementById('objectMenuActions');
+  if(actions&&!document.getElementById('unwindowizeBtn')){
+    const btn=document.createElement('button');
+    btn.id='unwindowizeBtn';btn.type='button';
+    btn.textContent='ウィンドウ化解除';btn.hidden=true;
+    actions.appendChild(btn);
+    btn.onclick=()=>{
+      const t=(selectedItems.length===1?selectedItems[0]:selected);
+      if(!t||!items.includes(t)||!ui3ShapeWindowOf(t)){hideObjectMenu();return;}
+      const wid=t.windowId;
+      hideObjectMenu();
+      ui3DeleteWindowRegistration(wid,true);
+      if(ui3EditorWindowBodyEditingId===wid)ui3EditorWindowBodyEditingId=null;
+      selected=t;selectedItems=[t];
+      if(!ui3CurrentWindowId){
+        const wp=document.getElementById('ui3WindowPanel');
+        const pp=document.getElementById('ui3PagePanel');
+        if(wp)wp.hidden=true;if(pp)pp.hidden=false;
+      }
+      saveHistory();
+      if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+      if(typeof ui3RenderPageList==='function')ui3RenderPageList();
+      if(typeof refreshLayerList==='function')refreshLayerList();
+      redraw();
+    };
+  }
+  if(typeof showObjectMenu==='function'){
+    const origShow=showObjectMenu;
+    showObjectMenu=function(x,y){
+      const r=origShow(x,y);
+      try{
+        const btn=document.getElementById('unwindowizeBtn');
+        if(btn){
+          const t=(selectedItems.length===1?selectedItems[0]
+            :(selectedItems.length?null:selected));
+          btn.hidden=!(t&&items.includes(t)&&!t.locked&&ui3ShapeWindowOf(t));
+        }
+      }catch(_){}
+      return r;
+    };
+  }
+})();
+
+// ---- item 8: gui submenu ウィンドウ -> ウィンドウ制作 / ウィンドウ選択 ----
+(function(){
+  const winBtn=document.getElementById('guiWindowAction');
+  const sub=document.getElementById('guiSubMenu');
+  if(!winBtn||!sub)return;
+  winBtn.textContent='ウィンドウ';
+  const nest=document.createElement('div');
+  nest.id='guiWindowSubMenu';nest.hidden=true;
+  nest.style.cssText='display:flex;flex-direction:column;gap:6px;padding-left:14px';
+  nest.style.display='none';
+  const mkBtn=document.createElement('button');
+  mkBtn.type='button';mkBtn.id='guiWindowMakeAction';
+  mkBtn.textContent='ウィンドウ制作';
+  mkBtn.onclick=()=>{nest.hidden=true;nest.style.display='none';ui3CreateWindowFromSelection();};
+  const selBtn=document.createElement('button');
+  selBtn.type='button';selBtn.id='guiWindowSelectAction';
+  selBtn.textContent='ウィンドウ選択';
+  selBtn.onclick=()=>{
+    nest.hidden=true;nest.style.display='none';
+    ui3GuiSub.hidden=true;hideObjectMenu();
+    ui3OpenWindowSelectPicker();
+  };
+  nest.append(mkBtn,selBtn);
+  winBtn.after(nest);
+  winBtn.onclick=()=>{
+    nest.hidden=!nest.hidden;
+    nest.style.display=nest.hidden?'none':'flex';
+    // keep the submenu on screen when it grows
+    const r=sub.getBoundingClientRect();
+    if(r.bottom>innerHeight-8)
+      sub.style.top=Math.max(8,innerHeight-r.height-8)+'px';
+  };
+  if(typeof ui3OpenGuiSubMenu==='function'){
+    const origOpen=ui3OpenGuiSubMenu;
+    ui3OpenGuiSubMenu=function(){nest.hidden=true;nest.style.display='none';return origOpen();};
+  }
+})();
+
+// ---- item 4: scroll+window highlights in both lists ----
+ui3StripNonScrollActive=function(){
+  if(!ui3InScrollScreen())return;
+  // frame internal editor: neither page nor window is "here".
+  // scroll-carrying window: window list keeps its highlight too
+  // (both lists highlight, Shion 2026-12-29); only page is stripped.
+  const ids=ui3ScrollInner?['ui3PagesList','ui3WindowsList']:['ui3PagesList'];
+  for(const id of ids){
+    const el=document.getElementById(id);
+    if(el)for(const c of el.querySelectorAll('.active'))c.classList.remove('active');
+  }
+};
+
+// ---- item 6: layer list shows window/scroll internal objects ----
+// Nested rows inside the parent row (display + select; no drag/delete
+// for internal rows). Scroll members' flat rows hide while expanded
+// so they are not listed twice.
+(function(){
+  if(typeof refreshLayerList!=='function')return;
+  const orig=refreshLayerList;
+  const openState=new Set(); // keys expanded; default expanded once seen
+  const seenKeys=new Set();
+  function nestedRows(arr,depth,visited){
+    const wrap=document.createElement('div');
+    wrap.className='ui3-layer-nested';
+    wrap.style.cssText='flex-basis:100%;display:flex;flex-direction:column;gap:4px;'
+      +'margin:4px 0 2px '+(14+depth*10)+'px;padding-left:8px;border-left:2px dashed #555';
+    const seenGroup=new Set();
+    let count=0;
+    for(let i=arr.length-1;i>=0&&count<200;i--){
+      const o=arr[i];
+      if(!o)continue;
+      if(o.groupId){
+        if(seenGroup.has(o.groupId))continue;
+        seenGroup.add(o.groupId);
+      }
+      count++;
+      const members=o.groupId?arr.filter(m=>m.groupId===o.groupId):[o];
+      const row=document.createElement('div');
+      row.className='ui3-layer-nested-row';
+      row.setAttribute('data-ui3-nested',o.id||'');
+      row.style.cssText='display:flex;align-items:center;gap:8px;min-height:40px;'
+        +'padding:3px 6px;border-radius:6px;background:#2e2e30;cursor:pointer;box-sizing:border-box';
+      const thumb=ui3ThumbCanvas(null,members,
+        members.length>1?ui3MembersFrame(members):o);
+      thumb.style.cssText='flex:0 0 auto;width:48px;height:30px;border-radius:4px;background:#fff;display:block;pointer-events:none';
+      row.appendChild(thumb);
+      const label=document.createElement('span');
+      label.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px';
+      let kind='';
+      if(o.windowBody)kind='（ウィンドウ）';
+      else if(o.scroll)kind='（スクロール）';
+      else if(o.gui)kind='（GUI）';
+      label.textContent=(o.name||o.type||'オブジェクト')
+        +(members.length>1?'（グループ）':'')+kind;
+      row.appendChild(label);
+      row.addEventListener('click',ev=>{
+        ev.stopPropagation();
+        ui3LayerNestedSelect(o,arr);
+      });
+      wrap.appendChild(row);
+      if(depth<2){
+        const inner=ui3LayerInnerOf(o,arr,visited);
+        if(inner&&inner.length)wrap.appendChild(nestedRows(inner,depth+1,visited));
+      }
+    }
+    if(count>=200){
+      const more=document.createElement('div');
+      more.textContent='（他は省略）';
+      more.style.cssText='font-size:12px;color:#999';
+      wrap.appendChild(more);
+    }
+    return wrap;
+  }
+  function ui3LayerInnerOf(o,arr,visited){
+    if(o.windowBody&&o.windowId){
+      if(visited.has(o.windowId))return null;
+      const w=ui3Windows.find(x=>x.id===o.windowId);
+      if(!w||!w.data)return null;
+      visited.add(o.windowId);
+      return w.data.items||[];
+    }
+    if(o.scroll&&!o.windowBody){
+      return ui3ScrollMembers(o,arr);
+    }
+    return null;
+  }
+  function ui3LayerNestedSelect(o,arr){
+    const panel=document.getElementById('layerPanel');
+    if(arr===items){
+      syncSelection(o.groupId?items.filter(m=>m.groupId===o.groupId):[o]);
+      if(panel)panel.style.display='none';
+      redraw();
+      return;
+    }
+    // inside a window: go there, then select by id
+    const w=ui3Windows.find(x=>x.data&&(x.data.items||[])===arr);
+    if(w&&typeof ui3SwitchWindow==='function'){
+      if(panel)panel.style.display='none';
+      Promise.resolve(ui3SwitchWindow(w.id)).then(()=>{
+        const t=items.find(m=>m.id===o.id);
+        if(t)syncSelection(t.groupId?items.filter(m=>m.groupId===t.groupId):[t]);
+        redraw();
+      });
+    }
+  }
+  refreshLayerList=function(){
+    const r=orig.apply(this,arguments);
+    try{
+      const list=document.getElementById('layerList');
+      if(!list)return r;
+      const rows=[...list.children].filter(row=>row.dataset
+        &&row.dataset.itemIndex!==undefined);
+      const flatMemberRows=new Map(); // memberId -> row
+      for(const row of rows){
+        const item=items[Number(row.dataset.itemIndex)];
+        if(item&&item.id)flatMemberRows.set(item.id,row);
+      }
+      for(const row of rows){
+        const item=items[Number(row.dataset.itemIndex)];
+        if(!item)continue;
+        const inner=ui3LayerInnerOf(item,items,new Set());
+        if(!inner||!inner.length)continue;
+        const key=item.windowBody?'win:'+item.windowId:'scr:'+(item.id||row.dataset.itemIndex);
+        if(!seenKeys.has(key)){seenKeys.add(key);openState.add(key);}
+        const open=openState.has(key);
+        row.style.flexWrap='wrap';
+        const toggle=document.createElement('button');
+        toggle.type='button';
+        toggle.className='ui3-layer-toggle';
+        toggle.textContent=open?'▾ 内部':'▸ 内部';
+        toggle.style.cssText='flex:0 0 auto;font-size:12px;padding:3px 7px';
+        toggle.addEventListener('click',ev=>{
+          ev.stopPropagation();
+          if(openState.has(key))openState.delete(key);else openState.add(key);
+          refreshLayerList();
+        });
+        row.appendChild(toggle);
+        if(open){
+          row.appendChild(nestedRows(inner,0,new Set(
+            item.windowBody?[item.windowId]:[])));
+          if(item.scroll&&!item.windowBody){
+            for(const m of inner){
+              const fr=m.id&&flatMemberRows.get(m.id);
+              if(fr&&fr!==row)fr.style.display='none';
+            }
+          }
+        }
+      }
+    }catch(_){}
+    return r;
+  };
+})();
+
+// ---- item 7: 配列 (spacing + 段 rows; fixed158 rework) ----
+// 間隔 = gap between the objects inside the group/multi-selection,
+// applied both within a row and between rows. 段 = number of ROWS
+// the EXISTING shapes are rearranged into (Shion's correction
+// 2026-12-29: NO copies are ever created; fixed157's copy tiers are
+// removed). N shapes into R rows: counts as even as possible,
+// earlier rows take the extra one (6 shapes: 2段=3+3, 3段=2+2+2;
+// 7 shapes 3段=3+2+2). Order is the reading order captured when
+// the panel opens (top-to-bottom rows, left-to-right inside a row),
+// kept fixed while the panel is open so live changes never
+// reshuffle. The whole layout is centred on the selection centre
+// captured at open; each row is centred horizontally and each
+// shape centred vertically within its row height. Max 段 = shape
+// count (2 shapes => max 2): slider range, +/- (disabled at the
+// limit) and numeric input all clamp to it. 段=1 is a single row
+// from the same layout math (not the shapes' original spots).
+// Live apply while dragging; one history entry per commit
+// (slider release / +/- tap / numeric entry), as in fixed157.
+(function(){
+  if(typeof selectionUIEntries==='undefined'
+      ||typeof selectionUIScroller==='undefined'
+      ||typeof selectionUIPanel==='undefined')return;
+  const row=document.createElement('div');
+  row.id='arrayToolbarRow';row.className='toolbar-row';row.hidden=true;
+  row.style.cssText='display:none;flex-direction:column;gap:5px';
+  const state={spacing:0,tiers:1,key:null,order:[],cx:0,cy:0};
+  function selTargets(){
+    const base=selectedItems.length?selectedItems:(selected?[selected]:[]);
+    return base.filter(o=>items.includes(o)&&!o.locked&&!o.windowBody);
+  }
+  function selKey(targets){
+    return targets.map(o=>o.id||'').join(',');
+  }
+  // reading order: cluster by centre-Y (within half the smaller
+  // height of the row's first shape), left-to-right inside a row
+  function readingOrder(targets){
+    const byY=[...targets].sort((a,b)=>(a.y+a.h/2)-(b.y+b.h/2)
+      ||(a.x+a.w/2)-(b.x+b.w/2));
+    const rows=[];
+    for(const o of byY){
+      const cy=o.y+o.h/2;
+      const r=rows[rows.length-1];
+      if(r&&Math.abs(cy-r.cy)<=Math.max(12,Math.min(o.h,r.h)/2)){
+        r.list.push(o);
+      }else rows.push({cy,h:o.h,list:[o]});
+    }
+    const out=[];
+    for(const r of rows){
+      r.list.sort((a,b)=>(a.x+a.w/2)-(b.x+b.w/2));
+      out.push(...r.list);
+    }
+    return out;
+  }
+  // measured gap of the current layout: same-row neighbours first,
+  // else the vertical gap between stacked shapes
+  function currentGap(order){
+    if(order.length<2)return 0;
+    const horiz=[],vert=[];
+    for(let i=1;i<order.length;i++){
+      const a=order[i-1],b=order[i];
+      if(Math.abs((a.y+a.h/2)-(b.y+b.h/2))
+          <=Math.max(12,Math.min(a.h,b.h)/2))
+        horiz.push(b.x-(a.x+a.w));
+      else vert.push(b.y-(a.y+a.h));
+    }
+    const src=horiz.length?horiz:vert;
+    if(!src.length)return 0;
+    return Math.round(src.reduce((s,v)=>s+v,0)/src.length);
+  }
+  function maxTiers(){
+    return Math.max(1,state.order.filter(o=>items.includes(o)).length);
+  }
+  function applyLayout(){
+    const order=state.order.filter(o=>items.includes(o));
+    const n=order.length;
+    if(n<2)return;
+    const rows=Math.max(1,Math.min(n,state.tiers|0));
+    state.tiers=rows;
+    const gap=state.spacing||0;
+    const base=Math.floor(n/rows),extra=n%rows;
+    const rowLists=[];
+    let at=0;
+    for(let r=0;r<rows;r++){
+      const count=base+(r<extra?1:0);
+      rowLists.push(order.slice(at,at+count));
+      at+=count;
+    }
+    const rowH=rowLists.map(list=>Math.max(...list.map(o=>o.h)));
+    const totalH=rowH.reduce((s,v)=>s+v,0)+gap*(rows-1);
+    let y=state.cy-totalH/2;
+    rowLists.forEach((list,r)=>{
+      const rowW=list.reduce((s,o)=>s+o.w,0)+gap*(list.length-1);
+      let x=state.cx-rowW/2;
+      for(const o of list){
+        o.x=Math.round(x);
+        o.y=Math.round(y+(rowH[r]-o.h)/2);
+        x+=o.w+gap;
+      }
+      y+=rowH[r]+gap;
+    });
+  }
+  // capture order/centre/spacing from the shapes as they are now;
+  // a changed selection also resets 段 to 1
+  function captureFromSelection(){
+    const targets=selTargets();
+    const key=selKey(targets);
+    if(key!==state.key){state.key=key;state.tiers=1;}
+    state.order=readingOrder(targets);
+    if(targets.length){
+      const left=Math.min(...targets.map(o=>o.x));
+      const right=Math.max(...targets.map(o=>o.x+o.w));
+      const top=Math.min(...targets.map(o=>o.y));
+      const bottom=Math.max(...targets.map(o=>o.y+o.h));
+      state.cx=(left+right)/2;state.cy=(top+bottom)/2;
+    }
+    state.spacing=currentGap(state.order);
+    state.tiers=Math.max(1,Math.min(maxTiers(),state.tiers|0));
+    return targets;
+  }
+  // setters: if the selection changed under an open panel, recapture
+  // first (order/centre follow the new selection, 段 resets, then
+  // the value being set applies on top)
+  function ensureCaptured(){
+    const targets=selTargets();
+    if(selKey(targets)!==state.key||!state.order.length)
+      captureFromSelection();
+    return targets;
+  }
+  function makeRow(label,min,getMax,get,set,commit){
+    const wrap=document.createElement('div');
+    wrap.style.cssText='display:flex;align-items:center;gap:5px';
+    const lab=document.createElement('span');
+    lab.className='toolbar-label';lab.textContent=label;
+    const minus=document.createElement('button');
+    minus.type='button';minus.textContent='－';
+    const slider=document.createElement('input');
+    slider.type='range';slider.min=min;slider.max=getMax();
+    slider.style.width='110px';
+    const plus=document.createElement('button');
+    plus.type='button';plus.textContent='＋';
+    const num=document.createElement('input');
+    num.type='number';num.min=min;num.max=getMax();num.style.width='64px';
+    const clamp=v=>Math.max(min,Math.min(getMax(),v));
+    const sync=()=>{
+      const max=getMax(),v=clamp(get());
+      slider.max=max;num.max=max;
+      slider.value=v;
+      if(document.activeElement!==num)num.value=v;
+      minus.disabled=v<=min;
+      plus.disabled=v>=max;
+    };
+    slider.addEventListener('input',()=>{set(clamp(Number(slider.value)));sync();});
+    slider.addEventListener('change',()=>{commit();sync();});
+    num.addEventListener('change',()=>{
+      set(clamp(Number(num.value)||0));commit();sync();
+    });
+    minus.addEventListener('click',()=>{set(clamp(get()-1));commit();sync();});
+    plus.addEventListener('click',()=>{set(clamp(get()+1));commit();sync();});
+    wrap.append(lab,minus,slider,plus,num);
+    wrap._sync=sync;
+    return wrap;
+  }
+  const spacingRow=makeRow('間隔',-200,()=>500,
+    ()=>state.spacing||0,
+    v=>{
+      ensureCaptured();
+      state.spacing=v;
+      applyLayout();
+      redraw();
+    },
+    ()=>{saveHistory();redraw();});
+  const tiersRow=makeRow('段',1,()=>maxTiers(),
+    ()=>state.tiers,
+    v=>{
+      ensureCaptured();
+      state.tiers=Math.max(1,Math.min(maxTiers(),v|0));
+      applyLayout();
+      redraw();
+    },
+    ()=>{saveHistory();redraw();});
+  row.append(spacingRow,tiersRow);
+  selectionUIPanel.appendChild(row);
+  const button=document.createElement('button');
+  button.type='button';button.textContent='配列';button.hidden=true;
+  button.setAttribute('aria-controls','selectionUiPanel');
+  button.setAttribute('aria-expanded','false');
+  selectionUIScroller.appendChild(button);
+  const entry={id:'arrayToolbarRow',row,button,
+    condition:()=>{
+      const targets=selTargets();
+      return targets.length>1
+        ||(targets.length===1&&!!targets[0].groupId);
+    }};
+  selectionUIEntries.push(entry);
+  button.addEventListener('click',()=>{
+    if(!selectionUI.selected)return;
+    const closing=selectionUI.openPanel==='arrayToolbarRow';
+    selectionUI.openPanel=closing?null:'arrayToolbarRow';
+    if(!closing){
+      // opening never moves shapes; it only re-reads order/centre/
+      // spacing (段 kept for the same selection, reset for a new one)
+      captureFromSelection();
+      spacingRow._sync();tiersRow._sync();
+    }
+    renderSelectionUI();
+  });
+})();
+
+// ---- item 9: scroll frame resize deforms contents like a window ----
+// Replaces the propagate step: on frame size change, members and the
+// scroll range scale proportionally from the frame origin (window
+// body feel), instead of fixed156's follow/pinned edge translation.
+// Plain moves and rotation keep the old rigid behaviour; group
+// resizes where the core already scaled members are left alone.
+ui3ScrollPropagateStep=function(){
+  if(!ui3ScrollSnap||ui3ScrollPropBusy)return;
+  const sh=ui3ScrollSnapSpace();
+  for(const e of ui3ScrollSnap){
+    const F=e.F;if(!items.includes(F))continue;
+    const ds=ui3ScrollDragSet?ui3ScrollDragSet.get(F):null;
+    const fx=F.x+sh.x+(ds?ds.x:0),fy=F.y+sh.y+(ds?ds.y:0);
+    let dx=fx-e.x,dy=fy-e.y;
+    const da=(Number(F.angle)||0)-e.a;
+    const dw=(F.w||0)-(e.w||0),dh=(F.h||0)-(e.h||0);
+    const memberResized=e.mem.some(m=>{
+      const s0=e.memSize&&e.memSize.get(m);
+      return s0&&(Math.abs((m.w||0)-s0[0])>0.01
+        ||Math.abs((m.h||0)-s0[1])>0.01);
+    });
+    if((dw||dh)&&!memberResized&&e.w>0&&e.h>0){
+      const sx=(F.w||1)/e.w,sy=(F.h||1)/e.h;
+      ui3ScrollPropDirty=true;
+      for(const m of e.mem){
+        if(m===F||!items.includes(m))continue;
+        const cx=e.x+((m.x+m.w/2)-e.x)*sx;
+        const cy=e.y+((m.y+m.h/2)-e.y)*sy;
+        m.w=(Number(m.w)||0)*sx;m.h=(Number(m.h)||0)*sy;
+        if(m.initialW)m.initialW*=sx;
+        if(m.initialH)m.initialH*=sy;
+        if(m.fontSize)m.fontSize*=sy;
+        if(m.points)m.points=m.points.map(q=>({x:q.x*sx,y:q.y*sy}));
+        m.x=cx-m.w/2+dx;m.y=cy-m.h/2+dy;
+      }
+      if(F.scroll){
+        F.scroll.dx=(F.scroll.dx||0)*sx;
+        F.scroll.dy=(F.scroll.dy||0)*sy;
+        F.scroll.w=(F.scroll.w||0)*sx;
+        F.scroll.h=(F.scroll.h||0)*sy;
+        F.scroll.ox=(F.scroll.ox||0)*sx;
+        F.scroll.oy=(F.scroll.oy||0)*sy;
+      }
+      dx=0;dy=0; // origin move already applied above
+    }
+    if(dx||dy){
+      ui3ScrollPropDirty=true;
+      for(const m of e.mem)
+        if(m!==F&&items.includes(m)){m.x+=dx;m.y+=dy;}
+    }
+    if(da){
+      ui3ScrollPropDirty=true;
+      const c=ui3RotCenter(F);
+      for(const m of e.mem){
+        if(m===F||!items.includes(m))continue;
+        const mc=ui3RotCenter(m);
+        const np=ui3RotAround(c.x,c.y,mc,da);
+        m.x+=np.x-mc.x;m.y+=np.y-mc.y;
+        m.angle=ui3NormAngle((Number(m.angle)||0)+da);
+      }
+    }
+    e.x=fx;e.y=fy;e.w=F.w;e.h=F.h;e.a=Number(F.angle)||0;
+    e.mem=ui3ScrollMembers(F);
+    e.memSize=new Map(e.mem.map(m=>[m,[m.w,m.h]]));
+  }
+};
+// shape-edit vertex sliders also snapshot, so frame bbox changes
+// from vertex edits deform contents too
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest&&e.target.closest('#shapeEditToolbarRow')
+      &&typeof ui3ScrollSnapshotFrames==='function')
+    ui3ScrollSnapshotFrames();
+},true);
+document.addEventListener('click',e=>{
+  if(e.target.closest&&e.target.closest('#shapeEditToolbarRow')
+      &&typeof ui3ScrollSnapshotFrames==='function'){
+    ui3ScrollSnapshotFrames();
+    setTimeout(()=>{if(typeof ui3ScrollPropagateFinal==='function')
+      ui3ScrollPropagateFinal();},0);
+  }
+},true);
 
 })();
 </script>
