@@ -746,7 +746,7 @@ document.body.appendChild(panel);const bubble=document.createElement('div');bubb
   (function(){const row=document.getElementById('textToolbarRow');if(!row)return;const div=document.createElement('div');div.id='ui3TextPadRow';div.style.cssText='display:flex;gap:4px;align-items:center;flex:0 0 100%;margin-top:2px;';const lab=document.createElement('span');lab.className='toolbar-label';lab.textContent='余白';const minus=document.createElement('button');minus.type='button';minus.textContent='－';const inp=document.createElement('input');inp.type='number';inp.id='ui3TextPadInput';inp.min='0';inp.max='100';inp.value='6';inp.style.width='64px';const sld=document.createElement('input');sld.type='range';sld.id='ui3TextPadSlider';sld.min='0';sld.max='100';sld.value='6';sld.style.width='110px';const plus=document.createElement('button');plus.type='button';plus.textContent='＋';const px=document.createElement('span');px.textContent='px';const cur=()=>{const t=ui3AlignTargets();return t.length?(t[0].textPad==null?6:t[0].textPad):6;};minus.addEventListener('click',()=>ui3TextPadSet(cur()-1,true));plus.addEventListener('click',()=>ui3TextPadSet(cur()+1,true));inp.addEventListener('input',()=>ui3TextPadSet(inp.value,false));inp.addEventListener('change',()=>ui3TextPadSet(inp.value,true));sld.addEventListener('input',()=>ui3TextPadSet(sld.value,false));sld.addEventListener('change',()=>ui3TextPadSet(sld.value,true));div.append(lab,minus,inp,sld,plus,px);row.appendChild(div);ui3TextPadRow=div;})();
   (function(){const st=document.createElement('style');st.id='ui3-fixed62-style';st.textContent='body.ui3-chrome-hidden footer,body.ui3-chrome-hidden #ui3PagePanel,body.ui3-chrome-hidden #ui3WindowPanel{display:none!important}body.ui3-text-chrome #selectionToolbarUnified{display:none!important}';document.head.appendChild(st);})();
   var ui3ChromeWasHidden=false,ui3ChromePanSave=null,ui3ChromeHoldUntil=0;
-  function ui3ChromeSync(){let hide=false;if(ui3TextEdit)hide=true;else if(selectionUI.openPanel){let lines=1;const op=selectionUI.openPanel;if(op==='textToolbarRow'){const ar=document.getElementById('ui3AlignRow'),pr=document.getElementById('ui3TextPadRow');if(ar&&ar.style.display!=='none')lines++;if(pr&&pr.style.display!=='none')lines++;}else if(op==='shapeEditToolbarRow'){lines=3;}else if(op==='roundingToolbarRow'){const vr=document.getElementById('ui3RoundVertexRow');if(vr&&vr.style.display!=='none')lines++;}const nr=document.getElementById('ui3NudgeRow');if(nr&&nr.style.display==='flex')lines++;if(lines>=2)hide=true;}if(!hide&&Date.now()<ui3ChromeHoldUntil)hide=true;document.body.classList.toggle('ui3-chrome-hidden',hide);document.body.classList.toggle('ui3-text-chrome',!!ui3TextEdit);if(hide&&!ui3ChromeWasHidden){const hd=document.querySelector('header');const hb=hd?hd.getBoundingClientRect().bottom:0;const ct=canvasBaseTop+panY;if(hb>0&&ct<hb+2){ui3ChromePanSave={from:panY,to:panY+(hb+8-ct)};panY=ui3ChromePanSave.to;applyPan();}}else if(!hide&&ui3ChromeWasHidden){if(ui3ChromePanSave&&panY===ui3ChromePanSave.to){panY=ui3ChromePanSave.from;applyPan();}ui3ChromePanSave=null;}ui3ChromeWasHidden=hide;}
+  function ui3ChromeSync(){let hide=false;if(ui3TextEdit)hide=true;else if(selectionUI.openPanel){let lines=1;const op=selectionUI.openPanel;if(op==='textToolbarRow'){const ar=document.getElementById('ui3AlignRow'),pr=document.getElementById('ui3TextPadRow');if(ar&&ar.style.display!=='none')lines++;if(pr&&pr.style.display!=='none')lines++;}else if(op==='arrayToolbarRow'){lines=2;}else if(op==='shapeEditToolbarRow'){lines=3;}else if(op==='roundingToolbarRow'){const vr=document.getElementById('ui3RoundVertexRow');if(vr&&vr.style.display!=='none')lines++;}const nr=document.getElementById('ui3NudgeRow');if(nr&&nr.style.display==='flex')lines++;if(lines>=2)hide=true;}if(!hide&&Date.now()<ui3ChromeHoldUntil)hide=true;document.body.classList.toggle('ui3-chrome-hidden',hide);document.body.classList.toggle('ui3-text-chrome',!!ui3TextEdit);if(hide&&!ui3ChromeWasHidden){const hd=document.querySelector('header');const hb=hd?hd.getBoundingClientRect().bottom:0;const ct=canvasBaseTop+panY;if(hb>0&&ct<hb+2){ui3ChromePanSave={from:panY,to:panY+(hb+8-ct)};panY=ui3ChromePanSave.to;applyPan();}}else if(!hide&&ui3ChromeWasHidden){if(ui3ChromePanSave&&panY===ui3ChromePanSave.to){panY=ui3ChromePanSave.from;applyPan();}ui3ChromePanSave=null;}ui3ChromeWasHidden=hide;}
   function ui3TextSegments(item,lines){if(!item.textCols||!item.textCols.some(c=>c))return null;const text=String(item.text||'');const cols=item.textCols;const def=item.textColor||'#222222';const out=[];let cur=0;for(const line of lines){const segs=[];let j=0;while(j<line.length){const c=cols[cur+j]||def;let k=j+1;while(k<line.length&&(cols[cur+k]||def)===c)k++;segs.push({t:line.slice(j,k),c:c});j=k;}out.push(segs);cur+=line.length;if(text[cur]==='\n')cur++;}return out;}
   var ui3SpanRange=null;
   function ui3ApplySpanColor(o,s,e,hex){const t=String(o.text||'');if(!Array.isArray(o.textCols)||o.textCols.length!==t.length)o.textCols=Array.from(t,()=>null);for(let i=Math.max(0,s);i<Math.min(t.length,e);i++)o.textCols[i]=hex;}
@@ -1194,7 +1194,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
   let guides={x:[],y:[]};
   let layerDrag=null;
   const ui3WindowImageCache=new Map();
-function ui3DrawWindowInsideBody(body){if(!body||!body.windowId)return;const win=ui3Windows.find(w=>w.id===body.windowId);if(!win?.data)return;const d=win.data,cv=d.canvas||{},ww=Math.max(1,Number(cv.width)||1280),wh=Math.max(1,Number(cv.height)||720),bw=Math.max(1,Number(body.w)||ww),bh=Math.max(1,Number(body.h)||wh);const _sc=d.scroll||{};const _key=[body.windowId,bw,bh,ww,wh,ui3WinCacheEpoch,_sc.dx||0,_sc.dy||0,_sc.w||0,_sc.h||0,_sc.ox||0,_sc.oy||0,body.type,body.shape||'',body.fill||'',d.bgColor||'',Number(body.rounding)||0,ui3TestMode?1:0,(d.items||[]).filter(o=>o.scroll).map(o=>[o.id||'',o.scroll.dx||0,o.scroll.dy||0,o.scroll.w||0,o.scroll.h||0,o.scroll.ox||0,o.scroll.oy||0,(o.scroll.members||[]).join(',')].join(':')).join(';')].join('|');let _cent=ui3WinBodyCache.get(body);const hi=(_cent&&_cent.canvas)||document.createElement('canvas');if(hi.width!==1920)hi.width=1920;if(hi.height!==1080)hi.height=1080;const mainCtx=ctx;if(!_cent||_cent.key!==_key){const hiCtx=hi.getContext('2d');if(!hiCtx)return;ctx=hiCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1920,1080);ctx.globalAlpha=1;ctx.setLineDash([]);ctx.scale(1920/bw,1080/bh);if(!(body.type==='shape'&&body.shape==='edge')){if(ui3GradNorm(d.bgGrad)){ctx.fillStyle=ui3FillPaint(ctx,{x:0,y:0,w:bw,h:bh,fill:d.bgColor||'#fff',grad:d.bgGrad});}else{ctx.fillStyle=d.bgColor||body.fill||'#fff';}ctx.fillRect(0,0,bw,bh);}ctx.save();ctx.scale(bw/ww,bh/wh);for(const bgi of (d.bgImages||[])){if(!bgi.src)continue;let img=ui3WindowImageCache.get(bgi.src);if(!img){img=new Image();ui3WindowImageCache.set(bgi.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=bgi.src;}if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(100,Number(bgi.opacity??100)))/100;ctx.drawImage(img,bgi.x||0,bgi.y||0,bgi.w||ww,bgi.h||wh);ctx.restore();}}ui3DrawNestedScrollItems(d.items||[],raw=>{let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=raw.src;}if(!img.complete||!img.naturalWidth)return;item={...raw,image:img};}drawItem(item);if(!ui3TestMode&&item.gui)drawGuiIcon(item,0,item.scroll?2:1);if(!ui3TestMode&&item.scroll&&!item.windowBody&&typeof ui3DrawScrollIconAt==='function')ui3DrawScrollIconAt(item);});ctx.restore();ctx=mainCtx;ui3WinBodyCache.set(body,{canvas:hi,key:_key});}ctx.save();if(Number(body.angle)){const _rc=ui3RotCenter(body),rcx=_rc.x,rcy=_rc.y;ctx.translate(rcx,rcy);ctx.rotate(Number(body.angle)*Math.PI/180);ctx.translate(-rcx,-rcy);}if(body.type==='shape'&&body.shape==='edge'){}else if(body.type==='shape'){ui3ShapePath(body);ctx.clip();}else{ctx.beginPath();ctx.roundRect(body.x,body.y,bw,bh,Math.min(bw,bh)*Math.max(0,Math.min(100,Number(body.rounding)||0))/200);ctx.clip();}ctx.drawImage(hi,body.x,body.y,bw,bh);ctx.restore();}
+function ui3DrawWindowInsideBody(body){if(!body||!body.windowId)return;const win=ui3Windows.find(w=>w.id===body.windowId);if(!win?.data)return;const d=win.data,cv=d.canvas||{},ww=Math.max(1,Number(cv.width)||1280),wh=Math.max(1,Number(cv.height)||720),bw=Math.max(1,Number(body.w)||ww),bh=Math.max(1,Number(body.h)||wh);const _sc=d.scroll||{};const _key=[body.windowId,bw,bh,ww,wh,ui3WinCacheEpoch,_sc.dx||0,_sc.dy||0,_sc.w||0,_sc.h||0,_sc.ox||0,_sc.oy||0,body.type,body.shape||'',body.fill||'',d.bgColor||'',Number(body.rounding)||0,ui3TestMode?1:0,(d.items||[]).filter(o=>o.scroll).map(o=>[o.id||'',o.scroll.dx||0,o.scroll.dy||0,o.scroll.w||0,o.scroll.h||0,o.scroll.ox||0,o.scroll.oy||0,(o.scroll.members||[]).join(',')].join(':')).join(';')].join('|');let _cent=ui3WinBodyCache.get(body);const hi=(_cent&&_cent.canvas)||document.createElement('canvas');if(hi.width!==1920)hi.width=1920;if(hi.height!==1080)hi.height=1080;const mainCtx=ctx;if(!_cent||_cent.key!==_key){const hiCtx=hi.getContext('2d');if(!hiCtx)return;ctx=hiCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1920,1080);ctx.globalAlpha=1;ctx.setLineDash([]);ctx.scale(1920/bw,1080/bh);if(!(body.type==='shape'&&body.shape==='edge')){if(ui3GradNorm(d.bgGrad)){ctx.fillStyle=ui3FillPaint(ctx,{x:0,y:0,w:bw,h:bh,fill:d.bgColor||'#fff',grad:d.bgGrad});}else{ctx.fillStyle=d.bgColor||body.fill||'#fff';}ctx.fillRect(0,0,bw,bh);}ctx.save();ctx.scale(bw/ww,bh/wh);for(const bgi of (d.bgImages||[])){if(!bgi.src)continue;let img=ui3WindowImageCache.get(bgi.src);if(!img){img=new Image();ui3WindowImageCache.set(bgi.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=bgi.src;}if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(100,Number(bgi.opacity??100)))/100;ctx.drawImage(img,bgi.x||0,bgi.y||0,bgi.w||ww,bgi.h||wh);ctx.restore();}}ui3DrawNestedScrollItems(d.items||[],raw=>{let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=raw.src;}if(!img.complete||!img.naturalWidth)return;item={...raw,image:img};}drawItem(item);if(!ui3TestMode&&item.gui)drawGuiIcon(item,item.scroll?1:0,item.scroll?2:1);if(!ui3TestMode&&item.scroll&&!item.windowBody&&typeof ui3DrawScrollIconAt==='function')ui3DrawScrollIconAt(item);});ctx.restore();ctx=mainCtx;ui3WinBodyCache.set(body,{canvas:hi,key:_key});}ctx.save();if(Number(body.angle)){const _rc=ui3RotCenter(body),rcx=_rc.x,rcy=_rc.y;ctx.translate(rcx,rcy);ctx.rotate(Number(body.angle)*Math.PI/180);ctx.translate(-rcx,-rcy);}if(body.type==='shape'&&body.shape==='edge'){}else if(body.type==='shape'){ui3ShapePath(body);ctx.clip();}else{ctx.beginPath();ctx.roundRect(body.x,body.y,bw,bh,Math.min(bw,bh)*Math.max(0,Math.min(100,Number(body.rounding)||0))/200);ctx.clip();}ctx.drawImage(hi,body.x,body.y,bw,bh);ctx.restore();}
 let ui3RafPending=false;function ui3RedrawSoon(){if(ui3RafPending)return;ui3RafPending=true;requestAnimationFrame(()=>{ui3RafPending=false;redraw();});}
   function ui3BgDrawSource(bgi){const bw=Math.max(1,Math.round((bgi.w??ui3LW)*ui3BitmapScale)),bh=Math.max(1,Math.round((bgi.h??ui3LH)*ui3BitmapScale));if(bgi._bgCache&&(bgi._bgCacheW!==bw||bgi._bgCacheH!==bh)&&drag&&(drag.mode==='bgMove'||drag.mode==='bgResize'))return bgi._bgCache;if(!bgi._bgCache||bgi._bgCacheW!==bw||bgi._bgCacheH!==bh){const c=document.createElement('canvas');c.width=bw;c.height=bh;const g=c.getContext('2d');if(g)g.drawImage(bgi.image,0,0,bw,bh);bgi._bgCache=c;bgi._bgCacheW=bw;bgi._bgCacheH=bh;}return bgi._bgCache;}
   function ui3ItemOffCanvas(item){if(item.text)return false;const x=Number(item.x),y=Number(item.y),w=Number(item.w),h=Number(item.h);if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(w)||!Number.isFinite(h))return false;const m=80+Math.max(Number(item.dashPx)||0,Number(item.strokeWidth)||0);let x0=x,y0=y,x1=x+w,y1=y+h;if(Number(item.angle)){const cs=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(q=>ui3ToWorld(item,{x:q[0],y:q[1]}));x0=Math.min(...cs.map(p=>p.x));x1=Math.max(...cs.map(p=>p.x));y0=Math.min(...cs.map(p=>p.y));y1=Math.max(...cs.map(p=>p.y));}return x1<-m||y1<-m||x0>ui3LW+m||y0>ui3LH+m;}
@@ -3971,7 +3971,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.7 (fixed159) is replaced by the build script.
+// v1.8 (fixed160) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4044,7 +4044,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.7 (fixed159))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.8 (fixed160))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4105,6 +4105,16 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.8',[
+      'プロジェクト保存・プロジェクト複製でページを選ぶと、紐付いているウィンドウやスクロールも一緒に選択されるようになりました。ウィンドウやスクロールを選んだ時も同じです。',
+      'ウィンドウの中にあるウィンドウGUIボタンにリンクしたウィンドウは、そのウィンドウがあるページに出現するようになりました。「ウィンドウ編集」を押すと、そのページへ移って編集できます。複製したウィンドウでも同じです。',
+      '遷移先の変更画面に、各ページの画像が表示されるようになりました。',
+      'リンクするオブジェクトの選択画面で、既にリンク済みの物に「リンク済み」の印が付くようになりました。',
+      'スクロールとウィンドウGUIを重ねがけした物は、両方のアイコンが並んで表示されるようになりました。',
+      'スクロール設定をした後も、長押しメニューにGUI化ボタンが出るようになりました。',
+      '配列の設定中は、下のバーと一覧が隠れるようになりました。',
+      'ウィンドウ選択のウィンドウ一覧に、リンク済みのウィンドウも表示されるようになりました。他のボタンともリンクできます。'
+    ]],
     ['v1.7',[
       'ウィンドウ化したオブジェクトの長押しメニューに「ウィンドウ化解除」が追加されました。中身は本体の場所に戻ります。',
       'ウィンドウ化のトリガー選択画面に、オブジェクトの画像が表示されるようになりました。',
@@ -7339,6 +7349,511 @@ function ui3ScrollMapSelection(arr){
     redraw=function(){healSelection();return origRedraw();};
   }
 })();
+
+// ---------- fixed160 (v1.8): Shion's 8+1-item list (2026-12-29) ----------
+// (1) save/duplicate picker: checking a page/window/scroll also
+//     checks everything linked to it (transitive); unchecking is an
+//     individual override, so a linked target can still be left out
+//     (its references are then unlinked by the subset builder),
+// (2)+(8) window linked from inside another window: body materialises
+//     on the containing window's page; ウィンドウ編集 navigates there
+//     (duplicated 本体なし windows included; an existing body elsewhere
+//     is never duplicated — editing navigates to it instead),
+// (3) 遷移先 picker shows page thumbnails,
+// (4) リンク先 picker marks already-linked entries （リンク済み）,
+// (5) scroll + window-gui stacked: both icons side by side,
+// (6) long-press menu keeps GUI化 after scroll setting,
+// (7) 配列 panel hides bottom chrome (core patch in build160.py:
+//     ui3ChromeSync counts arrayToolbarRow as 2 lines),
+// (9) ウィンドウ選択's ウィンドウ一覧 lists every registered window,
+//     linked ones included, so they can link to more buttons.
+
+// ---- item 1: linked selection closure in save / duplicate picker ----
+let ui3SubsetGraph160=null;
+function ui3SubsetGraphBuild160(pd){
+  const adj=new Map();
+  const node=(kind,id)=>kind+':'+id;
+  const edge=(a,b)=>{
+    if(!a||!b||a===b)return;
+    if(!adj.has(a))adj.set(a,new Set());
+    if(!adj.has(b))adj.set(b,new Set());
+    adj.get(a).add(b);adj.get(b).add(a);
+  };
+  const scan=(arr,owner)=>{
+    arr=arr||[];
+    const frameOf=new Map();
+    for(const o of arr)
+      if(o&&o.scroll&&!o.windowBody&&o.id)
+        for(const mid of o.scroll.members||[])
+          if(!frameOf.has(mid))frameOf.set(mid,o.id);
+    for(const o of arr){
+      if(!o)continue;
+      const owners=[owner];
+      if(o.id&&frameOf.has(o.id))owners.push(node('scrolls',frameOf.get(o.id)));
+      if(o.scroll&&!o.windowBody&&o.id)
+        for(const ow of owners)edge(ow,node('scrolls',o.id));
+      if(o.windowId&&(o.windowBody||o.gui))
+        for(const ow of owners)edge(ow,node('windows',o.windowId));
+      if(o.gui&&o.targetPageId)
+        for(const ow of owners)edge(ow,node('pages',o.targetPageId));
+    }
+  };
+  for(const pg of (pd&&pd.pages)||[])
+    scan(pg.data&&pg.data.items,node('pages',pg.id));
+  for(const w of (pd&&pd.windows)||[]){
+    scan(w.data&&w.data.items,node('windows',w.id));
+    if(w.sourcePageId)edge(node('windows',w.id),node('pages',w.sourcePageId));
+    if(w.sourceWindowId)edge(node('windows',w.id),node('windows',w.sourceWindowId));
+  }
+  return adj;
+}
+(function(){
+  const origSections=ui3SubsetSections;
+  ui3SubsetSections=function(pd){
+    const secs=origSections(pd);
+    try{ui3SubsetGraph160=ui3SubsetGraphBuild160(pd);}catch(_){ui3SubsetGraph160=null;}
+    return secs;
+  };
+  const origPicker=ui3OpenSectionPicker;
+  ui3OpenSectionPicker=function(opts){
+    const overlay=origPicker(opts);
+    try{
+      const keys=(opts.sections||[]).map(s=>s.key).join(',');
+      if(!opts.checkboxes||keys!=='pages,windows,scrolls'
+          ||!ui3SubsetGraph160||!overlay)return overlay;
+      const adj=ui3SubsetGraph160;
+      const boxOf=new Map(); // node -> checkbox
+      const groupOf=new Map(); // group key -> [node]
+      for(const sec of opts.sections)
+        for(const en of sec.entries){
+          if(en._check)boxOf.set(sec.key+':'+en.key,en._check);
+          if(en.group){
+            if(!groupOf.has(en.group.key))groupOf.set(en.group.key,[]);
+            groupOf.get(en.group.key).push(sec.key+':'+en.key);
+          }
+        }
+      const entryBoxes=new Set(boxOf.values());
+      const heads=[...overlay.querySelectorAll('input[type="checkbox"]')]
+        .filter(b=>!entryBoxes.has(b));
+      const controlledBy=head=>{
+        const gk=head.getAttribute('data-ui3-group-check');
+        if(gk)return groupOf.get(gk)||[];
+        const tab=head.closest('[data-ui3-tabpage]');
+        if(tab){
+          const sk=tab.getAttribute('data-ui3-tabpage');
+          return [...boxOf.keys()].filter(n=>n.startsWith(sk+':'));
+        }
+        return [...boxOf.keys()];
+      };
+      const syncHeads=()=>{
+        for(const head of heads){
+          const nodes=controlledBy(head).filter(n=>boxOf.has(n));
+          const on=nodes.filter(n=>boxOf.get(n).checked).length;
+          head.checked=nodes.length>0&&on===nodes.length;
+          head.indeterminate=on>0&&on<nodes.length;
+        }
+        if(opts.confirmLabel){
+          const btn=[...overlay.querySelectorAll('button')]
+            .find(b=>b.textContent===opts.confirmLabel);
+          if(btn)btn.disabled=![...entryBoxes].some(b=>b.checked);
+        }
+      };
+      const applyClosure=(starts,checked)=>{
+        if(checked){
+          const seen=new Set(),queue=[...starts];
+          while(queue.length){
+            const n=queue.pop();
+            if(seen.has(n))continue;
+            seen.add(n);
+            const cb=boxOf.get(n);
+            if(cb)cb.checked=true;
+            for(const m of adj.get(n)||[])if(!seen.has(m))queue.push(m);
+          }
+        }
+        syncHeads();
+      };
+      for(const [nodeId,cb] of boxOf)
+        cb.addEventListener('change',()=>applyClosure([nodeId],cb.checked));
+      // row taps toggle the checkbox without a change event
+      for(const row of overlay.querySelectorAll('[data-ui3-entry]')){
+        const tab=row.closest('[data-ui3-tabpage]');
+        if(!tab)continue;
+        const nodeId=tab.getAttribute('data-ui3-tabpage')+':'
+          +row.getAttribute('data-ui3-entry');
+        if(!boxOf.has(nodeId))continue;
+        row.addEventListener('click',()=>{
+          const cb=boxOf.get(nodeId);
+          applyClosure([nodeId],cb.checked);
+        });
+      }
+      for(const head of heads)
+        head.addEventListener('change',()=>{
+          applyClosure(controlledBy(head),head.checked);
+        });
+    }catch(_){}
+    return overlay;
+  };
+})();
+
+// ---- items 2+8: body on the containing window's page ----
+function ui3HostPageForWindow160(wid,seen){
+  seen=seen||new Set();
+  if(!wid||seen.has(wid))return null;
+  seen.add(wid);
+  const found=typeof ui3FindWindowBody==='function'
+    ?ui3FindWindowBody(wid):null;
+  if(found&&found.page)return found.page;
+  if(found&&found.win){
+    const p=ui3HostPageForWindow160(found.win.id,seen);
+    if(p)return p;
+  }
+  const w=ui3Windows.find(x=>x.id===wid);
+  if(w){
+    if(w.sourcePageId){
+      const p=ui3Pages.find(x=>x.id===w.sourcePageId);
+      if(p)return p;
+    }
+    if(w.sourceWindowId){
+      const p=ui3HostPageForWindow160(w.sourceWindowId,seen);
+      if(p)return p;
+    }
+  }
+  return ui3Pages.find(x=>x.id===ui3CurrentPageId)||ui3Pages[0]||null;
+}
+(function(){
+  if(typeof ui3LinkWindowTrigger==='function'){
+    const origLink=ui3LinkWindowTrigger;
+    ui3LinkWindowTrigger=function(o,wid,page){
+      if(!page&&o){
+        // trigger inside a window: the linked window's body belongs
+        // on the page where that containing window sits (for now).
+        // An existing body elsewhere is left alone (no duplicate).
+        try{
+          ui3SavePageSnapshot();
+          if(!ui3FindWindowBody(wid)){
+            let containing=null;
+            if(ui3CurrentWindowId&&items.includes(o))
+              containing=ui3CurrentWindowId;
+            else{
+              const wn=ui3Windows.find(x=>x.data
+                &&(x.data.items||[]).includes(o));
+              if(wn)containing=wn.id;
+            }
+            if(containing)page=ui3HostPageForWindow160(containing);
+          }
+        }catch(_){}
+      }
+      return origLink(o,wid,page);
+    };
+  }
+  // ウィンドウ編集 from inside a window (or for a 本体なし window,
+  // e.g. a duplicated one) used to do nothing / only open contents.
+  // Intercept before the core handler: go to the body's page, or
+  // materialise the body on the containing window's page first.
+  window.addEventListener('click',e=>{
+    const btn=e.target&&e.target.closest
+      ?e.target.closest('#ui3TransitionEditBtn'):null;
+    if(!btn)return;
+    const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);
+    const windowed=targets.find(o=>o&&o.gui&&o.windowId&&!o.targetPageId
+      &&ui3Windows.some(w=>w.id===o.windowId));
+    if(!windowed)return;
+    try{ui3SavePageSnapshot();}catch(_){}
+    const wid=windowed.windowId;
+    const found=ui3FindWindowBody(wid);
+    if(!ui3CurrentWindowId&&found)return; // core path already works
+    // body already inside a window: keep the established nested
+    // edit route (enter the inner window, fixed99)
+    if(found&&found.win)return;
+    e.preventDefault();e.stopPropagation();
+    hideObjectMenu();
+    (async()=>{
+      if(found){await ui3GoToWindowBody(wid);return;}
+      const hostPage=ui3CurrentWindowId
+        ?ui3HostPageForWindow160(ui3CurrentWindowId)
+        :(ui3Pages.find(x=>x.id===ui3CurrentPageId)||ui3Pages[0]);
+      if(!hostPage)return;
+      ui3EnsureWindowBodyOnPage(wid,hostPage);
+      ui3EditorWindowBodyEditingId=null;
+      if(ui3CurrentWindowId||ui3CurrentPageId!==hostPage.id)
+        await ui3SwitchPage(hostPage.id);
+      const live=items.find(o=>o.windowBody&&o.windowId===wid);
+      if(live){
+        ui3UnhideWindowBody(wid);
+        selected=live;selectedItems=[live];
+        ui3EditorWindowBodyEditingId=wid;
+        document.getElementById('ui3WindowPanel').hidden=false;
+        document.getElementById('ui3PagePanel').hidden=true;
+        try{ui3SavePageSnapshot();persistProject();}catch(_){}
+        if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+      }
+      redraw();
+    })();
+  },true);
+})();
+
+// ---- item 3: 遷移先 picker with page thumbnails ----
+ui3OpenTransitionTargetPicker=function(){
+  const baseTargets=selectedItems.length?selectedItems:(selected?[selected]:[]);
+  const guiMembers=[...new Set(baseTargets.flatMap(o=>o.groupId?groupMembers(o):[o]))]
+    .filter(o=>items.includes(o)&&!o.locked&&o.gui===true);
+  if(!guiMembers.length)return;
+  const overlay=document.createElement('div');
+  overlay.id='ui3TransitionTargetOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999990;background:#0009;display:flex;align-items:center;justify-content:center;padding:12px;';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:min(460px,100%);max-height:80dvh;overflow:auto;background:#262626;border:1px solid #777;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';
+  const title=document.createElement('strong');title.textContent='遷移先を変更';
+  const current=document.createElement('div');
+  current.style.cssText='font-size:13px;color:#bbb;';
+  const pageButtons=document.createElement('div');
+  pageButtons.style.cssText='display:flex;flex-direction:column;gap:6px;';
+  const create=document.createElement('button');create.type='button';
+  create.textContent='＋ ページ制作';
+  create.onclick=()=>{ui3SavePageSnapshot();ui3CreatePage('');refreshPages();};
+  const duplicate=document.createElement('button');duplicate.type='button';
+  duplicate.textContent='ページ複製';
+  duplicate.onclick=async()=>{
+    ui3SavePageSnapshot();
+    const source=ui3Pages.find(pg=>pg.id===ui3CurrentPageId);
+    if(!source)return;
+    const data=JSON.parse(JSON.stringify(ui3CaptureCurrentPage()));
+    const id='page_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+    ui3RemapHostItemIds(data.items||[]);
+    ui3Pages.push({id,name:(source.name||'ページ')+'(複製)',data});
+    ui3RenumberPages();persistProject();ui3RenderPageList();
+    await ui3SwitchPage(id);refreshPages();
+  };
+  panel.append(title,current,pageButtons,duplicate,create);
+  function refreshPages(){
+    try{ui3SavePageSnapshot();}catch(_){}
+    const target=guiMembers[0]&&guiMembers[0].targetPageId;
+    const currentPage=ui3Pages.find(pg=>pg.id===target);
+    current.textContent='現在の遷移先：'+(currentPage?currentPage.name:'未設定');
+    pageButtons.innerHTML='';
+    ui3Pages.filter(pg=>pg.id!==ui3CurrentPageId).forEach(pg=>{
+      const b=document.createElement('button');b.type='button';
+      b.setAttribute('data-ui3-transition-page',pg.id);
+      const same=guiMembers.every(o=>o.targetPageId===pg.id);
+      const some=guiMembers.some(o=>o.targetPageId===pg.id);
+      b.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;padding:6px;';
+      const thumb=ui3ThumbCanvas(pg.data);
+      thumb.style.cssText='flex:0 0 auto;width:112px;height:64px;border-radius:6px;background:#fff;display:block;pointer-events:none';
+      const nm=document.createElement('span');
+      nm.textContent=pg.name+(same?'（現在）':some?'（一部）':'');
+      b.append(thumb,nm);
+      b.disabled=same;
+      b.onclick=()=>{
+        if(!guiMembers.some(o=>items.includes(o))){overlay.remove();return;}
+        ui3ApplyGuiState(guiMembers,true,pg.id);
+        saveHistory();redraw();overlay.remove();
+      };
+      pageButtons.appendChild(b);
+    });
+  }
+  refreshPages();
+  const clear=document.createElement('button');clear.type='button';
+  clear.textContent='遷移設定を解除';
+  clear.onclick=()=>{
+    if(!guiMembers.some(o=>items.includes(o))){overlay.remove();return;}
+    ui3ApplyGuiState(guiMembers,false);saveHistory();redraw();overlay.remove();
+  };
+  panel.appendChild(clear);
+  const close=document.createElement('button');close.type='button';
+  close.textContent='閉じる';close.onclick=()=>overlay.remove();
+  panel.appendChild(close);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+  overlay.appendChild(panel);document.body.appendChild(overlay);
+};
+
+// ---- item 4: リンク先 picker marks already-linked entries ----
+ui3OpenLinkPicker155=function(mode){
+  const wid=mode==='window'
+    ?(ui3CurrentWindowId||ui3EditorWindowBodyEditingId):null;
+  if(mode==='window'&&!wid)return;
+  const secs=ui3LinkCandidates157(mode==='window'?wid:null);
+  const linkedMark=c=>{
+    const linked=c.members.filter(m=>m.gui&&(m.windowId||m.targetPageId));
+    if(!linked.length)return null;
+    const m=linked[0];
+    if(m.windowId){
+      const w=ui3Windows.find(x=>x.id===m.windowId);
+      return 'リンク済み：ウィンドウ「'+(w?w.name||'ウィンドウ':'?')+'」';
+    }
+    const pg=ui3Pages.find(x=>x.id===m.targetPageId);
+    return 'リンク済み：遷移先「'+(pg?pg.name:'?')+'」';
+  };
+  const mkEntries=list=>list.map(c=>{
+    const mark=linkedMark(c);
+    return {
+      key:c.host.kind+':'+c.host.id+':'+c.index,
+      name:ui3CandidateName(c)+(mark?'（リンク済み）':''),
+      sub:c.place+(mark?'・'+mark:''),
+      group:ui3CandidateGroup(c),
+      thumb:ui3CandidateThumb(c),
+      onPick:()=>{
+        if(mode==='window'){
+          for(const m of c.members)ui3LinkWindowTrigger(m,wid,c.page);
+          saveHistory();redraw();
+          if(typeof ui3RenderWindowTriggers==='function')ui3RenderWindowTriggers();
+        }else{
+          for(const m of c.members){
+            m.gui=true;m.targetPageId=ui3CurrentPageId;
+            delete m.windowId;delete m.windowGui;
+          }
+          saveHistory();redraw();
+          if(typeof ui3RenderIncomingLinks==='function')ui3RenderIncomingLinks();
+        }
+      }
+    };
+  });
+  const oldPanel=document.getElementById('ui3PickerPanel');
+  if(oldPanel)oldPanel.hidden=true;
+  ui3OpenSectionPicker({
+    title:'リンクするオブジェクトを選択',
+    checkboxes:false,confirmLabel:null,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',entries:mkEntries(secs.window)},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
+
+// ---- item 5: scroll icon also when gui is stacked on the frame ----
+// scroll_module skipped gui frames entirely (only the window icon
+// showed). Draw in the slot after the core gui/lock/group icons.
+ui3ScrollDrawFrameIcons=function(){
+  for(const F of items){
+    if(!F.scroll||F.windowBody)continue;
+    if(!ui3TestMode&&typeof ui3EditorWindowBodyEditingId!=='undefined'
+        &&ui3EditorWindowBodyEditingId
+        &&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))continue;
+    if(typeof ui3ItemOffCanvas==='function'&&ui3ItemOffCanvas(F))continue;
+    const ix=F.x+7,iy=F.y+7;
+    if(ui3PageScroll&&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')
+        &&ui3ScrollPageMembers().includes(F)){
+      if(!(ix>=0&&ix<=ui3LW&&iy>=0&&iy<=ui3LH))continue;
+    }
+    let hidden=false;
+    for(const G of items){
+      if(!G.scroll||G.windowBody||G===F||ui3ScrollIsExpandedFor(G))continue;
+      if(ui3ScrollMembers(G).includes(F)
+          &&!ui3ScrollPointInFrameViewport(G,{x:ix,y:iy})){hidden=true;break;}
+    }
+    if(hidden)continue;
+    const coreCount=(F.gui?1:0)+(F.locked?1:0)+(F.groupId?1:0);
+    const scale=Math.min(2,Math.max(0.35,(F.w-4)/10),(F.h-4)/12);
+    ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+    if(Number(F.angle)){
+      const rc=ui3RotCenter(F);
+      ctx.translate(rc.x,rc.y);ctx.rotate(Number(F.angle)*Math.PI/180);
+      ctx.translate(-rc.x,-rc.y);
+    }
+    ctx.translate(F.x+2+coreCount*15*scale,F.y+2);ctx.scale(scale,scale);
+    ctx.fillStyle='#ff9f43';ctx.strokeStyle='#6b3a00';ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(0,0,11,11,2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.1;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(5.5,2.2);ctx.lineTo(5.5,8.8);
+    ctx.moveTo(3.2,4.2);ctx.lineTo(5.5,2);ctx.lineTo(7.8,4.2);
+    ctx.moveTo(3.2,6.8);ctx.lineTo(5.5,9);ctx.lineTo(7.8,6.8);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+// ---- item 6: GUI化 stays in the long-press menu after scroll ----
+// scroll_module treated a scroll frame as fully GUI-ified and hid
+// GUI化, so window/transition could not be stacked on it afterwards.
+(function(){
+  if(typeof showObjectMenu!=='function')return;
+  const origShow=showObjectMenu;
+  showObjectMenu=function(x,y){
+    const r=origShow(x,y);
+    try{
+      const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);
+      if(targets.some(o=>o&&!o.locked&&!o.windowBody&&items.includes(o))){
+        const b=document.getElementById('guiizeBtn');
+        if(b)b.hidden=false;
+      }
+    }catch(_){}
+    return r;
+  };
+})();
+
+// ---- item 9: ウィンドウ一覧 lists linked windows too ----
+// Only 本体なし windows were listed, so an already-linked window
+// could not be picked again for another button from the list.
+ui3OpenWindowSelectPicker=function(){
+  const targets=(selectedItems.length?selectedItems:(selected?[selected]:[]))
+    .filter(o=>items.includes(o)&&!o.locked&&!o.windowBody);
+  if(!targets.length)return;
+  const secs=ui3LinkCandidates157(null,{includeBodies:true});
+  const page=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];
+  const linkTo=wid=>{
+    for(const o of targets)
+      ui3LinkWindowTrigger(o,wid,ui3CurrentWindowId?null:page);
+    saveHistory();redraw();
+    if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+    if(typeof refreshLayerList==='function')refreshLayerList();
+  };
+  const mkEntries=list=>list
+    .filter(c=>!c.members.some(m=>targets.includes(m)))
+    .filter(c=>!(c.frame&&c.members.length===1&&targets.includes(c.frame)))
+    .map(c=>({
+      key:c.host.kind+':'+c.host.id+':'+c.index,
+      name:ui3CandidateName(c),
+      sub:c.obj.windowBody?c.place:c.place+'（選ぶとウィンドウ化）',
+      group:ui3CandidateGroup(c),
+      thumb:ui3CandidateThumb(c),
+      selected:!!(c.obj.windowBody&&c.obj.windowId
+        &&targets.every(o=>o.windowId===c.obj.windowId)),
+      selectedLabel:'（現在）',
+      onPick:()=>{
+        const wid=ui3WindowizeCandidate(c);
+        if(wid)linkTo(wid);
+      }
+    }));
+  const bodyWinIds=new Set();
+  for(const k of ['page','window','scroll'])
+    for(const c of secs[k])
+      if(c.obj.windowBody&&c.obj.windowId)bodyWinIds.add(c.obj.windowId);
+  const linkedWinIds=new Set();
+  const scanLinked=arr=>{
+    for(const o of arr||[])
+      if(o&&o.gui&&o.windowId&&!o.windowBody)linkedWinIds.add(o.windowId);
+  };
+  scanLinked(items);
+  for(const pg of ui3Pages)scanLinked(pg.data&&pg.data.items);
+  for(const wn of ui3Windows)scanLinked(wn.data&&wn.data.items);
+  const winListEntries=ui3Windows.map(w=>{
+    const marks=[];
+    if(!bodyWinIds.has(w.id))marks.push('本体なし');
+    if(linkedWinIds.has(w.id))marks.push('リンク済み');
+    return {
+      key:'win:'+w.id,name:(w.name||'ウィンドウ')+'（ウィンドウ）',
+      sub:marks.length?marks.join('・'):'登録済み',
+      group:{key:'winlist',label:'ウィンドウ一覧',sub:'登録済みウィンドウ',
+        thumb:()=>ui3ThumbCanvas(null,[],{x:0,y:0,w:1280,h:720})},
+      thumb:ui3ThumbCanvas(w.data),
+      selected:targets.every(o=>o.windowId===w.id),
+      selectedLabel:'（現在）',
+      onPick:()=>linkTo(w.id)
+    };
+  });
+  ui3OpenSectionPicker({
+    title:'ウィンドウを選択',
+    note:'全ての図形から選べます。普通の図形を選ぶと、その図形がウィンドウ化されて開く対象になります。',
+    checkboxes:false,confirmLabel:null,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',
+        entries:[...winListEntries,...mkEntries(secs.window)]},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
 
 })();
 </script>
