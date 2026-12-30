@@ -283,7 +283,7 @@ const UI3_DPR=Math.min(window.devicePixelRatio||1,1.5);let ui3BitmapScale=UI3_DP
   if(selectionUIHeader&&selectionUILegacy){Array.from(selectionUILegacy.children).forEach(el=>selectionUIScroller.appendChild(el));selectionUIHeader.insertBefore(selectionUIWrap,selectionUILegacy);}
   const selectionUIDefs=[['roundingToolbarRow','角丸',s=>s.selected&&s.shapeKind!=='circle'&&s.shapeKind!=='edge'],['opacityToolbarRow','透過度',s=>s.opacity],['textToolbarRow','文字',s=>s.selected],['nameToolbarRow','パーツ名',s=>s.selected],['positionToolbarRow','位置',s=>s.selected&&!s.image],['sizeToolbarRow','サイズ',s=>s.selected&&!s.image],['imagePositionToolbarRow','画像位置',s=>s.image],['imageSizeToolbarRow','画像サイズ',s=>s.image],['angleToolbarRow','角度',s=>s.selected],['borderToolbarRow','破線',s=>s.dash],['shapeEditToolbarRow','図形編集',s=>!!s.shapeEdit]];
   const selectionUIEntries=[];
-  const ui3TransitionEditBtn=document.createElement('button');const ui3WindowStopEditBtn=document.createElement('button');ui3WindowStopEditBtn.id='ui3WindowStopEditBtn';ui3WindowStopEditBtn.type='button';ui3WindowStopEditBtn.textContent='編集中断';ui3WindowStopEditBtn.hidden=true;selectionUIScroller.appendChild(ui3WindowStopEditBtn);ui3WindowStopEditBtn.addEventListener('click',()=>{if(!selected?.windowBody)return;ui3HideWindowBody(selected.windowId);ui3EditorWindowBodyEditingId=null;selected=null;selectedItems=[];document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;ui3RenderPageList();redraw();});ui3TransitionEditBtn.id='ui3TransitionEditBtn';ui3TransitionEditBtn.type='button';ui3TransitionEditBtn.textContent='遷移先を編集';ui3TransitionEditBtn.hidden=true;selectionUIScroller.appendChild(ui3TransitionEditBtn);
+  const ui3TransitionEditBtn=document.createElement('button');const ui3WindowStopEditBtn=document.createElement('button');ui3WindowStopEditBtn.id='ui3WindowStopEditBtn';ui3WindowStopEditBtn.type='button';ui3WindowStopEditBtn.textContent='編集中断';ui3WindowStopEditBtn.hidden=true;selectionUIScroller.appendChild(ui3WindowStopEditBtn);ui3WindowStopEditBtn.addEventListener('click',()=>{if(!selected?.windowBody)return;if(typeof ui3StopBodyEdit163==='function'){ui3StopBodyEdit163(selected);return;}ui3HideWindowBody(selected.windowId);ui3EditorWindowBodyEditingId=null;selected=null;selectedItems=[];document.getElementById('ui3WindowPanel').hidden=true;document.getElementById('ui3PagePanel').hidden=ui3TestMode;ui3RenderPageList();redraw();});ui3TransitionEditBtn.id='ui3TransitionEditBtn';ui3TransitionEditBtn.type='button';ui3TransitionEditBtn.textContent='遷移先を編集';ui3TransitionEditBtn.hidden=true;selectionUIScroller.appendChild(ui3TransitionEditBtn);
   function ui3OpenTransitionTargetPicker(){
     const baseTargets=selectedItems.length?selectedItems:(selected?[selected]:[]);
     const guiMembers=[...new Set(baseTargets.flatMap(o=>o.groupId?groupMembers(o):[o]))].filter(o=>items.includes(o)&&!o.locked&&o.gui===true);
@@ -451,9 +451,7 @@ function ui3FillPaint(c,o){
     const R=Math.max(1,Math.max(Math.hypot(cxp-x,cyp-y),Math.hypot(cxp-x-w,cyp-y),Math.hypot(cxp-x,cyp-y-h),Math.hypot(cxp-x-w,cyp-y-h)));
     return stops(c.createRadialGradient(cxp,cyp,0,cxp,cyp,R));
   }
-  if(g.type==='conic'&&typeof c.createConicGradient==='function'){
-    return stops(c.createConicGradient((225+g.angle)*Math.PI/180,cxp,cyp));
-  }
+  if(g.type==='conic'&&typeof c.createConicGradient==='function'){const gr=c.createConicGradient((225+g.angle)*Math.PI/180,cxp,cyp);const n=g.colors.length;g.colors.forEach((col,i)=>gr.addColorStop(i/n,col));gr.addColorStop(1,g.colors[0]);return gr;}
   const a=g.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
   const hl=(Math.abs(w*dx)+Math.abs(h*dy))/2;
   return stops(c.createLinearGradient(cxp-dx*hl,cyp-dy*hl,cxp+dx*hl,cyp+dy*hl));
@@ -658,7 +656,7 @@ function ui3ColorSet(hex){const m=ui3ColorMode;if(!m)return;hex=ui3NormHex(hex);
   function ui3BarStep(key,d){const m=ui3ColorMode;if(!m)return;if(key==='h')m.h=((m.h+d)%360+360)%360;else if(key==='s')m.s=Math.max(0,Math.min(100,m.s+d));else if(key==='a')m.a=Math.max(0,Math.min(1,Math.round((m.a-d/100)*100)/100));else m.b=Math.max(0,Math.min(100,m.b+d));ui3ColorSetHsb();}
   function ui3MakeBar(label,key){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:5px';const lab=document.createElement('span');lab.className='toolbar-label';lab.textContent=label;lab.style.minWidth='52px';const minus=document.createElement('button');minus.type='button';minus.textContent='－';const track=document.createElement('div');track.className='ui3-color-track';track.dataset.key=key;track.style.cssText='position:relative;flex:1;height:22px;border-radius:6px;border:1px solid #666;touch-action:none';const thumb=document.createElement('div');thumb.style.cssText='position:absolute;top:50%;width:12px;height:30px;border-radius:3px;background:#fff;border:2px solid #222;box-shadow:0 1px 4px #0008;transform:translate(-50%,-50%);pointer-events:none';track.appendChild(thumb);const plus=document.createElement('button');plus.type='button';plus.textContent='＋';minus.addEventListener('click',()=>ui3BarStep(key,-1));plus.addEventListener('click',()=>ui3BarStep(key,1));const seek=e=>{const r=track.getBoundingClientRect();ui3BarSet(key,Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))));};track.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ui3BarDrag={track:track,seek:seek};seek(e);});row.append(lab,minus,track,plus);row._track=track;return row;}
   function ui3RenderPalette(){const pal=document.getElementById('ui3PaletteGrid');if(!pal||!ui3Palette)return;pal.innerHTML='';ui3Palette.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.dataset.idx=i;b.style.cssText='width:100%;height:22px;border-radius:50%;padding:0;background:'+c+';border:2px solid '+(i===ui3PaletteSel?'#54b8ff':'#555');b.addEventListener('click',()=>{ui3PaletteSel=i;ui3ColorSet(ui3Palette[i]);ui3RenderPalette();});pal.appendChild(b);});const plus=document.createElement('button');plus.type='button';plus.textContent='＋';plus.style.cssText='width:100%;height:22px;border-radius:50%;padding:0;background:#383838;color:#fff;border:2px solid #555';plus.addEventListener('click',()=>{const m=ui3ColorMode;if(!m||!ui3Palette)return;ui3Palette.push(m.hex||ui3HsbToHex(m.h,m.s,m.b));ui3PaletteSel=ui3Palette.length-1;persistProject();ui3RenderPalette();});pal.appendChild(plus);}
-  function ui3ColorUI(){const m=ui3ColorMode;if(!m)return;const panel=document.getElementById('ui3ColorPanel');if(!panel)return;const hex=m.hex||ui3HsbToHex(m.h,m.s,m.b);panel.querySelectorAll('.ui3-color-track').forEach(tr=>{const key=tr.dataset.key,thumb=tr.firstChild;if(key==='h')thumb.style.left=(m.h/359*100)+'%';else if(key==='s'){thumb.style.left=m.s+'%';tr.style.background='linear-gradient(90deg,'+ui3HsbToHex(m.h,0,100)+','+ui3HsbToHex(m.h,100,100)+')';}else if(key==='a'){thumb.style.left=((1-m.a)*100)+'%';tr.style.background='linear-gradient(90deg,'+hex+','+hex+'00),repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 0 0/12px 12px';}else{thumb.style.left=m.b+'%';tr.style.background='linear-gradient(90deg,#000000,'+ui3HsbToHex(m.h,100,100)+')';}});const hi=document.getElementById('ui3HexInput');if(hi&&document.activeElement!==hi)hi.value=hex;const chip=document.getElementById('ui3ColorChip');if(chip)chip.style.background='linear-gradient('+ui3ComposeColor()+','+ui3ComposeColor()+'),repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 0 0/12px 12px';if(chip&&(m.kind==='fill'||m.kind==='bg')&&m.g&&m.g.colors.length>=2){const gg=m.g,cols=gg.colors.join(',');chip.style.background=gg.type==='radial'?('radial-gradient(circle at '+gg.cx+'% '+gg.cy+'%,'+cols+')'):gg.type==='conic'?('conic-gradient(from '+(135+gg.angle)+'deg at '+gg.cx+'% '+gg.cy+'%,'+cols+')'):('linear-gradient('+(90+gg.angle)+'deg,'+cols+')');}const ov=document.getElementById('ui3PresetOverlay');if(ov)ov.style.display=m.presetOpen?'grid':'none';const db=document.getElementById('ui3DropperBtn');if(db){if(m.presetOpen)ui3ColorDropper=false;db.textContent=m.presetOpen?'戻る':'スポイト';db.classList.toggle('tool-active',!!ui3ColorDropper&&!m.presetOpen);}const okb2=document.getElementById('ui3DropperOkBtn');if(okb2)okb2.style.display=(ui3ColorDropper&&!m.presetOpen)?'block':'none';if(!ui3ColorDropper){const ic3=document.getElementById('ui3DropperIcon');if(ic3)ic3.style.display='none';const bb3=document.getElementById('ui3DropperBubble');if(bb3)bb3.style.display='none';}const pal=document.getElementById('ui3PaletteGrid');if(pal)for(const ch of pal.children){if(ch.dataset&&ch.dataset.idx!==undefined)ch.style.borderColor=(Number(ch.dataset.idx)===ui3PaletteSel)?'#54b8ff':'#555';}ui3GradUI(false);}
+  function ui3ColorUI(){const m=ui3ColorMode;if(!m)return;const panel=document.getElementById('ui3ColorPanel');if(!panel)return;const hex=m.hex||ui3HsbToHex(m.h,m.s,m.b);panel.querySelectorAll('.ui3-color-track').forEach(tr=>{const key=tr.dataset.key,thumb=tr.firstChild;if(key==='h')thumb.style.left=(m.h/359*100)+'%';else if(key==='s'){thumb.style.left=m.s+'%';tr.style.background='linear-gradient(90deg,'+ui3HsbToHex(m.h,0,100)+','+ui3HsbToHex(m.h,100,100)+')';}else if(key==='a'){thumb.style.left=((1-m.a)*100)+'%';tr.style.background='linear-gradient(90deg,'+hex+','+hex+'00),repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 0 0/12px 12px';}else{thumb.style.left=m.b+'%';tr.style.background='linear-gradient(90deg,#000000,'+ui3HsbToHex(m.h,100,100)+')';}});const hi=document.getElementById('ui3HexInput');if(hi&&document.activeElement!==hi)hi.value=hex;const chip=document.getElementById('ui3ColorChip');if(chip)chip.style.background='linear-gradient('+ui3ComposeColor()+','+ui3ComposeColor()+'),repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 0 0/12px 12px';if(chip&&(m.kind==='fill'||m.kind==='bg')&&m.g&&m.g.colors.length>=2){const gg=m.g,cols=gg.colors.join(',');chip.style.background=gg.type==='radial'?('radial-gradient(circle at '+gg.cx+'% '+gg.cy+'%,'+cols+')'):gg.type==='conic'?('conic-gradient(from '+(135+gg.angle)+'deg at '+gg.cx+'% '+gg.cy+'%,'+gg.colors.map((c,i)=>c+' '+(i/gg.colors.length*100)+'%').join(',')+','+gg.colors[0]+' 100%)'):('linear-gradient('+(90+gg.angle)+'deg,'+cols+')');}const ov=document.getElementById('ui3PresetOverlay');if(ov)ov.style.display=m.presetOpen?'grid':'none';const db=document.getElementById('ui3DropperBtn');if(db){if(m.presetOpen)ui3ColorDropper=false;db.textContent=m.presetOpen?'戻る':'スポイト';db.classList.toggle('tool-active',!!ui3ColorDropper&&!m.presetOpen);}const okb2=document.getElementById('ui3DropperOkBtn');if(okb2)okb2.style.display=(ui3ColorDropper&&!m.presetOpen)?'block':'none';if(!ui3ColorDropper){const ic3=document.getElementById('ui3DropperIcon');if(ic3)ic3.style.display='none';const bb3=document.getElementById('ui3DropperBubble');if(bb3)bb3.style.display='none';}const pal=document.getElementById('ui3PaletteGrid');if(pal)for(const ch of pal.children){if(ch.dataset&&ch.dataset.idx!==undefined)ch.style.borderColor=(Number(ch.dataset.idx)===ui3PaletteSel)?'#54b8ff':'#555';}ui3GradUI(false);}
   function ui3BuildColorUI(){const old=document.getElementById('ui3ColorPanel');if(old)old.remove();const oldX=document.getElementById('ui3ColorExitBtn');if(oldX)oldX.remove();const oldB=document.getElementById('ui3DropperBubble');if(oldB)oldB.remove();const oldI=document.getElementById('ui3DropperIcon');if(oldI)oldI.remove();const oldM=document.getElementById('ui3GradChipMenu');if(oldM)oldM.remove();const exit=document.createElement('button');exit.id='ui3ColorExitBtn';exit.type='button';exit.textContent='← 色変更を終了';exit.style.cssText='position:fixed;top:10px;left:10px;z-index:46000;padding:8px 12px';exit.addEventListener('click',()=>ui3CloseColorMode());document.body.appendChild(exit);const panel=document.createElement('div');panel.id='ui3ColorPanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:46000;background:#262626;border:1px solid #777;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;box-sizing:border-box';const row1=document.createElement('div');row1.style.cssText='display:flex;gap:8px;align-items:flex-start';const pal=document.createElement('div');pal.id='ui3PaletteGrid';pal.style.cssText='flex:1;display:grid;grid-template-columns:repeat(8,1fr);gap:5px;max-height:76px;overflow-y:auto';const drop=document.createElement('button');drop.id='ui3DropperBtn';drop.type='button';drop.textContent='スポイト';drop.style.cssText='flex-shrink:0;padding:8px 6px';drop.addEventListener('click',()=>{const m=ui3ColorMode;if(!m)return;if(m.presetOpen){m.presetOpen=false;ui3ColorUI();return;}ui3ColorDropper=!ui3ColorDropper;ui3ColorUI();if(ui3ColorDropper)ui3DropperShowCenter();});const col=document.createElement('div');col.style.cssText='display:flex;flex-direction:column;gap:6px;flex-shrink:0';const okb=document.createElement('button');okb.id='ui3DropperOkBtn';okb.type='button';okb.textContent='決定';okb.style.cssText='padding:8px 6px;display:none';okb.addEventListener('click',()=>{ui3DropperCommit();});col.append(drop,okb);const gradBtn=document.createElement('button');gradBtn.id='ui3GradModeBtn';gradBtn.type='button';gradBtn.textContent='グラデーション';gradBtn.style.cssText='flex-shrink:0;padding:8px 6px';gradBtn.addEventListener('click',()=>{const m=ui3ColorMode;if(!m||m.gradMode)return;ui3GradEnter();});col.appendChild(gradBtn);row1.append(pal,col);const row2=document.createElement('div');row2.style.cssText='display:flex;gap:6px;align-items:center';const preset=document.createElement('button');preset.id='ui3PresetBtn';preset.type='button';preset.textContent='プリセット';preset.addEventListener('click',()=>{const m=ui3ColorMode;if(!m)return;m.presetOpen=!m.presetOpen;ui3ColorUI();});const hex=document.createElement('input');hex.id='ui3HexInput';hex.type='text';hex.placeholder='#RRGGBB';hex.style.cssText='flex:1;min-width:0;background:#ffffff;color:#111111;padding:6px;border-radius:6px;border:1px solid #666';const ui3HexApply=()=>{const v=ui3NormHex(hex.value);if(v)ui3ColorSet(v);};hex.addEventListener('change',()=>{ui3HexApply();ui3ColorUI();});hex.addEventListener('input',ui3HexApply);hex.addEventListener('keydown',e=>{if(e.key==='Enter'){ui3HexApply();hex.blur();}});const chip=document.createElement('div');chip.id='ui3ColorChip';chip.style.cssText='width:30px;height:30px;border-radius:6px;border:2px solid #888;flex-shrink:0';row2.append(preset,hex,chip);const barH=ui3MakeBar('色合い','h'),barS=ui3MakeBar('華やかさ','s'),barB=ui3MakeBar('濃さ','b'),barA=ui3MakeBar('透明度','a');barH.id='ui3BarRowH';barS.id='ui3BarRowS';barB.id='ui3BarRowB';barA.id='ui3BarRowA';barH._track.style.background='linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';const overlay=document.createElement('div');overlay.id='ui3PresetOverlay';overlay.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;top:92px;background:#262626;border-top:1px solid #777;display:none;grid-template-columns:repeat(8,1fr);gap:5px;padding-top:8px;align-content:start;z-index:5';for(const c of ui3PresetColors()){const b=document.createElement('button');b.type='button';b.style.cssText='aspect-ratio:1;border-radius:6px;border:2px solid #555;padding:0;background:'+c;b.addEventListener('click',()=>{ui3ColorSet(c);});overlay.appendChild(b);}const gradArea=document.createElement('div');gradArea.id='ui3GradArea';gradArea.style.cssText='display:none;flex-direction:column;gap:6px;background:#1d1d1d;border:1px solid #555;border-radius:8px;padding:6px';
 const typeRow=document.createElement('div');typeRow.style.cssText='display:flex;gap:6px';
 for(const gt3 of [['linear','直線'],['fluid','流体'],['conic','円錐'],['radial','円形']]){const b=document.createElement('button');b.type='button';b.className='ui3-grad-type';b.dataset.gtype=gt3[0];b.textContent=gt3[1];b.style.cssText='flex:1;padding:8px 4px';b.addEventListener('click',()=>{const m=ui3ColorMode;if(!m||!m.g)return;m.g.type=gt3[0];if(m.g.type==='fluid'&&(!Array.isArray(m.g.points)||m.g.points.length!==m.g.colors.length))m.g.points=ui3GradDefaultPoints(m.g.colors.length);ui3GradApply();ui3GradUI(true);});typeRow.appendChild(b);}
@@ -805,7 +803,7 @@ document.body.appendChild(panel);const bubble=document.createElement('div');bubb
   function ui3SerBgGrad(){return bgGrad?JSON.parse(JSON.stringify(bgGrad)):null;}
   function ui3LoadImageFile(file,make){return new Promise(resolve=>{const origP=new Promise(res=>{try{const fr=new FileReader();fr.onload=()=>res({src:fr.result,name:file.name});fr.onerror=()=>res(null);fr.readAsDataURL(file);}catch(e){res(null);}});const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const item=make(img,url);origP.then(od=>{if(od&&od.src){item.origSrc=od.src;item.origName=od.name;}resolve(item);});};img.onerror=()=>{URL.revokeObjectURL(url);resolve(null);};img.src=url;});}
   function ui3FitTextLines(text,maxW,maxH,requested){const wrapAt=(size)=>{ctx.font=size+'px sans-serif';const out=[];for(const raw of String(text).split('\n')){if(raw===''){out.push('');continue;}let line='';for(const ch of raw){const test=line+ch;if(line&&ctx.measureText(test).width>maxW){out.push(line);line=ch;}else line=test;}out.push(line);}return out;};let size=requested,lines=wrapAt(size),lh=size*1.2;while(size>8&&(lines.length*lh>maxH||lines.some(line=>ctx.measureText(line).width>maxW))){size=Math.max(8,size-1);lines=wrapAt(size);lh=size*1.2;}return {size,lines,lh,total:lines.length*lh};}
-  function getProjectData(){ui3SavePageSnapshot();return {desc:ui3ProjectDesc||'',descs:ui3ProjectDescs,descFolders:ui3ProjectDescFolders,palette:(ui3Palette&&ui3Palette.length?ui3Palette.slice():ui3DefaultPalette()),pages:ui3Pages.map(pg=>({id:pg.id,name:pg.name,desc:pg.desc||'',descs:pg.descs,descFolders:pg.descFolders,data:pg.data})),windows:ui3Windows.map(w=>({id:w.id,name:w.name,desc:w.desc||'',descs:w.descs,descFolders:w.descFolders,sourcePageId:w.sourcePageId,sourceWindowId:w.sourceWindowId||null,sourceItemId:w.sourceItemId,shapeWindow:!!w.shapeWindow,_bodyTemplate:w._bodyTemplate,data:w.data})),currentPageId:ui3CurrentPageId,canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()};}
+  function getProjectData(){ui3SavePageSnapshot();return {desc:ui3ProjectDesc||'',descs:ui3ProjectDescs,descFolders:ui3ProjectDescFolders,palette:(ui3Palette&&ui3Palette.length?ui3Palette.slice():ui3DefaultPalette()),pages:ui3Pages.map(pg=>({id:pg.id,name:pg.name,desc:pg.desc||'',descs:pg.descs,descFolders:pg.descFolders,data:pg.data})),windows:ui3Windows.map(w=>({id:w.id,name:w.name,desc:w.desc||'',descs:w.descs,descFolders:w.descFolders,sourcePageId:w.sourcePageId,sourceWindowId:w.sourceWindowId||null,sourceItemId:w.sourceItemId,shapeWindow:!!w.shapeWindow,_bodyTemplate:w._bodyTemplate,data:w.data})),currentPageId:ui3CurrentPageId,tsunagari:(typeof ui3TsunagariLayout!=='undefined'?ui3TsunagariLayout:null),canvas:{width:ui3LW,height:ui3LH},bgColor,bgGrad:ui3SerBgGrad(),bgImages:ui3SerBgImages(),bgImage:ui3SerBgImage(),items:ui3SerItems()};}
   function persistProject(){if(!activeProjectId)return;const p=projects.find(x=>x.id===activeProjectId);if(p){p.data=getProjectData();persistProjects();}}
   window.addEventListener('pagehide',()=>{try{persistProject();}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{persistProject();}catch(e){}}});
   let ui3Idb=null,ui3IdbReady=false,ui3BootDirty=false;
@@ -893,7 +891,7 @@ function ui3OpenDescEditor(cfg){
     D().filter(f=>(f.folderId||null)===curFolder).forEach(f=>{
       list.appendChild(mkRow('📄',f.title,()=>{editing=f;render();},
         ()=>{const n=prompt('名前',f.title||'');if(n&&n.trim()){f.title=n.trim();markChanged();render();}},
-        ()=>{cfg.item.descs=D().filter(x=>x!==f);markChanged();render();}));
+        ()=>{if(!confirm('説明ファイル「'+(f.title||'（無題）')+'」を削除しますか？'))return;cfg.item.descs=D().filter(x=>x!==f);markChanged();render();}));
     });
     if(!list.children.length){const em=document.createElement('div');em.style.cssText='color:#999;padding:16px;font-size:14px;';em.textContent='まだ何もありません。＋からフォルダやファイル（説明文）を追加できます。';list.appendChild(em);}
     bodyEl.appendChild(list);
@@ -1016,6 +1014,7 @@ let ui3ScreenTransitionBusy=false;
       const d=p.data||{};
       ui3ProjectDesc=d.desc||'';ui3ProjectDescs=Array.isArray(d.descs)?d.descs:[];ui3ProjectDescFolders=Array.isArray(d.descFolders)?d.descFolders:[];
       ui3Windows=Array.isArray(d.windows)?d.windows.map(w=>({...w,data:w.data||{items:[]}})):[];
+      if(typeof ui3TsunagariLayout!=='undefined')ui3TsunagariLayout=d.tsunagari||null;
       ui3PaletteLoad(d.palette);
       if(Array.isArray(d.pages)&&d.pages.length){
         ui3Pages=d.pages.map(pg=>({...pg,data:pg.data||{items:[]}}));
@@ -1125,7 +1124,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
         }
       }else{
         // グループのガイド枠内の空白もグループ操作領域として扱う。
-        const bodyEditLock=!ui3TestMode&&ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId);
+        const bodyEditLock=!ui3TestMode&&typeof ui3BodyLockActive163==='function'&&ui3BodyLockActive163();
         const boundsGroup=bodyEditLock||selectionUI.openPanel?null:groupAtBounds(p);
         if(boundsGroup){const members=groupMembers(boundsGroup).filter(o=>!o.locked&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o)));
           if(members.length&&(members.every(o=>selectedItems.includes(o))||(members.length===1&&selected===boundsGroup))){syncSelection(members);drag={mode:'groupMove',originItems:members.map(o=>({item:o,x:o.x,y:o.y})),pointer:p,moved:false};}
@@ -1294,7 +1293,7 @@ function drawItem(item){
     return nearest;
   }
   function groupAtBounds(p){const seen=new Set();for(const o of items){if(!o.groupId||o.locked||seen.has(o.groupId))continue;seen.add(o.groupId);const members=items.filter(q=>q.groupId===o.groupId&&!q.locked);if(members.length<2)continue;const b=groupBounds(members);if(p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h)return o;}return null;}
-  function itemAt(p,includeLocked=false){for(let i=items.length-1;i>=0;i--){const o=items[i];if(!ui3TestMode&&ui3EditorWindowBodyEditingId&&!o.windowBody&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))continue;if(!ui3TestMode&&o.windowBody&&ui3EditorWindowBodyHiddenId.includes(o.windowId))continue;if(ui3TestMode&&o.windowBody&&!ui3TestWindowOpen)continue;if(ui3TestMode&&o.windowId&&!o.windowBody&&!o.gui)continue;if(!includeLocked&&o.locked)continue;const hr=(o.type==='image'&&o.crop)?ui3CropRect(o):o;const q=ui3ToItemSpace(o,p);if(o.type==='shape'){if(ui3ShapeHit(o,q))return o;continue;}if(o.type==='image'&&o.cropPoly&&o.cropPoly.length>=3){if(ui3ImgCutEditing(o)){if(q.x>=o.x&&q.x<=o.x+o.w&&q.y>=o.y&&q.y<=o.y+o.h)return o;continue;}if(ui3PointInPoly(ui3ImgPolyAbs(o),q))return o;continue;}
+  function itemAt(p,includeLocked=false){for(let i=items.length-1;i>=0;i--){const o=items[i];if(!ui3TestMode&&!o.windowBody&&typeof ui3BodyLockActive163==='function'&&ui3BodyLockActive163())continue;if(!ui3TestMode&&o.windowBody&&ui3EditorWindowBodyHiddenId.includes(o.windowId))continue;if(ui3TestMode&&o.windowBody&&!ui3TestWindowOpen)continue;if(ui3TestMode&&o.windowId&&!o.windowBody&&!o.gui)continue;if(!includeLocked&&o.locked)continue;const hr=(o.type==='image'&&o.crop)?ui3CropRect(o):o;const q=ui3ToItemSpace(o,p);if(o.type==='shape'){if(ui3ShapeHit(o,q))return o;continue;}if(o.type==='image'&&o.cropPoly&&o.cropPoly.length>=3){if(ui3ImgCutEditing(o)){if(q.x>=o.x&&q.x<=o.x+o.w&&q.y>=o.y&&q.y<=o.y+o.h)return o;continue;}if(ui3PointInPoly(ui3ImgPolyAbs(o),q))return o;continue;}
 if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
 
 
@@ -1384,7 +1383,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
     if(Number(d.item.angle)){const _th=Number(d.item.angle)*Math.PI/180,_cs=Math.cos(_th),_sn=Math.sin(_th),_ax=h.includes('e')?0:h.includes('w')?o.w:o.w/2,_ay=h.includes('s')?0:h.includes('n')?o.h:o.h/2,_c0x=ui3RotCenter(o).x,_c0y=ui3RotCenter(o).y,_a0x=o.x+_ax,_a0y=o.y+_ay,_w0x=_c0x+(_a0x-_c0x)*_cs-(_a0y-_c0y)*_sn,_w0y=_c0y+(_a0x-_c0x)*_sn+(_a0y-_c0y)*_cs,_a1x=d.item.x+(o.w?_ax/o.w*d.item.w:0),_a1y=d.item.y+(o.h?_ay/o.h*d.item.h:0),_c1x=ui3RotCenter(d.item).x,_c1y=ui3RotCenter(d.item).y,_w1x=_c1x+(_a1x-_c1x)*_cs-(_a1y-_c1y)*_sn,_w1y=_c1y+(_a1x-_c1x)*_sn+(_a1y-_c1y)*_cs;d.item.x+=_w0x-_w1x;d.item.y+=_w0y-_w1y;}
     guides={x:gx===null?[]:[gx],y:gy===null?[]:[gy]};
   }
-  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!ui3TestMode&&!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o))&&!(ui3EditorWindowBodyEditingId&&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
+  function endPointer(e){outsidePointers.delete(e.pointerId);pointers.delete(e.pointerId);if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}if(ui3PendingSelect&&!pointers.size){const ps=ui3PendingSelect;ui3PendingSelect=null;if(!ui3TestMode&&!longPressTriggered&&Math.hypot(e.clientX-ps.cx,e.clientY-ps.cy)<10){preview=null;start=null;if(ps.deselect){syncSelection([]);}else if(ps.locked){selected=ps.hit;selectedItems=[];drag=null;}else{syncSelection(ps.members);drag={mode:ps.members.length>1?'groupMove':'move',item:ps.hit,moved:false,pointer:{x:ps.hit.x,y:ps.hit.y},origin:{x:ps.hit.x,y:ps.hit.y},originItems:ps.members.map(o=>({item:o,x:o.x,y:o.y}))};}}}if(pinch){if(pointers.size<2){pinch=null;drag=null;start=null;preview=null;guides={x:[],y:[]};}if(!pointers.size){operationController.finish();pinchSelectionSnapshot=null;gestureSnapshot=null;}redraw();return;}if(!pointers.size&&preview&&preview.type==='selectionRect'&&preview.w>1&&preview.h>1){const box=preview,found=items.filter(o=>!o.locked&&!o.windowBody&&!(typeof ui3ScrollIsPageMember==='function'&&ui3ScrollIsPageMember(o))&&!(typeof ui3BodyLockActive163==='function'&&ui3BodyLockActive163())&&ui3WorldBBoxIn(o,box));syncSelection(found);preview=null;redraw();}else if(!pointers.size&&preview&&tool==='rect'&&preview.type==='shape'&&preview.shape==='edge'&&preview.points&&preview.points.length===2&&Math.hypot(preview.points[1].x-preview.points[0].x,preview.points[1].y-preview.points[0].y)>4){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&preview&&tool==='rect'&&preview.w>1&&preview.h>1){preview.initialW=preview.w;preview.initialH=preview.h;items.push(preview);selected=preview;selectedItems=[];saveHistory();}else if(!pointers.size&&tool==='rect'&&preview&&(preview.type==='rect'||preview.type==='shape')&&!(preview.w>1&&preview.h>1)&&e.type==='pointerup'){tool='select';updateToolButtons();}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3UnhideWindowBody(target.windowId);ui3SwitchWindow(target.windowId);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&drag.mode==='move'&&!drag.moved&&drag.item?.type==='image'&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};ui3CropItem=target;syncSelection([target]);redraw();}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&drag.item?.scroll&&!drag.item.windowBody){const now=Date.now(),target=drag.item;if(lastTap.item===target&&now-lastTap.time<350){lastTap={time:0,item:null};if(typeof ui3ScrollEnterInner==='function')ui3ScrollEnterInner(target);}else lastTap={time:now,item:target};}else if(!pointers.size&&!longPressTriggered&&drag&&(drag.mode==='move'||drag.mode==='groupMove')&&!drag.moved&&(drag.item?.type==='rect'||(drag.item?.type==='shape'&&(drag.item.shape==='circle'||drag.item.shape==='tri')))){const now=Date.now();const sameTapTarget=lastTap.item===drag.item||(lastTap.item?.groupId&&lastTap.item.groupId===drag.item?.groupId);if(sameTapTarget&&now-lastTap.time<350){ui3OpenTextEditor(drag.item);lastTap={time:0,item:null};}else lastTap={time:now,item:drag.item};}if(!pointers.size){start=null;preview=null;if(drag&&drag.moved)saveHistory();drag=null;operationController.finish();pinchSelectionSnapshot=null;longPressStart=null;longPressTriggered=false;gestureSnapshot=null;guides={x:[],y:[]};redraw();}}
   window.addEventListener('pointerup',endPointer);
   function cancelPointer(e){
     ui3PendingSelect=null;
@@ -1489,7 +1488,7 @@ if(q.x>=hr.x&&q.x<=hr.x+hr.w&&q.y>=hr.y&&q.y<=hr.y+hr.h)return o;}return null;}
       }
       function ui3RowEnd(e){clearTimeout(ui3HoldTimer);if(ui3Pending&&ui3Pending.pointerId===e.pointerId)ui3Pending=null;finish(e);}
       row.addEventListener('pointerup',ui3RowEnd);row.addEventListener('pointercancel',ui3RowEnd);
-      row.onclick=()=>{if(item.locked)return;selected=item;selectedItems=item.groupId?groupMembers(item).filter(o=>!o.locked):[];redraw();refreshLayerList();};
+      row.onclick=()=>{if(item.locked)return;if(!item.windowBody&&typeof ui3BodyLockActive163==='function'&&ui3BodyLockActive163())return;selected=item;selectedItems=item.groupId?groupMembers(item).filter(o=>!o.locked):[];redraw();refreshLayerList();};
       list.appendChild(row);
     });
     if(ui3LP)ui3LP.scrollTop=ui3LPSaved;
@@ -3971,7 +3970,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.8 (fixed160) is replaced by the build script.
+// v1.9 (fixed165) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4044,7 +4043,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.8 (fixed160))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v1.9 (fixed165))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4105,6 +4104,16 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v1.9',[
+      '下のバーに「つながり」が追加されました。全ての画面を並べて線で繋ぎ、遷移とウィンドウの関係を見ながら設定できます。図形をタップで選択してからスライドすると線が引けます。長押しで切り離し、カードの配置は保存されます。',
+      'リンク先・ウィンドウ選択などの一覧で、対象を長押しすると複数選択できるようになりました。1つのウィンドウGUIに複数のウィンドウをリンクできます。',
+      'ウィンドウGUIの編集バーに「ウィンドウ選択」が常に出るようになりました。リンク済みでも2つ目以降を選べます。',
+      'マイリストは外側をタップすると閉じるようになりました。',
+      'ウィンドウを編集して内部へ入り、またページに戻ってきた時に、元のウィンドウが非表示になってしまう問題を直しました。',
+      'プロジェクト保存・複製で1つのページだけ選んでも全て選択されてしまう問題を直しました。繋がっている物だけが一緒に選択されます。',
+      '円錐グラデーションの境界がはっきりした線になっていたのを、なめらかに繋がるよう直しました。',
+      '説明ファイルの削除時に、確認ダイアログが出るようになりました。'
+    ]],
     ['v1.8',[
       'プロジェクト保存・プロジェクト複製でページを選ぶと、紐付いているウィンドウやスクロールも一緒に選択されるようになりました。ウィンドウやスクロールを選んだ時も同じです。',
       'ウィンドウの中にあるウィンドウGUIボタンにリンクしたウィンドウは、そのウィンドウがあるページに出現するようになりました。「ウィンドウ編集」を押すと、そのページへ移って編集できます。複製したウィンドウでも同じです。',
@@ -5323,6 +5332,11 @@ function ui3BuildSubsetProject(pd,sel){
         else if(o.windowBody){delete o.windowBody;delete o.windowId;}
         else{delete o.windowId;if(o.gui)o.windowGui=true;}
       }
+      if(Array.isArray(o.windowIds)){
+        o.windowIds=o.windowIds.filter(id=>winMap.has(id)).map(id=>winMap.get(id));
+        if(!o.windowIds.length)delete o.windowIds;
+        else if(!o.windowId)o.windowId=o.windowIds[0];
+      }
     }
   };
   for(const d of hosts)fixRefs(d.items||[]);
@@ -5475,9 +5489,12 @@ function ui3CollectReferencedWindows(win){
   while(queue.length){
     const w=queue.shift();
     for(const o of (w.data&&w.data.items)||[]){
-      if(o&&o.windowId&&!seen.has(o.windowId)){
-        const ref=ui3Windows.find(x=>x.id===o.windowId);
-        if(ref){seen.add(ref.id);out.push(ref);queue.push(ref);}
+      const ids=o?(Array.isArray(o.windowIds)&&o.windowIds.length?o.windowIds:(o.windowId?[o.windowId]:[])):[];
+      for(const wid of ids){
+        if(!seen.has(wid)){
+          const ref=ui3Windows.find(x=>x.id===wid);
+          if(ref){seen.add(ref.id);out.push(ref);queue.push(ref);}
+        }
       }
     }
   }
@@ -5571,6 +5588,11 @@ function ui3PlaceWindowEntry(entry,cx,cy){
         else if(o.windowBody){delete o.windowBody;delete o.windowId;}
         else{delete o.windowId;if(o.gui)o.windowGui=true;}
       }
+      if(Array.isArray(o.windowIds)){
+        o.windowIds=o.windowIds.filter(id=>idMap.has(id)).map(id=>idMap.get(id));
+        if(!o.windowIds.length)delete o.windowIds;
+        else if(!o.windowId)o.windowId=o.windowIds[0];
+      }
       if(o.targetPageId&&!ui3Pages.some(p=>p.id===o.targetPageId))
         delete o.targetPageId;
       if(o.type==='image'&&o.src){
@@ -5610,9 +5632,14 @@ ui3MyListPlace=function(entry,cx,cy){
     c.locked=false;
     if(gid&&!c.scroll)c.groupId=gid;
     else if(!gid)delete c.groupId;
-    if(c.windowBody){delete c.windowBody;delete c.windowId;}
+    if(c.windowBody){delete c.windowBody;delete c.windowId;delete c.windowIds;}
     else if(c.windowId&&!ui3Windows.some(w=>w.id===c.windowId)){
       delete c.windowId;if(c.gui)c.windowGui=true;
+    }
+    if(Array.isArray(c.windowIds)){
+      c.windowIds=c.windowIds.filter(id=>ui3Windows.some(w=>w.id===id));
+      if(!c.windowIds.length)delete c.windowIds;
+      else if(!c.windowId)c.windowId=c.windowIds[0];
     }
     if(c.targetPageId&&!ui3Pages.some(p=>p.id===c.targetPageId))
       delete c.targetPageId;
@@ -7371,13 +7398,19 @@ function ui3ScrollMapSelection(arr){
 // ---- item 1: linked selection closure in save / duplicate picker ----
 let ui3SubsetGraph160=null;
 function ui3SubsetGraphBuild160(pd){
+  // fixed161 item 5: directed containment/link edges only.
+  // The fixed160 undirected graph traversed through transition
+  // targets and sourcePageId back-edges, so checking one page
+  // selected the whole project (and unlinked windows/scrolls
+  // came along). Now: a container pulls what it contains or
+  // links to (window bodies/triggers, scroll frames, scroll
+  // members' links) and nothing pulls its container back.
   const adj=new Map();
   const node=(kind,id)=>kind+':'+id;
   const edge=(a,b)=>{
     if(!a||!b||a===b)return;
     if(!adj.has(a))adj.set(a,new Set());
-    if(!adj.has(b))adj.set(b,new Set());
-    adj.get(a).add(b);adj.get(b).add(a);
+    adj.get(a).add(b);
   };
   const scan=(arr,owner)=>{
     arr=arr||[];
@@ -7392,19 +7425,18 @@ function ui3SubsetGraphBuild160(pd){
       if(o.id&&frameOf.has(o.id))owners.push(node('scrolls',frameOf.get(o.id)));
       if(o.scroll&&!o.windowBody&&o.id)
         for(const ow of owners)edge(ow,node('scrolls',o.id));
-      if(o.windowId&&(o.windowBody||o.gui))
-        for(const ow of owners)edge(ow,node('windows',o.windowId));
-      if(o.gui&&o.targetPageId)
-        for(const ow of owners)edge(ow,node('pages',o.targetPageId));
+      const wids=o.windowBody
+        ?(o.windowId?[o.windowId]:[])
+        :(o.gui?(Array.isArray(o.windowIds)&&o.windowIds.length
+            ?o.windowIds:(o.windowId?[o.windowId]:[])):[]);
+      for(const wid of wids)
+        for(const ow of owners)edge(ow,node('windows',wid));
     }
   };
   for(const pg of (pd&&pd.pages)||[])
     scan(pg.data&&pg.data.items,node('pages',pg.id));
-  for(const w of (pd&&pd.windows)||[]){
+  for(const w of (pd&&pd.windows)||[])
     scan(w.data&&w.data.items,node('windows',w.id));
-    if(w.sourcePageId)edge(node('windows',w.id),node('pages',w.sourcePageId));
-    if(w.sourceWindowId)edge(node('windows',w.id),node('windows',w.sourceWindowId));
-  }
   return adj;
 }
 (function(){
@@ -7854,6 +7886,2771 @@ ui3OpenWindowSelectPicker=function(){
     ]
   });
 };
+
+// ---------- fixed161 (v1.9): Shion's 8-item list (2026-12-30) ----------
+// (1) pickers: long-press an entry for multi-select; one window-gui
+//     can link 2+ windows (windowIds[]; windowId stays the primary
+//     for every existing reader, ウィンドウ編集 edits the primary),
+// (2) window-gui edit bar always shows ウィンドウ選択,
+// (3) My List closes on outside tap,
+// (4) a window body once shown for editing stays visible when
+//     returning to its page (編集中断 still hides it),
+// (5) save/duplicate linked-selection closure restricted to actual
+//     containment/link edges (fix160_module graph rework),
+// (6) cone gradient seam wraps (core patch in build161.py),
+// (7) 説明 file delete asks first (core patch in build161.py),
+// (8) つながり screen (tsunagari_module.js).
+
+// ---- item 1: multi-window link data model ----
+function ui3WindowIdsOf(o){
+  if(!o)return [];
+  if(o.windowBody)return o.windowId?[o.windowId]:[];
+  const ids=[];
+  if(o.windowId)ids.push(o.windowId);
+  if(Array.isArray(o.windowIds))
+    for(const id of o.windowIds)if(id&&!ids.includes(id))ids.push(id);
+  return ids;
+}
+function ui3SetWindowIds(o,ids){
+  ids=[...new Set((ids||[]).filter(Boolean))];
+  if(!o||o.windowBody)return ids;
+  if(ids.length){
+    o.windowIds=ids.slice();o.windowId=ids[0];
+    o.gui=true;o.windowGui=true;delete o.targetPageId;
+  }else{
+    delete o.windowIds;delete o.windowId;
+    if(o.gui)o.windowGui=true;
+  }
+  return ids;
+}
+let ui3MultiLinkAdd161=false;
+(function(){
+  // ui3LinkWindowTrigger replaces by default (existing flows);
+  // with ui3MultiLinkAdd161 it appends to the link list instead.
+  const origLink=ui3LinkWindowTrigger;
+  ui3LinkWindowTrigger=function(o,wid,page){
+    const before=o?ui3WindowIdsOf(o):[];
+    const r=origLink(o,wid,page);
+    if(o&&!o.windowBody){
+      if(ui3MultiLinkAdd161&&before.length)
+        ui3SetWindowIds(o,before.includes(wid)?before:[...before,wid]);
+      else ui3SetWindowIds(o,[wid]);
+    }
+    return r;
+  };
+  // deleting a window removes it from every link list and promotes
+  // the next linked window to primary
+  const origDel=ui3DeleteWindowRegistration;
+  ui3DeleteWindowRegistration=function(wid,keepShape){
+    const r=origDel(wid,keepShape);
+    const clean=arr=>{
+      for(const o of arr||[]){
+        if(!o||o.windowBody||!Array.isArray(o.windowIds))continue;
+        const ids=o.windowIds.filter(id=>id!==wid);
+        if(ids.length)ui3SetWindowIds(o,ids);
+        else{delete o.windowIds;if(!o.windowId&&o.gui)o.windowGui=true;}
+      }
+    };
+    try{
+      ui3SavePageSnapshot();
+      for(const pg of ui3Pages)clean(pg.data&&pg.data.items);
+      for(const wn of ui3Windows)clean(wn.data&&wn.data.items);
+      clean(items);
+    }catch(_){}
+    return r;
+  };
+  // heal stale windowIds before every snapshot: a path that cleared
+  // windowId (unlink, transition-ify, gui解除) must not leave a
+  // ghost list behind, and vice versa
+  const origSave=saveHistory;
+  saveHistory=function(){
+    try{
+      const heal=arr=>{
+        for(const o of arr||[]){
+          if(!o||o.windowBody)continue;
+          if(!o.windowId){if(o.windowIds)delete o.windowIds;}
+          else if(Array.isArray(o.windowIds)
+              &&!o.windowIds.includes(o.windowId))
+            o.windowIds=[o.windowId];
+        }
+      };
+      heal(items);
+      for(const pg of ui3Pages)heal(pg.data&&pg.data.items);
+      for(const wn of ui3Windows)heal(wn.data&&wn.data.items);
+    }catch(_){}
+    return origSave();
+  };
+})();
+
+// ---- item 1: long-press multi-select in section pickers ----
+// Non-checkbox pickers （リンク先/ウィンドウ選択/トリガー選択…):
+// long-pressing an entry enters multi-select; taps then toggle
+// entries without closing, 確定 applies every chosen onPick.
+// Checkbox pickers already multi-select and are left alone.
+(function(){
+  const origPicker=ui3OpenSectionPicker;
+  ui3OpenSectionPicker=function(opts){
+    const overlay=origPicker(opts);
+    try{
+      if(!overlay||opts.checkboxes)return overlay;
+      const entryOf=new Map();
+      for(const sec of opts.sections||[])
+        for(const en of sec.entries||[])
+          entryOf.set((sec.key||sec.label)+':'+(en.key||''),en);
+      let multi=false;
+      const chosen=new Set();
+      const panel=overlay.firstElementChild;
+      const bar=document.createElement('div');
+      bar.style.cssText='display:none;align-items:center;gap:8px;flex:none';
+      const barLabel=document.createElement('span');
+      barLabel.style.cssText='flex:1;font-size:13px;color:#ccc';
+      const confirm=document.createElement('button');confirm.type='button';
+      confirm.textContent='確定';
+      confirm.style.cssText='padding:8px 18px;border-radius:8px;background:#2a5a8a;color:#fff;border:1px solid #6aa6d8;font-size:15px';
+      const cancel=document.createElement('button');cancel.type='button';
+      cancel.textContent='キャンセル';
+      cancel.style.cssText='padding:8px 14px;border-radius:8px;font-size:15px';
+      bar.append(barLabel,cancel,confirm);
+      if(panel)panel.appendChild(bar);
+      const paintBar=()=>{
+        bar.style.display=multi?'flex':'none';
+        barLabel.textContent='複数選択中：'+chosen.size+'件';
+        confirm.disabled=!chosen.size;
+      };
+      const paintRow=(row,on)=>{
+        row.style.outline=on?'2px solid #54b8ff':'';
+        row.setAttribute('data-ui3-multi-on',on?'1':'0');
+      };
+      const toggle=(row,en)=>{
+        if(chosen.has(en)){chosen.delete(en);paintRow(row,false);}
+        else{chosen.add(en);paintRow(row,true);}
+        paintBar();
+      };
+      cancel.onclick=()=>{
+        multi=false;chosen.clear();
+        for(const row of overlay.querySelectorAll('[data-ui3-entry]'))
+          paintRow(row,false);
+        paintBar();
+      };
+      confirm.onclick=()=>{
+        const list=[...chosen];
+        overlay.remove();
+        if(opts.onClose)opts.onClose();
+        for(const en of list)if(en.onPick)en.onPick();
+      };
+      for(const row of overlay.querySelectorAll('[data-ui3-entry]')){
+        const tab=row.closest('[data-ui3-tabpage]');
+        if(!tab)continue;
+        const en=entryOf.get(tab.getAttribute('data-ui3-tabpage')+':'
+          +row.getAttribute('data-ui3-entry'));
+        if(!en)continue;
+        let timer=null,fired=false;
+        row.addEventListener('pointerdown',()=>{
+          fired=false;
+          timer=setTimeout(()=>{
+            fired=true;
+            if(!multi){multi=true;paintBar();}
+            toggle(row,en);
+          },550);
+        });
+        const clear=()=>{if(timer){clearTimeout(timer);timer=null;}};
+        row.addEventListener('pointerup',clear);
+        row.addEventListener('pointercancel',clear);
+        row.addEventListener('pointerleave',clear);
+        row.addEventListener('click',e=>{
+          if(fired){e.preventDefault();e.stopPropagation();fired=false;return;}
+          if(multi){e.preventDefault();e.stopPropagation();toggle(row,en);}
+        },true);
+      }
+    }catch(_){}
+    return overlay;
+  };
+})();
+
+// ---- items 1+2: ウィンドウ選択 adds instead of replacing ----
+// Picking a window toggles it in the targets' link list, so a
+// second/third window can be added; picking a linked one unlinks
+// just that window. The picker stays open (keepOpen) so several
+// can be chosen in a row; long-press multi-select also works.
+ui3OpenWindowSelectPicker=function(){
+  const targets=(selectedItems.length?selectedItems:(selected?[selected]:[]))
+    .filter(o=>items.includes(o)&&!o.locked&&!o.windowBody);
+  if(!targets.length)return;
+  const secs=ui3LinkCandidates157(null,{includeBodies:true});
+  const page=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0];
+  const toggleLink=wid=>{
+    const allOn=targets.every(o=>ui3WindowIdsOf(o).includes(wid));
+    for(const o of targets){
+      if(allOn){
+        ui3SetWindowIds(o,ui3WindowIdsOf(o).filter(id=>id!==wid));
+      }else{
+        ui3MultiLinkAdd161=true;
+        try{ui3LinkWindowTrigger(o,wid,ui3CurrentWindowId?null:page);}
+        finally{ui3MultiLinkAdd161=false;}
+      }
+    }
+    saveHistory();redraw();
+    if(typeof ui3RenderWindowList==='function')ui3RenderWindowList();
+    if(typeof refreshLayerList==='function')refreshLayerList();
+    return !allOn;
+  };
+  const mkEntries=list=>list
+    .filter(c=>!c.members.some(m=>targets.includes(m)))
+    .filter(c=>!(c.frame&&c.members.length===1&&targets.includes(c.frame)))
+    .map(c=>{
+      const bodyWid=c.obj.windowBody?c.obj.windowId:null;
+      return {
+        key:c.host.kind+':'+c.host.id+':'+c.index,
+        name:ui3CandidateName(c),
+        sub:c.obj.windowBody?c.place:c.place+'（選ぶとウィンドウ化）',
+        group:ui3CandidateGroup(c),
+        thumb:ui3CandidateThumb(c),
+        selected:!!(bodyWid
+          &&targets.every(o=>ui3WindowIdsOf(o).includes(bodyWid))),
+        selectedLabel:'（リンク中）',
+        onPick:()=>{
+          const wid=ui3WindowizeCandidate(c);
+          if(!wid)return false;
+          return toggleLink(wid);
+        }
+      };
+    });
+  const bodyWinIds=new Set();
+  for(const k of ['page','window','scroll'])
+    for(const c of secs[k])
+      if(c.obj.windowBody&&c.obj.windowId)bodyWinIds.add(c.obj.windowId);
+  const linkedWinIds=new Set();
+  const scanLinked=arr=>{
+    for(const o of arr||[])
+      if(o&&o.gui&&!o.windowBody)
+        for(const id of ui3WindowIdsOf(o))linkedWinIds.add(id);
+  };
+  scanLinked(items);
+  for(const pg of ui3Pages)scanLinked(pg.data&&pg.data.items);
+  for(const wn of ui3Windows)scanLinked(wn.data&&wn.data.items);
+  const winListEntries=ui3Windows.map(w=>{
+    const marks=[];
+    if(!bodyWinIds.has(w.id))marks.push('本体なし');
+    if(linkedWinIds.has(w.id))marks.push('リンク済み');
+    return {
+      key:'win:'+w.id,name:(w.name||'ウィンドウ')+'（ウィンドウ）',
+      sub:marks.length?marks.join('・'):'登録済み',
+      group:{key:'winlist',label:'ウィンドウ一覧',sub:'登録済みウィンドウ',
+        thumb:()=>ui3ThumbCanvas(null,[],{x:0,y:0,w:1280,h:720})},
+      thumb:ui3ThumbCanvas(w.data),
+      selected:targets.every(o=>ui3WindowIdsOf(o).includes(w.id)),
+      selectedLabel:'（リンク中）',
+      onPick:()=>toggleLink(w.id)
+    };
+  });
+  ui3OpenSectionPicker({
+    title:'ウィンドウを選択',
+    note:'タップでリンク／解除。複数リンクできます。長押しで複数選択。普通の図形を選ぶと、その図形がウィンドウ化されて開く対象になります。',
+    checkboxes:false,confirmLabel:null,keepOpen:true,
+    sections:[
+      {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+      {key:'window',label:'ウィンドウ',
+        entries:[...winListEntries,...mkEntries(secs.window)]},
+      {key:'scroll',label:'スクロール',entries:mkEntries(secs.scroll)}
+    ]
+  });
+};
+
+// ---- item 2: edit bar always shows ウィンドウ選択 for window-gui ----
+(function(){
+  const scroller=document.getElementById('selectionToolbarScroller');
+  if(!scroller)return;
+  const btn=document.createElement('button');
+  btn.id='ui3WindowSelectBtn161';btn.type='button';
+  btn.textContent='ウィンドウ選択';btn.hidden=true;
+  const editBtn=document.getElementById('ui3TransitionEditBtn');
+  if(editBtn&&editBtn.parentNode===scroller)
+    scroller.insertBefore(btn,editBtn.nextSibling);
+  else scroller.appendChild(btn);
+  btn.addEventListener('click',()=>{
+    if(typeof ui3OpenWindowSelectPicker==='function')
+      ui3OpenWindowSelectPicker();
+    hideObjectMenu();
+  });
+  const origUpdate=updateSelectionControls;
+  updateSelectionControls=function(){
+    const r=origUpdate();
+    try{
+      const t=selected&&items.includes(selected)?selected:null;
+      btn.hidden=!(t&&t.gui&&!t.windowBody
+        &&(t.windowGui||t.windowId));
+    }catch(_){btn.hidden=true;}
+    return r;
+  };
+})();
+
+// ---- item 3: My List closes on outside tap ----
+(function(){
+  document.addEventListener('pointerdown',e=>{
+    try{
+      if(typeof ui3MyListOpen==='undefined'||!ui3MyListOpen)return;
+      const strip=document.getElementById('ui3MyListStrip');
+      const btn=document.getElementById('ui3MyListBtn');
+      if(strip&&strip.contains(e.target))return;
+      if(btn&&btn.contains(e.target))return;
+      ui3MyListShow(false);
+    }catch(_){}
+  },true);
+})();
+
+// ---- item 4: shown window bodies stay visible on page return ----
+// loadUi3PageData hides every body except the one being edited, so
+// after editing window A, diving into its inner window-gui's window
+// B and coming back, A had vanished. Remember bodies explicitly
+// unhidden (editing/linking) and keep those visible across loads;
+// 編集中断 (explicit hide) removes them from the shown set.
+(function(){
+  const shown=new Set();
+  const origUnhide=ui3UnhideWindowBody;
+  ui3UnhideWindowBody=function(wid){
+    if(wid)shown.add(wid);
+    return origUnhide(wid);
+  };
+  const origHide=ui3HideWindowBody;
+  ui3HideWindowBody=function(wid){
+    // loadUi3PageData calls hide for every non-editing body; only
+    // an explicit 編集中断 / registration delete should forget a
+    // shown body. The stop-edit button is the one caller that
+    // hides the currently selected body, so treat hide of a body
+    // that is not being loaded as explicit via a load flag below.
+    if(!ui3LoadingPage161&&wid)shown.delete(wid);
+    return origHide(wid);
+  };
+  let ui3LoadingPage161=false;
+  const origLoad=loadUi3PageData;
+  loadUi3PageData=async function(d){
+    ui3LoadingPage161=true;
+    try{await origLoad(d);}
+    finally{ui3LoadingPage161=false;}
+    // only on pages: inside window editing, nested bodies stay
+    // hidden so their triggers remain tappable (nestwin99)
+    if(!ui3CurrentWindowId)for(const wid of shown)origUnhide(wid);
+  };
+})();
+
+// ---------- fixed162 (item 1): ウィンドウ編集 shows every linked body ----------
+// A window-gui linked to 2+ windows (fixed161 windowIds[], windowId
+// = primary) only showed the primary body on ウィンドウ編集. Now the
+// press shows ALL linked bodies together on one page:
+//
+//  - target page: the trigger's containing page if the primary body
+//    is already there; else the primary body's page (fixed160 rule:
+//    an existing primary body is navigated to, not duplicated); else
+//    the containing page (the host page when the trigger sits inside
+//    a window, as in fixed160).
+//  - a linked window with no body on the target page gets one
+//    materialised there via ui3EnsureWindowBodyOnPage: bodyless
+//    windows get the centred default, a body living on another page
+//    or inside a window is COPIED (geometry cloned, original left
+//    where it is — never moved, so the other page / nested layout
+//    and its test-mode open keep working). A newly added body that
+//    would land exactly on another body is cascaded by 36px steps
+//    so the bodies do not stack invisibly.
+//  - editing target stays the primary: selected = primary body,
+//    ui3EditorWindowBodyEditingId = primary. The other bodies are
+//    shown (unhidden through the fixed161 wrapper, so they join its
+//    shown set and reappear on page return, item 4) and are tappable
+//    for selection; 編集中断 still hides only the selected body.
+//  - test-mode open stays primary-only: ui3TestWindowStack is a
+//    nesting chain (top-only hit test, outside tap pops one level),
+//    so sibling windows cannot trivially open together.
+//  - single-link presses are untouched (fall through to the
+//    fixed160/core handlers), as are body selection (enter contents)
+//    and unlinked window-gui (ウィンドウ選択 picker). Deleting a
+//    linked window still promotes the next primary (fixed161); this
+//    module does not touch deletion.
+//
+// Interception: this module is inserted after fix161, so the
+// fixed160 window-capture click listener was registered first and
+// stopPropagation()s the press exactly in the bodyless /
+// inside-a-window cases. To let the capture listener below handle
+// every multi-link press in one place, ui3FindWindowBody is wrapped
+// so that, during a ウィンドウ編集 click on a multi-linked trigger,
+// the fixed160 handler sees a body inside a window and returns
+// (its established nested-edit route). The real lookup is used
+// everywhere else, including inside the show-all routine itself.
+// If window.event is unavailable the steering simply does not fire
+// and two fallbacks cover the fixed160-stop cases: the
+// ui3GoToWindowBody wrap (inside-a-window, primary on a page) and
+// the ui3EnsureWindowBodyOnPage wrap (primary bodyless: after
+// fixed160 finishes placing/selecting the primary, show-all runs).
+
+let ui3Fix162Busy162=false;
+let ui3Fix162LastPromise=null;
+let ui3Fix162LastResult=null;
+
+function ui3LinkedWindowIds162(o){
+  const ids=typeof ui3WindowIdsOf==='function'
+    ?ui3WindowIdsOf(o)
+    :(o&&o.windowId?[o.windowId]:[]);
+  return ids.filter(id=>ui3Windows.some(w=>w.id===id));
+}
+// The trigger the edit button would act on, mirroring the
+// fixed160/core "first windowed target" choice; null unless it is
+// linked to 2+ existing windows.
+function ui3MultiEditTrigger162(){
+  const targets=selectedItems.length?selectedItems:(selected?[selected]:[]);
+  const trigger=targets.find(o=>o&&o.gui&&!o.windowBody&&o.windowId
+    &&!o.targetPageId&&ui3Windows.some(w=>w.id===o.windowId));
+  if(!trigger)return null;
+  const ids=ui3LinkedWindowIds162(trigger);
+  if(ids.length<2||ids[0]!==trigger.windowId)return null;
+  return {trigger,ids,primary:ids[0]};
+}
+function ui3ContainingPage162(trigger){
+  const current=ui3Pages.find(p=>p.id===ui3CurrentPageId)||ui3Pages[0]||null;
+  const hostOf=wid=>(typeof ui3HostPageForWindow160==='function'
+    ?ui3HostPageForWindow160(wid):null)||current;
+  if(trigger&&items.includes(trigger))
+    return ui3CurrentWindowId?hostOf(ui3CurrentWindowId):current;
+  if(trigger){
+    for(const pg of ui3Pages)
+      if(((pg.data&&pg.data.items)||[]).includes(trigger))return pg;
+    for(const wn of ui3Windows)
+      if(((wn.data&&wn.data.items)||[]).includes(trigger))
+        return hostOf(wn.id);
+  }
+  return ui3CurrentWindowId?hostOf(ui3CurrentWindowId):current;
+}
+function ui3BodyOnPage162(page,wid){
+  if(!page)return false;
+  if(((page.data&&page.data.items)||[])
+      .some(o=>o.windowBody&&o.windowId===wid))return true;
+  return !ui3CurrentWindowId&&ui3CurrentPageId===page.id
+    &&items.some(o=>o.windowBody&&o.windowId===wid);
+}
+function ui3OffsetNewBody162(body,arr,page){
+  const cv=(page.data&&page.data.canvas)||{};
+  const pw=Math.max(1,Number(cv.width)||ui3LW||1280);
+  const ph=Math.max(1,Number(cv.height)||ui3LH||720);
+  for(let i=0;i<24;i++){
+    const clash=arr.some(o=>o!==body&&o.windowBody
+      &&Math.abs((Number(o.x)||0)-(Number(body.x)||0))<24
+      &&Math.abs((Number(o.y)||0)-(Number(body.y)||0))<24);
+    if(!clash)break;
+    body.x=(Number(body.x)||0)+36;
+    body.y=(Number(body.y)||0)+36;
+    if(body.x+(Number(body.w)||0)>pw)body.x=Math.max(0,pw-(Number(body.w)||0));
+    if(body.y+(Number(body.h)||0)>ph)body.y=Math.max(0,ph-(Number(body.h)||0));
+  }
+}
+
+function ui3ShowAllLinkedWindowBodies162(trigger){
+  if(ui3Fix162Busy162&&ui3Fix162LastPromise)
+    return ui3Fix162LastPromise;
+  const promise=(async()=>{
+    const ids=trigger&&!trigger.windowBody
+      ?ui3LinkedWindowIds162(trigger):[];
+    if(ids.length<2)return null; // single-link: caller falls through
+    const primary=ids[0];
+    ui3Fix162Busy162=true;
+    try{
+      try{ui3SavePageSnapshot();}catch(_){}
+      const containing=ui3ContainingPage162(trigger);
+      const primaryFound=ui3FindWindowBody(primary);
+      let targetPage=null;
+      if(containing&&ui3BodyOnPage162(containing,primary))
+        targetPage=containing;
+      else if(primaryFound&&primaryFound.page)
+        targetPage=primaryFound.page;
+      else targetPage=containing;
+      if(!targetPage){
+        ui3Fix162LastResult={ok:false,primaryId:primary,
+          windowIds:ids.slice(),pageId:null,shownWindowIds:[],
+          editingId:ui3EditorWindowBodyEditingId,
+          copiedWindowIds:[],materializedWindowIds:[]};
+        return ui3Fix162LastResult;
+      }
+      const copied=[],materialized=[];
+      for(const wid of ids){
+        if(ui3BodyOnPage162(targetPage,wid))continue;
+        const found=ui3FindWindowBody(wid);
+        const liveHere=!ui3CurrentWindowId
+          &&ui3CurrentPageId===targetPage.id;
+        const arr=liveHere?items
+          :((targetPage.data&&targetPage.data.items)||[]);
+        const before=new Set(arr);
+        if(!ui3EnsureWindowBodyOnPage(wid,targetPage))continue;
+        const added=arr.find(o=>o.windowBody&&o.windowId===wid
+          &&!before.has(o));
+        if(added)ui3OffsetNewBody162(added,arr,targetPage);
+        (found?copied:materialized).push(wid);
+        // Ensure unhides the window; while still inside a window
+        // that would expose a nested original over its trigger
+        // (nestwin99). Re-hide now, unhide all after arrival.
+        if(ui3CurrentWindowId){
+          try{ui3HideWindowBody(wid);}catch(_){}
+        }
+      }
+      // clear before switching: ui3SwitchPage refuses a page change
+      // while a body edit is active, and loadUi3PageData hides every
+      // non-editing body (the unhide-all below, plus the fixed161
+      // shown set, restores visibility on the target page)
+      ui3EditorWindowBodyEditingId=null;
+      if(ui3CurrentWindowId||ui3CurrentPageId!==targetPage.id)
+        await ui3SwitchPage(targetPage.id);
+      if(ui3CurrentWindowId||ui3CurrentPageId!==targetPage.id){
+        // navigation did not happen; do not unhide inside a window
+        ui3Fix162LastResult={ok:false,primaryId:primary,
+          windowIds:ids.slice(),pageId:targetPage.id,
+          shownWindowIds:[],editingId:null,
+          copiedWindowIds:copied,materializedWindowIds:materialized};
+        return ui3Fix162LastResult;
+      }
+      for(const wid of ids)ui3UnhideWindowBody(wid);
+      const bodies=ids
+        .map(wid=>items.find(o=>o.windowBody&&o.windowId===wid))
+        .filter(Boolean);
+      const primaryBody=bodies.find(b=>b.windowId===primary)
+        ||bodies[0]||null;
+      if(primaryBody){
+        selected=primaryBody;selectedItems=[primaryBody];
+        ui3EditorWindowBodyEditingId=primaryBody.windowId;
+      }
+      const winPanel=document.getElementById('ui3WindowPanel');
+      const pagePanel=document.getElementById('ui3PagePanel');
+      if(winPanel)winPanel.hidden=false;
+      if(pagePanel)pagePanel.hidden=true;
+      try{
+        if(copied.length||materialized.length)saveHistory();
+        else{ui3SavePageSnapshot();persistProject();}
+      }catch(_){}
+      if(typeof ui3RenderWindowList==='function')
+        ui3RenderWindowList();
+      if(typeof updateSelectionControls==='function'){
+        try{updateSelectionControls();}catch(_){}
+      }
+      redraw();
+      ui3Fix162LastResult={
+        ok:bodies.length===ids.length&&!!primaryBody
+          &&primaryBody.windowId===primary,
+        primaryId:primary,windowIds:ids.slice(),
+        pageId:targetPage.id,
+        shownWindowIds:bodies.map(b=>b.windowId),
+        editingId:ui3EditorWindowBodyEditingId,
+        copiedWindowIds:copied,materializedWindowIds:materialized};
+      return ui3Fix162LastResult;
+    }catch(err){
+      ui3Fix162LastResult={ok:false,primaryId:primary,
+        windowIds:ids.slice(),pageId:null,shownWindowIds:[],
+        editingId:ui3EditorWindowBodyEditingId,
+        copiedWindowIds:[],materializedWindowIds:[],
+        error:String((err&&err.message)||err)};
+      try{redraw();}catch(_){}
+      return ui3Fix162LastResult;
+    }finally{
+      ui3Fix162Busy162=false;
+    }
+  })();
+  ui3Fix162LastPromise=promise;
+  return promise;
+}
+
+// ---- steering + click interception (see header) ----
+(function(){
+  const origFind=ui3FindWindowBody;
+  ui3FindWindowBody=function(wid){
+    if(!ui3Fix162Busy162){
+      try{
+        const ev=window.event;
+        if(ev&&ev.type==='click'&&ev.target&&ev.target.closest
+            &&ev.target.closest('#ui3TransitionEditBtn')){
+          const m=ui3MultiEditTrigger162();
+          if(m&&wid===m.primary)
+            return {item:null,
+              win:{id:ui3CurrentWindowId||'__ui3Fix162__'}};
+        }
+      }catch(_){}
+    }
+    return origFind(wid);
+  };
+  window.addEventListener('click',e=>{
+    const btn=e.target&&e.target.closest
+      ?e.target.closest('#ui3TransitionEditBtn'):null;
+    if(!btn||ui3TestMode)return;
+    const m=ui3MultiEditTrigger162();
+    if(!m)return; // single-link / body / picker: unchanged paths
+    e.preventDefault();e.stopPropagation();
+    hideObjectMenu();
+    ui3ShowAllLinkedWindowBodies162(m.trigger);
+    // the document click handler that schedules this is stopped
+    // above (as in the fixed160 stop cases); keep its pass
+    if(typeof ui3ScrollCompensatePass==='function')
+      setTimeout(()=>{
+        try{ui3ScrollCompensatePass(true);}catch(_){}
+      },0);
+  },true);
+})();
+
+// ---- fallbacks if the steering above did not fire ----
+(function(){
+  const origGoTo=ui3GoToWindowBody;
+  ui3GoToWindowBody=async function(wid){
+    if(!ui3Fix162Busy162&&ui3CurrentWindowId){
+      const m=ui3MultiEditTrigger162();
+      if(m&&wid===m.primary){
+        const r=await ui3ShowAllLinkedWindowBodies162(m.trigger);
+        return !!(r&&r.ok);
+      }
+    }
+    return origGoTo(wid);
+  };
+  const origEnsure=ui3EnsureWindowBodyOnPage;
+  ui3EnsureWindowBodyOnPage=function(wid,page){
+    const m=ui3Fix162Busy162?null:ui3MultiEditTrigger162();
+    const r=origEnsure(wid,page);
+    if(r&&m&&wid===m.primary){
+      // fixed160 is materialising the primary and will select it;
+      // once that state is reached, show the rest as well. Any
+      // other Ensure caller (linking, つながり move) never reaches
+      // that state, so the poll below just times out.
+      const trigger=m.trigger,primary=m.primary;
+      const deadline=Date.now()+2500;
+      const poll=()=>{
+        const done=!ui3Fix162Busy162&&!ui3CurrentWindowId
+          &&ui3EditorWindowBodyEditingId===primary
+          &&selected&&selected.windowBody
+          &&selected.windowId===primary;
+        if(done){ui3ShowAllLinkedWindowBodies162(trigger);return;}
+        const diverged=selected&&selected!==trigger
+          &&!(selected.windowBody&&selected.windowId===primary);
+        if(diverged||Date.now()>deadline)return;
+        setTimeout(poll,30);
+      };
+      setTimeout(poll,0);
+    }
+    return r;
+  };
+})();
+
+// exposed for harness / debugging
+window.__ui3Fix162={
+  showAll:ui3ShowAllLinkedWindowBodies162,
+  linkedIds:ui3LinkedWindowIds162,
+  get lastPromise(){return ui3Fix162LastPromise;},
+  get lastResult(){return ui3Fix162LastResult;},
+  get busy(){return ui3Fix162Busy162;},
+  state:()=>({
+    currentPageId:ui3CurrentPageId,
+    currentWindowId:ui3CurrentWindowId,
+    editingId:ui3EditorWindowBodyEditingId,
+    hiddenIds:ui3EditorWindowBodyHiddenId.slice(),
+    selectedWindowId:selected&&selected.windowBody
+      ?selected.windowId:null,
+    bodies:items.filter(o=>o.windowBody).map(o=>({
+      windowId:o.windowId,
+      hidden:ui3EditorWindowBodyHiddenId.includes(o.windowId),
+      x:o.x,y:o.y,w:o.w,h:o.h}))
+  })
+};
+
+// ---------- fixed161 item 8: つながり (relation design screen) ----------
+// Shion's design (ui-design__24__1_8wdv.json, 2026-12-30):
+// bottom-bar 「つながり」 opens a full-screen relation editor.
+// 遷移 tab: page cards (same size, movable, aspect fit inside);
+// tap a shape to select it (edge highlight), then slide-drag to
+// draw a line to another page -> source becomes 遷移gui, target
+// shows リンク済み; drawing from a configured button overwrites.
+// ウィンドウ tab: pick a page from ページ一覧 (bottom strip), all
+// its parts are shown (part cards on top, window bodies below,
+// inner parts inside body cards); tap-select then slide to a body
+// to connect (any number, both directions, multi-link model);
+// connecting opens ウィンドウ表示設定 (in page / inside another
+// window, with images).
+// Self transition / self window relation is forbidden. Undo/redo
+// covers connect/disconnect/overwrite/layout. Card layout is
+// saved with the project (ui3TsunagariLayout) once edited.
+//
+// fixed162 items 2-8 (Shion device feedback):
+// - ページ一覧 is a fixed-height strip at the BOTTOM of the
+//   ウィンドウ tab; canvas backing store resizes on BOTH axes and
+//   is fully cleared, so cards no longer duplicate into the strip
+//   band and hit judgement matches the drawn frames exactly.
+// - A window body inside a part does NOT auto-expand (frame +
+//   name only). Tapping a window-gui expands its body as a card;
+//   tapping elsewhere closes it. Expanded parts are selectable.
+// - Relation lines are drawn ON TOP of cards, starting at the
+//   source part's frame edge so the part stays visible.
+// - Disconnect: tap a connected line (confirm dialog kept).
+//   Long-press disconnect is abolished.
+// - The hand-drawn line is cleared before connecting, so it never
+//   lingers after a link is made.
+// - Long-press a scroll/window gui = 「gui動作」 mode (edge
+//   highlight, header chip): scroll drags scroll, inner gui taps
+//   operate; tapping outside cancels the mode. Scroll parts are
+//   labelled スクロールgui.
+//
+// fixed163 items 2-4 (Shion device feedback):
+// - 遷移 tab: window bodies are hidden initially (no dashed box,
+//   no movable window card). Long-press gui動作 on a part shows
+//   only the bodies inside that part's page, rendered in place
+//   inside the page card with their inner parts; outside tap
+//   cancels gui動作 and the bodies hide again. Nested bodies
+//   reveal the same way by long-pressing inside their window.
+// - Lines can start from a shown body's inner parts (tap-select
+//   in gui動作, then slide-drag; a transition line makes the
+//   inner part a 遷移gui). ウィンドウ tab parity: inner parts of
+//   body cards, and nested bodies revealed by gui動作 inside a
+//   body card, are line sources too.
+// - Long-press robustness on device: the press target resolves
+//   through scroll members to their frame (a member covering the
+//   frame used to swallow the press, so scroll parts never
+//   entered gui動作), movement tolerance is 24px with card/line
+//   drag suppressed inside the slop (finger jitter no longer
+//   cancels the press or starts a card drag), context menu /
+//   callout are suppressed, and pointer capture failure cannot
+//   kill the handler.
+//
+// fixed164 items 1-5 (Shion device feedback, real project):
+// - gui動作 shows ONLY the bodies linked from the gui part that
+//   was long-pressed (windowIds/windowId), never every body on
+//   the page / in the host window. Nested gui動作 inside a shown
+//   body pushes onto a chain, so the outer body stays shown
+//   while only the inner gui's linked bodies are added.
+// - Part text is never squeezed with fillText maxWidth: the font
+//   scales with the drawn part and long text is ellipsised /
+//   clipped instead (all maxWidth fillText calls removed).
+// - Long-press gui動作 is only for window-gui and scroll parts.
+//   A 遷移 (transition) button or a plain part long-press does
+//   nothing.
+// - Perf: card contents and the relation-line layer are cached
+//   in offscreen canvases keyed by a content hash (pan / card
+//   drag / selection redraws are drawImage only), linked marks
+//   are computed in one scan per draw, window/body-card/frame
+//   lookups are maps, off-viewport cards and lines are culled,
+//   ellipsised text is cached.
+// - Disconnect also from the part itself: tap a connected part
+//   to select it, tap the already-selected part again to open
+//   the same disconnect dialog as a line tap (line tap stays).
+//   Target side: in the ウィンドウ tab, tap a body card (or a
+//   nested body box) to select it, tap again for a dialog
+//   listing each incoming connection. Page-card targets in the
+//   遷移 tab are card drag, never hijacked.
+//
+// fixed165 items 1,2,4,5 (Shion device feedback):
+// - Line-tap disconnect dialog never appeared on touch: the
+//   dialog opens on pointerup, then the tap's synthesized click
+//   lands on the dialog button under the finger and instantly
+//   presses it (mouse clicks retarget to the canvas, so mouse
+//   testing missed it). Dialogs are pointer-events:none for
+//   300ms after opening.
+// - Selection / gui動作 outlines render at the highlighted
+//   part's own z-layer inside its card, so parts above it cover
+//   the outline instead of the outline covering them.
+// - gui動作 cancels on any tap outside the shown window body /
+//   the gui part itself (tapping elsewhere on the same page
+//   card used to keep the mode and bodies shown).
+// - Shown-body name label is subtle: window name only, small,
+//   semi-transparent pill at the body's top-left corner.
+var ui3TsunagariLayout=null;
+(function(){
+  const CARD_W=360,CARD_H=248,HEAD_H=30;
+  const GUI_W=220,GUI_H=150,BODY_W=360,BODY_H=248;
+  let ov=null,cv=null,g=null,tab='trans',winPageId=null;
+  let view={trans:{x:0,y:0,k:1},win:{x:0,y:0,k:1}};
+  let sel=null; // {item,cardKey,hostWinId}
+  // {item,pageId,winId,cardKey} long-press 「gui動作」 target;
+  // pageId = containing page, winId = window whose inner part
+  // was pressed (nested reveal). fixed164 item 1: guiChain holds
+  // every nested level (outer first); guiMode is the top entry.
+  // Shown bodies are the union of each entry's OWN linked
+  // bodies, so nesting never hides the outer body and never
+  // reveals unlinked bodies.
+  let guiMode=null,guiChain=[];
+  function setGuiMode(entry,push){
+    if(push&&guiChain.length
+        &&guiChain[guiChain.length-1].item!==entry.item)
+      guiChain.push(entry);
+    else guiChain=[entry];
+    guiMode=entry;
+  }
+  function clearGuiMode(){guiMode=null;guiChain=[];}
+  // window ids linked FROM a part (a body itself links nowhere)
+  function linkedWinIds(o){
+    if(!o||o.windowBody)return [];
+    return ui3WindowIdsOf(o);
+  }
+  // fixed164 item 3: gui動作 eligibility. Scroll parts (the
+  // frame a member press resolves to included) and window-gui
+  // only; a 遷移 button or plain part long-press does nothing.
+  function guiOpEligible(o){
+    if(!o||o.windowBody)return false;
+    if(o.scroll)return true;
+    if(o.targetPageId)return false;
+    return !!(o.gui&&(o.windowGui||linkedWinIds(o).length));
+  }
+  // does some chain entry inside hostWinId link to wid?
+  function chainLinksIn(hostWinId,wid){
+    return guiChain.some(en=>(en.winId||null)===(hostWinId||null)
+      &&linkedWinIds(en.item).includes(wid));
+  }
+  // does some chain entry on page pgId link to wid?
+  function chainLinksOnPage(pgId,wid){
+    return guiChain.some(en=>en.pageId===pgId
+      &&linkedWinIds(en.item).includes(wid));
+  }
+  let undoStack=[],redoStack=[];
+  let drag=null; // {mode:'card'|'line'|'pan'|'scroll'|'pinch',...}
+  let pointers=new Map();
+  let longTimer=null,longFired=false;
+
+  const esc=s=>String(s==null?'':s);
+  function layout(){
+    if(!ui3TsunagariLayout||typeof ui3TsunagariLayout!=='object')
+      ui3TsunagariLayout={trans:{},win:{}};
+    if(!ui3TsunagariLayout.trans)ui3TsunagariLayout.trans={};
+    if(!ui3TsunagariLayout.win)ui3TsunagariLayout.win={};
+    return ui3TsunagariLayout;
+  }
+  function pageItems(pg){
+    if(!ui3CurrentWindowId&&pg.id===ui3CurrentPageId)return items;
+    return (pg.data&&pg.data.items)||[];
+  }
+  function winItems(w){
+    if(ui3CurrentWindowId===w.id)return items;
+    return (w.data&&w.data.items)||[];
+  }
+  function ensureIds(){
+    const scan=arr=>{for(const o of arr||[])if(o&&!o.id)o.id=ui3NewId('it');};
+    for(const pg of ui3Pages)scan(pageItems(pg));
+    for(const w of ui3Windows)scan(winItems(w));
+  }
+  function snapshot(){
+    try{ui3SavePageSnapshot();}catch(_){}
+    return JSON.stringify({pages:ui3Pages,windows:ui3Windows,
+      layout:layout()},(k,v)=>k==='image'||k==='_encImg'?undefined:v);
+  }
+  function pushUndo(){
+    undoStack.push(snapshot());
+    if(undoStack.length>40)undoStack.shift();
+    redoStack=[];
+    paintHead();
+  }
+  async function restoreSnap(str){
+    const d=JSON.parse(str);
+    ui3Pages=(d.pages||[]).map(pg=>({...pg,data:pg.data||{items:[]}}));
+    ui3Windows=(d.windows||[]).map(w=>({...w,data:w.data||{items:[]}}));
+    ui3TsunagariLayout=d.layout||null;
+    if(!ui3Pages.some(p=>p.id===ui3CurrentPageId))
+      ui3CurrentPageId=ui3Pages[0]&&ui3Pages[0].id;
+    if(ui3CurrentWindowId&&!ui3Windows.some(w=>w.id===ui3CurrentWindowId))
+      ui3CurrentWindowId=null;
+    const host=ui3CurrentWindowId
+      ?ui3Windows.find(w=>w.id===ui3CurrentWindowId)
+      :ui3Pages.find(p=>p.id===ui3CurrentPageId);
+    if(host)await loadUi3PageData(host.data||{});
+    sel=null;clearGuiMode();
+    try{persistProject();}catch(_){}
+    ui3RenderPageList();ui3RenderWindowList();ui3UpdateCurrentPageLabel();
+    redraw();draw();paintHead();
+  }
+  function commit(){
+    try{saveHistory();}catch(_){}
+    try{persistProject();}catch(_){}
+    paintHead();draw(); // strip first: canvas height settles, then draw
+  }
+
+  // ---- geometry ----
+  function fitRect(pw,ph,box){
+    const k=Math.min(box.w/Math.max(1,pw),box.h/Math.max(1,ph));
+    const w=pw*k,h=ph*k;
+    return {x:box.x+(box.w-w)/2,y:box.y+(box.h-h)/2,w,h,k};
+  }
+  // fixed164 item 4: window lookup by id, rebuilt only when the
+  // window id sequence changes (objects are shared, so renames
+  // and content edits are seen through the map)
+  let _winMap=null,_winMapKey='';
+  function winMap(){
+    const key=ui3Windows.map(w=>w.id).join('\n');
+    if(!_winMap||key!==_winMapKey){
+      _winMap=new Map(ui3Windows.map(w=>[w.id,w]));
+      _winMapKey=key;
+    }
+    return _winMap;
+  }
+  function shapeRects(arr,fit){
+    // returns [{item,rect,frame}] in card space; scroll members
+    // are shifted to their drawn position and clipped by frame
+    const out=[];
+    const frameOf=new Map();
+    for(const o of arr||[])
+      if(o&&o.scroll&&!o.windowBody&&o.id)
+        for(const mid of o.scroll.members||[])
+          if(!frameOf.has(mid))frameOf.set(mid,o);
+    for(const o of arr||[]){
+      if(!o)continue;
+      let x=Number(o.x)||0,y=Number(o.y)||0;
+      const fr=o.id?frameOf.get(o.id):null;
+      if(fr&&fr!==o){
+        x-=(fr.scroll.dx||0)+(fr.scroll.ox||0);
+        y-=(fr.scroll.dy||0)+(fr.scroll.oy||0);
+      }
+      // judgement rect == drawn frame exactly (fixed162 item 5):
+      // no minimum-size inflation below/right of the frame
+      out.push({item:o,frame:fr&&fr!==o?fr:null,rect:{
+        x:fit.x+x*fit.k,y:fit.y+y*fit.k,
+        w:Math.max(0,(Number(o.w)||0)*fit.k),
+        h:Math.max(0,(Number(o.h)||0)*fit.k)}});
+    }
+    // frame shape reference, so draw/hit never linear-scan for it
+    const byItem=new Map(out.map(s=>[s.item,s]));
+    for(const s of out)if(s.frame)s.frameShape=byItem.get(s.frame)||null;
+    return out;
+  }
+  // Shapes with window-body reveal (fixed163 items 2+3): a body
+  // shape is included only when showBody(body,depth,hostWinId)
+  // says so; when revealInner also says so, the window's inner
+  // parts are appended right after it, mapped into the body rect
+  // (letterboxed like a card fit) and clipped to it, so they are
+  // drawn in place and hit-testable as line sources. hostWinId
+  // names the window whose contents a shape belongs to (null on
+  // a page); depth 0 = page / body-card level.
+  function rectIntersect163(a,b){
+    const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y);
+    const x2=Math.min(a.x+a.w,b.x+b.w),y2=Math.min(a.y+a.h,b.y+b.h);
+    return {x,y,w:Math.max(0,x2-x),h:Math.max(0,y2-y)};
+  }
+  function collectShapes(arr,fit,showBody,revealInner,depth,hostWinId,clipRect,out){
+    const base=shapeRects(arr,fit);
+    for(const s of base){
+      const s2={...s,hostWinId:hostWinId||null,clipRect:clipRect||null};
+      if(s.item.windowBody){
+        if(!showBody(s.item,depth,hostWinId||null))continue;
+        const w=winMap().get(s.item.windowId);
+        const reveal=!!(w&&depth<3
+          &&revealInner(s.item,depth,hostWinId||null));
+        s2.innerShown=reveal;
+        out.push(s2);
+        if(reveal){
+          const cvd=(w.data&&w.data.canvas)||{width:640,height:360};
+          const innerFit=fitRect(cvd.width||640,cvd.height||360,s.rect);
+          let innerClip=s.rect;
+          if(s.frameShape)
+            innerClip=rectIntersect163(s.rect,s.frameShape.rect);
+          if(clipRect)innerClip=rectIntersect163(innerClip,clipRect);
+          collectShapes(winItems(w),innerFit,showBody,revealInner,
+            depth+1,w.id,innerClip,out);
+        }
+      }else out.push(s2);
+    }
+    return out;
+  }
+  function transCards(){
+    const lay=layout().trans,cards=[];
+    ui3Pages.forEach((pg,i)=>{
+      let pos=lay[pg.id];
+      if(!pos){
+        pos={x:24+(i%4)*(CARD_W+36),y:24+Math.floor(i/4)*(CARD_H+44)};
+        lay[pg.id]=pos;
+      }
+      const cvd=(pg.data&&pg.data.canvas)||{width:1280,height:720};
+      const inner={x:pos.x+8,y:pos.y+HEAD_H,w:CARD_W-16,h:CARD_H-HEAD_H-8};
+      const fit=fitRect(cvd.width||1280,cvd.height||720,inner);
+      // fixed163 item 2: bodies hidden until gui動作, then shown
+      // in place (never a movable card). fixed164 item 1: only
+      // bodies LINKED from a gui part in the chain show — on the
+      // page for page-level entries, inside the host window for
+      // nested entries — never every body on the page.
+      const showBody=(body,depth,hostWinId)=>depth===0
+        ?chainLinksOnPage(pg.id,body.windowId)
+        :chainLinksIn(hostWinId,body.windowId);
+      cards.push({kind:'page',key:pg.id,page:pg,
+        rect:{x:pos.x,y:pos.y,w:CARD_W,h:CARD_H},fit,
+        shapes:collectShapes(pageItems(pg),fit,showBody,
+          ()=>true,0,null,null,[])});
+    });
+    return cards;
+  }
+  function winCards(){
+    const pg=ui3Pages.find(p=>p.id===winPageId)||ui3Pages[0];
+    if(!pg)return {pg:null,cards:[]};
+    const layAll=layout().win;
+    if(!layAll[pg.id])layAll[pg.id]={};
+    const lay=layAll[pg.id];
+    const arr=pageItems(pg);
+    const memberIds=new Set();
+    for(const o of arr)
+      if(o&&o.scroll&&!o.windowBody)
+        for(const mid of o.scroll.members||[])memberIds.add(mid);
+    // all parts of the page (scroll members ride their frame card)
+    const guis=arr.filter(o=>o&&!o.windowBody&&!memberIds.has(o.id));
+    const bodyWinIds=[],bodyWinSet=new Set(),wm=winMap();
+    const addBody=id=>{
+      if(id&&!bodyWinSet.has(id)&&wm.has(id)){
+        bodyWinSet.add(id);bodyWinIds.push(id);
+      }
+    };
+    for(const o of arr){
+      if(o.windowBody)addBody(o.windowId);
+      if(o.gui&&!o.windowBody)
+        for(const id of ui3WindowIdsOf(o))addBody(id);
+    }
+    // bodies linked from inside included windows, transitively
+    for(let i=0;i<bodyWinIds.length;i++){
+      const w=wm.get(bodyWinIds[i]);
+      if(!w)continue;
+      for(const o of winItems(w)){
+        if(o.windowBody)addBody(o.windowId);
+        if(o.gui&&!o.windowBody)
+          for(const id of ui3WindowIdsOf(o))addBody(id);
+      }
+    }
+    const byId=new Map(arr.filter(Boolean).map(o=>[o.id,o]));
+    const cards=[];
+    guis.forEach((o,i)=>{
+      const key='gui:'+o.id;
+      let pos=lay[key];
+      if(!pos){
+        pos={x:24+(i%4)*(GUI_W+30),y:24+Math.floor(i/4)*(GUI_H+36)};
+        lay[key]=pos;
+      }
+      const fit=fitRect(Math.max(1,o.w||100),Math.max(1,o.h||60),
+        {x:pos.x+10,y:pos.y+HEAD_H,w:GUI_W-20,h:GUI_H-HEAD_H-10});
+      const shapes=[{item:o,frame:null,rect:fit}];
+      // scroll members ride the frame card (drawn, selectable,
+      // operable in gui動作 mode), clipped to the frame exactly
+      if(o.scroll&&Array.isArray(o.scroll.members))
+        for(const mid of o.scroll.members){
+          const m=byId.get(mid);
+          if(!m||m===o)continue;
+          shapes.push({item:m,frame:o,frameShape:shapes[0],rect:{
+            x:fit.x+(((Number(m.x)||0)-(o.scroll.dx||0)
+              -(o.scroll.ox||0))-(Number(o.x)||0))*fit.k,
+            y:fit.y+(((Number(m.y)||0)-(o.scroll.dy||0)
+              -(o.scroll.oy||0))-(Number(o.y)||0))*fit.k,
+            w:Math.max(0,(Number(m.w)||0)*fit.k),
+            h:Math.max(0,(Number(m.h)||0)*fit.k)}});
+        }
+      cards.push({kind:'gui',key,item:o,page:pg,scale:fit.k,
+        rect:{x:pos.x,y:pos.y,w:GUI_W,h:GUI_H},shapes});
+    });
+    const guiRows=Math.max(1,Math.ceil(guis.length/4));
+    const bodyY=24+guiRows*(GUI_H+36)+16;
+    bodyWinIds.forEach((wid,i)=>{
+      const w=wm.get(wid);
+      if(!w)return;
+      const key='body:'+wid;
+      let pos=lay[key];
+      if(!pos){
+        pos={x:24+(i%4)*(BODY_W+36),
+          y:bodyY+Math.floor(i/4)*(BODY_H+44)};
+        lay[key]=pos;
+      }
+      const cvd=(w.data&&w.data.canvas)||{width:640,height:360};
+      const inner={x:pos.x+8,y:pos.y+HEAD_H,w:BODY_W-16,h:BODY_H-HEAD_H-8};
+      const fit=fitRect(cvd.width||640,cvd.height||360,inner);
+      // nested body box stays (fixed162); its inner parts reveal
+      // by gui動作 inside this window (fixed163 item 3 parity).
+      // fixed164 item 1: reveal is scoped to the bodies linked
+      // from the gui part long-pressed inside the host window.
+      const showBody=(body,depth,hostWinId)=>depth===0
+        ?true
+        :chainLinksIn(hostWinId,body.windowId);
+      const revealInner=(body,depth,hostWinId)=>
+        chainLinksIn(hostWinId,body.windowId);
+      cards.push({kind:'body',key,win:w,page:pg,
+        rect:{x:pos.x,y:pos.y,w:BODY_W,h:BODY_H},fit,
+        shapes:collectShapes(winItems(w),fit,showBody,revealInner,
+          0,wid,null,[])});
+    });
+    return {pg,cards};
+  }
+  function cards(){return tab==='trans'?transCards():winCards().cards;}
+  function toWorld(e){
+    const r=cv.getBoundingClientRect(),v=view[tab];
+    return {x:(e.clientX-r.left-v.x)/v.k,y:(e.clientY-r.top-v.y)/v.k};
+  }
+  function hitShape(cardsArr,p){
+    for(let ci=cardsArr.length-1;ci>=0;ci--){
+      const c=cardsArr[ci];
+      for(let si=c.shapes.length-1;si>=0;si--){
+        const s=c.shapes[si],r=s.rect;
+        if(p.x<r.x||p.x>r.x+r.w||p.y<r.y||p.y>r.y+r.h)continue;
+        if(s.frameShape){
+          const fr=s.frameShape;
+          if(p.x<fr.rect.x||p.x>fr.rect.x+fr.rect.w
+              ||p.y<fr.rect.y||p.y>fr.rect.y+fr.rect.h)continue;
+        }
+        if(s.clipRect&&(p.x<s.clipRect.x||p.x>s.clipRect.x+s.clipRect.w
+            ||p.y<s.clipRect.y||p.y>s.clipRect.y+s.clipRect.h))continue;
+        return {card:c,shape:s};
+      }
+    }
+    return null;
+  }
+  function hitCard(cardsArr,p){
+    for(let ci=cardsArr.length-1;ci>=0;ci--){
+      const c=cardsArr[ci],r=c.rect;
+      if(p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h)return c;
+    }
+    return null;
+  }
+  function findShape(cardsArr,item,cardKey,hostWinId){
+    let fallback=null;
+    for(const c of cardsArr)
+      for(const s of c.shapes){
+        if(s.item!==item)continue;
+        if(!fallback)fallback={card:c,shape:s};
+        if((!cardKey||c.key===cardKey)
+            &&(hostWinId===undefined
+              ||(s.hostWinId||null)===(hostWinId||null)))
+          return {card:c,shape:s};
+      }
+    return fallback;
+  }
+  function selInfo(cardsArr){
+    if(!sel)return null;
+    return findShape(cardsArr,sel.item,sel.cardKey,sel.hostWinId);
+  }
+  // window ids whose bodies are shown in place in the trans tab
+  // (fixed164 item 1: only bodies linked from a chain entry —
+  // page bodies for page entries, nested bodies for entries
+  // inside a shown window; chain order is outer first, so one
+  // pass reaches every level)
+  function shownBodyIds(){
+    if(tab!=='trans'||!guiChain.length)return [];
+    const out=[],seen=new Set();
+    const add=wid=>{
+      if(wid&&!seen.has(wid)){seen.add(wid);out.push(wid);}
+    };
+    for(const en of guiChain){
+      const ids=linkedWinIds(en.item);
+      if(!ids.length)continue;
+      const pg=ui3Pages.find(p=>p.id===en.pageId);
+      if(pg)for(const o of pageItems(pg))
+        if(o.windowBody&&ids.includes(o.windowId))add(o.windowId);
+      if(en.winId){
+        const host=winMap().get(en.winId);
+        if(host)for(const o of winItems(host))
+          if(o.windowBody&&ids.includes(o.windowId))add(o.windowId);
+      }
+    }
+    return out;
+  }
+
+  // ---- drawing ----
+  function partKindLabel(o){
+    // fixed162 item 8: a scroll part is スクロールgui, never
+    // ウィンドウgui, whatever its stored name says
+    if(o.scroll)return 'スクロールgui';
+    if(o.windowBody)return 'ウィンドウ本体';
+    if(o.gui&&o.targetPageId)return '遷移gui';
+    if(o.gui&&ui3WindowIdsOf(o).length)return 'ウィンドウgui';
+    if(o.gui)return 'gui';
+    return 'パーツ';
+  }
+  // fixed164 item 2: text is never squeezed horizontally with
+  // fillText's maxWidth (that compressed glyphs into unreadable
+  // slivers on small parts). Callers scale the font with the
+  // drawn part; this ellipsises to the available width instead.
+  // Results are cached (font+text+width) for item 4.
+  const _ellCache=new Map();
+  function ellipsize(text,maxW){
+    text=String(text);
+    if(maxW<=2)return '';
+    const key=g.font+'|'+Math.round(maxW)+'|'+text;
+    const hit=_ellCache.get(key);
+    if(hit!==undefined)return hit;
+    let out=text;
+    if(g.measureText(text).width>maxW){
+      let lo=0,hi=text.length;
+      while(lo<hi){
+        const mid=(lo+hi+1)>>1;
+        if(g.measureText(text.slice(0,mid)+'…').width<=maxW)lo=mid;
+        else hi=mid-1;
+      }
+      out=lo?text.slice(0,lo)+'…':'';
+    }
+    if(_ellCache.size>4000)_ellCache.clear();
+    _ellCache.set(key,out);
+    return out;
+  }
+  function drawShape(s,card){
+    const o=s.item,r=s.rect;
+    g.save();
+    if(s.frameShape){
+      const fr=s.frameShape;
+      g.beginPath();g.rect(fr.rect.x,fr.rect.y,fr.rect.w,fr.rect.h);g.clip();
+    }
+    if(s.clipRect){
+      g.beginPath();
+      g.rect(s.clipRect.x,s.clipRect.y,s.clipRect.w,s.clipRect.h);
+      g.clip();
+    }
+    if(o.windowBody){
+      // fixed163 item 2: a shown body renders in place; with its
+      // inner parts revealed (innerShown) the box is a light
+      // backdrop and the name shrinks to a top-left pill so the
+      // inner parts stay readable and tappable. Without reveal
+      // (nested box in a ウィンドウ-tab body card) frame + name.
+      const w=winMap().get(o.windowId);
+      const label=s.innerShown?(w?(w.name||'ウィンドウ'):'ウィンドウ')
+        :'ウィンドウ本体'+(w?'：'+(w.name||'ウィンドウ'):'');
+      g.fillStyle=s.innerShown?'#eef3f8':'#3a3f46';
+      g.fillRect(r.x,r.y,r.w,r.h);
+      g.strokeStyle='#8ab6e8';g.setLineDash([5,4]);
+      g.strokeRect(r.x,r.y,r.w,r.h);g.setLineDash([]);
+      if(s.innerShown){
+        // pill label scales down with a small body, ellipsised
+        const fs=Math.min(8,r.h*0.45,r.w*0.35);
+        if(fs>=4){
+          g.font=fs+'px sans-serif';
+          const text=ellipsize(label,r.w-10);
+          if(text){
+            const tw=Math.min(r.w-4,g.measureText(text).width+6);
+            g.fillStyle='rgba(24,38,54,.42)';
+            g.fillRect(r.x+2,r.y+2,Math.max(4,tw),fs+4);
+            g.fillStyle='rgba(230,240,250,.88)';g.textAlign='left';
+            g.textBaseline='middle';
+            g.fillText(text,r.x+5,r.y+2+(fs+4)/2);
+          }
+        }
+      }else{
+        const fs=Math.min(14,r.h*0.32);
+        if(fs>=4){
+          g.fillStyle='#cfe4fb';g.textAlign='center';
+          g.textBaseline='middle';
+          g.font='bold '+fs+'px sans-serif';
+          const text=ellipsize(label,r.w-6);
+          if(text)g.fillText(text,r.x+r.w/2,r.y+r.h/2);
+        }
+      }
+    }else{
+      let fill=o.fill||'#d9d9d9';
+      try{
+        if(o.grad)fill=ui3FillPaint(g,{x:r.x,y:r.y,w:r.w,h:r.h,
+          fill:o.fill,grad:o.grad});
+      }catch(_){}
+      g.fillStyle=fill;
+      if(o.type==='shape'&&o.shape==='circle'){
+        g.beginPath();g.ellipse(r.x+r.w/2,r.y+r.h/2,r.w/2,r.h/2,0,0,7);g.fill();
+      }else if(o.type==='shape'&&o.shape==='tri'){
+        g.beginPath();g.moveTo(r.x+r.w/2,r.y);g.lineTo(r.x+r.w,r.y+r.h);
+        g.lineTo(r.x,r.y+r.h);g.closePath();g.fill();
+      }else g.fillRect(r.x,r.y,r.w,r.h);
+      if(o.scroll){
+        g.strokeStyle='#ff9f43';g.setLineDash([5,4]);g.lineWidth=1.5;
+        g.strokeRect(r.x,r.y,r.w,r.h);g.setLineDash([]);
+        const fs=Math.min(9,r.h*0.4);
+        if(fs>=4){
+          g.fillStyle='#ff9f43';g.font='bold '+fs+'px sans-serif';
+          g.textAlign='left';g.textBaseline='top';
+          const text=ellipsize('スクロール',r.w-6);
+          if(text)g.fillText(text,r.x+3,r.y+2);
+        }
+      }
+      if(o.text){
+        // font scales with the drawn part (its own fontSize at
+        // the card scale when set), capped by the part height;
+        // long text ellipsises instead of being squeezed
+        const scale=o.w?r.w/Math.max(1,o.w):0;
+        let fs=o.fontSize&&scale?Number(o.fontSize)*scale:r.h*0.45;
+        fs=Math.min(16,r.h*0.6,fs);
+        if(fs>=3.5&&r.w>=8){
+          g.save();
+          g.beginPath();g.rect(r.x,r.y,r.w,r.h);g.clip();
+          g.fillStyle=o.textColor||'#222';
+          g.textAlign='center';g.textBaseline='middle';
+          const raw=String(o.text).split('\n')[0];
+          g.font=fs+'px sans-serif';
+          const tw=g.measureText(raw).width,maxW=r.w-4;
+          // shrink the font uniformly to fit the whole text
+          // when that stays readable; otherwise ellipsise at
+          // the part-scaled size. Never squash glyphs.
+          const fitFs=tw>maxW?fs*maxW/Math.max(1,tw):fs;
+          if(fitFs>=4.5){
+            g.font=fitFs+'px sans-serif';
+            g.fillText(raw,r.x+r.w/2,r.y+r.h/2);
+          }else{
+            const text=ellipsize(raw,maxW);
+            if(text)g.fillText(text,r.x+r.w/2,r.y+r.h/2);
+          }
+          g.restore();
+        }
+      }
+      if(o.gui){
+        const br=Math.min(6,r.w/2,r.h/2);
+        if(br>=2.5){
+          const bx=r.x+Math.min(9,r.w/2),by=r.y+Math.min(9,r.h/2);
+          g.fillStyle=o.targetPageId?'#54b8ff':'#57c785';
+          g.beginPath();g.arc(bx,by,br,0,7);g.fill();
+          if(br>=4){
+            g.fillStyle='#10202e';
+            g.font='bold '+(br*1.3)+'px sans-serif';
+            g.textAlign='center';g.textBaseline='middle';
+            g.fillText(o.targetPageId?'遷':'窓',bx,by+0.5);
+          }
+        }
+      }
+    }
+    // selection / gui動作 outlines are drawn after the relation
+    // lines (see draw) so they stay visible on top of cards
+    g.restore();
+  }
+  function line(a,b,color){
+    g.save();g.strokeStyle=color;g.lineWidth=2.5;
+    g.beginPath();g.moveTo(a.x,a.y);
+    const mx=(a.x+b.x)/2;
+    g.bezierCurveTo(mx,a.y,mx,b.y,b.x,b.y);g.stroke();
+    g.fillStyle=color;g.beginPath();g.arc(b.x,b.y,4.5,0,7);g.fill();
+    g.restore();
+  }
+  const center=r=>({x:r.x+r.w/2,y:r.y+r.h/2});
+  // point where the ray centre->t leaves rect r, so a relation
+  // line starts at the source part's frame edge and the part
+  // itself stays fully visible (fixed162 item 4)
+  function edgePoint(r,t){
+    const c=center(r),dx=t.x-c.x,dy=t.y-c.y;
+    if(!dx&&!dy)return c;
+    const s=Math.min(dx?(r.w/2)/Math.abs(dx):Infinity,
+      dy?(r.h/2)/Math.abs(dy):Infinity);
+    return {x:c.x+dx*s,y:c.y+dy*s};
+  }
+  // every drawn relation line, shared by draw() and line-tap
+  // hit testing (fixed162 item 6). kind:'trans'|'win',
+  // targetId = target page id / window id.
+  function relationLines(cs){
+    const out=[],seen=new Set();
+    const add=(kind,item,targetId,srcRect,tgtCard,color)=>{
+      const key=(item.id||'')+'|'+kind+'|'+targetId;
+      if(seen.has(key))return;
+      seen.add(key);
+      const b={x:tgtCard.rect.x,y:center(tgtCard.rect).y};
+      out.push({kind,item,targetId,color,b,a:edgePoint(srcRect,b)});
+    };
+    if(tab==='trans'){
+      const byPage=new Map(cs.filter(c=>c.kind==='page')
+        .map(c=>[c.page.id,c]));
+      for(const c of cs)for(const s of c.shapes){
+        const o=s.item;
+        if(!o.gui||o.windowBody)continue;
+        if(o.targetPageId&&byPage.has(o.targetPageId)
+            &&(!c.page||o.targetPageId!==c.page.id))
+          add('trans',o,o.targetPageId,s.rect,
+            byPage.get(o.targetPageId),'#54b8ff');
+        // window relations live in the ウィンドウ tab; bodies in
+        // the trans tab are in place, not cards (fixed163 item 2)
+      }
+    }else{
+      const byWin=new Map(cs.filter(c=>c.kind==='body')
+        .map(c=>[c.win.id,c]));
+      for(const c of cs)for(const s of c.shapes){
+        const o=s.item;
+        if(!o.gui||o.windowBody)continue;
+        for(const wid of ui3WindowIdsOf(o)){
+          const t=byWin.get(wid);
+          if(t&&!(c.kind==='body'&&c.win.id===wid)
+              &&s.hostWinId!==wid)
+            add('win',o,wid,s.rect,t,'#57c785');
+        }
+      }
+    }
+    return out;
+  }
+  function distToSeg(p,a,b){
+    const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
+    let t=L2?((p.x-a.x)*dx+(p.y-a.y)*dy)/L2:0;
+    t=Math.max(0,Math.min(1,t));
+    return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));
+  }
+  function hitLine(cs,p){
+    // ~12 screen px tolerance, independent of zoom
+    const tol=12/Math.max(0.05,view[tab].k);
+    let best=null,bestD=tol;
+    for(const ln of relationLines(cs)){
+      // bezier stays inside the endpoint bbox: cheap reject
+      if(p.x<Math.min(ln.a.x,ln.b.x)-tol
+          ||p.x>Math.max(ln.a.x,ln.b.x)+tol
+          ||p.y<Math.min(ln.a.y,ln.b.y)-tol
+          ||p.y>Math.max(ln.a.y,ln.b.y)+tol)continue;
+      const mx=(ln.a.x+ln.b.x)/2;
+      let prev=ln.a;
+      for(let i=1;i<=32;i++){
+        const t=i/32,u=1-t;
+        const pt={
+          x:u*u*u*ln.a.x+3*u*u*t*mx+3*u*t*t*mx+t*t*t*ln.b.x,
+          y:u*u*u*ln.a.y+3*u*u*t*ln.a.y+3*u*t*t*ln.b.y+t*t*t*ln.b.y};
+        const d=distToSeg(p,prev,pt);
+        if(d<bestD){bestD=d;best=ln;}
+        prev=pt;
+      }
+    }
+    return best;
+  }
+  // ---- fixed164 item 4: render caches ----
+  // Card contents and the relation-line layer are rasterised
+  // once into offscreen canvases and blitted on later draws
+  // (pan, card drag, selection, gui動作 highlight), keyed by a
+  // content hash so any edit re-renders exactly the affected
+  // card. Scale is quantised to sqrt(2) steps so pinch zoom
+  // re-renders only when crossing a step (quarter-octave).
+  const _cardCache=new Map(); // kind:key -> {hash,scale,canvas,px}
+  let _cardCachePx=0;
+  const CARD_CACHE_PX_MAX=24e6; // ~96MB RGBA worst case
+  let _lineCache=null; // {hash,scale,x,y,w,h,canvas}
+  function _mix(h,v){
+    if(typeof v==='number'){
+      h^=(v*8|0)+0x9e37;h=Math.imul(h,2654435761);
+    }else if(v!=null){
+      const str=String(v);
+      for(let i=0;i<str.length;i++){
+        h^=str.charCodeAt(i);h=Math.imul(h,2654435761);
+      }
+    }
+    return h>>>0;
+  }
+  function _rectHash(h,r,ox,oy){
+    h=_mix(h,r.x-ox);h=_mix(h,r.y-oy);
+    h=_mix(h,r.w);h=_mix(h,r.h);
+    return h;
+  }
+  // fixed165 item 2: outline identity per card+shape, so the
+  // outline can be drawn at the part's z-layer in renderCard
+  function isSelShape(c,s){
+    return !!(sel&&sel.item&&!sel.item.windowBody
+      &&sel.cardKey===c.key&&s.item===sel.item
+      &&(s.hostWinId||null)===(sel.hostWinId||null));
+  }
+  function isGuiShape(c,s){
+    return !!(guiMode&&guiMode.cardKey===c.key
+      &&s.item===guiMode.item
+      &&(s.hostWinId||null)===(guiMode.winId||null));
+  }
+  function cardHash(c,title,linked){
+    let h=2166136261;
+    h=_mix(h,c.kind);h=_mix(h,title);h=_mix(h,linked?1:0);
+    h=_mix(h,c.rect.w);h=_mix(h,c.rect.h);
+    if(c.fit)h=_rectHash(h,c.fit,c.rect.x,c.rect.y);
+    const wm=winMap();
+    for(const s of c.shapes){
+      const o=s.item;
+      h=_rectHash(h,s.rect,c.rect.x,c.rect.y);
+      if(s.frameShape)h=_rectHash(h,s.frameShape.rect,c.rect.x,c.rect.y);
+      if(s.clipRect)h=_rectHash(h,s.clipRect,c.rect.x,c.rect.y);
+      h=_mix(h,s.innerShown?1:0);h=_mix(h,s.hostWinId||'');
+      h=_mix(h,isSelShape(c,s)?1:0);h=_mix(h,isGuiShape(c,s)?1:0);
+      h=_mix(h,o.id||'');h=_mix(h,o.type||'');h=_mix(h,o.shape||'');
+      h=_mix(h,o.name||'');h=_mix(h,o.text||'');
+      h=_mix(h,o.fill||'');h=_mix(h,o.textColor||'');
+      h=_mix(h,Number(o.fontSize)||0);
+      h=_mix(h,o.gui?1:0);h=_mix(h,o.targetPageId||'');
+      h=_mix(h,linkedWinIds(o).join(','));
+      h=_mix(h,o.windowBody?1:0);h=_mix(h,o.windowId||'');
+      if(o.windowBody){
+        const w=wm.get(o.windowId);
+        h=_mix(h,w?w.name||'':'');
+      }
+      if(o.grad)try{h=_mix(h,JSON.stringify(o.grad));}catch(_){}
+      if(o.scroll){
+        h=_mix(h,o.scroll.ox||0);h=_mix(h,o.scroll.oy||0);
+        h=_mix(h,o.scroll.dx||0);h=_mix(h,o.scroll.dy||0);
+        h=_mix(h,(o.scroll.members||[]).join(','));
+      }
+    }
+    return h>>>0;
+  }
+  function cacheScale(dpr,k){
+    const s=Math.max(0.05,dpr*k);
+    return Math.pow(2,Math.round(Math.log2(s)*4)/4);
+  }
+  function renderCard(c,title,linked,scale){
+    const key=c.kind+':'+c.key;
+    const hash=cardHash(c,title,linked);
+    let ent=_cardCache.get(key);
+    if(ent&&ent.hash===hash&&ent.scale===scale){
+      // refresh LRU order
+      _cardCache.delete(key);_cardCache.set(key,ent);
+      return ent.canvas;
+    }
+    const rct=c.rect;
+    const off=ent?ent.canvas:document.createElement('canvas');
+    const pw=Math.max(1,Math.ceil(rct.w*scale));
+    const ph=Math.max(1,Math.ceil(rct.h*scale));
+    if(off.width!==pw)off.width=pw;
+    if(off.height!==ph)off.height=ph;
+    const og=off.getContext('2d');
+    if(!og)return null;
+    const mainG=g;g=og;
+    try{
+      g.setTransform(scale,0,0,scale,-rct.x*scale,-rct.y*scale);
+      g.clearRect(rct.x,rct.y,rct.w,rct.h);
+      g.fillStyle=c.kind==='gui'?'#2e3138':'#2b2b2e';
+      g.strokeStyle='#6a6a6e';g.lineWidth=1.5;
+      g.beginPath();
+      if(g.roundRect)g.roundRect(rct.x,rct.y,rct.w,rct.h,10);
+      else g.rect(rct.x,rct.y,rct.w,rct.h);
+      g.fill();g.stroke();
+      g.fillStyle='#eee';g.font='bold 15px sans-serif';
+      g.textAlign='left';g.textBaseline='middle';
+      const t=ellipsize(title,rct.w-90);
+      if(t)g.fillText(t,rct.x+12,rct.y+HEAD_H/2);
+      if(linked){
+        g.fillStyle='#57c785';g.font='12px sans-serif';
+        g.textAlign='right';
+        g.fillText('リンク済み',rct.x+rct.w-10,rct.y+HEAD_H/2);
+      }
+      const drawShapesZ=()=>{
+        for(const s of c.shapes){
+          drawShape(s,c);
+          // fixed165 item 2: outline right after its part, so
+          // higher-layer parts drawn later cover it
+          if(isGuiShape(c,s)){
+            g.save();g.strokeStyle='#2ee6a8';g.lineWidth=3.5;
+            g.strokeRect(s.rect.x-5,s.rect.y-5,
+              s.rect.w+10,s.rect.h+10);g.restore();
+          }
+          if(isSelShape(c,s)){
+            g.save();g.strokeStyle='#ffb02e';g.lineWidth=3;
+            g.strokeRect(s.rect.x-2,s.rect.y-2,
+              s.rect.w+4,s.rect.h+4);g.restore();
+          }
+        }
+      };
+      if(c.fit){
+        g.fillStyle='#fff';
+        g.fillRect(c.fit.x,c.fit.y,c.fit.w,c.fit.h);
+        g.save();g.beginPath();
+        g.rect(c.fit.x,c.fit.y,c.fit.w,c.fit.h);g.clip();
+        drawShapesZ();
+        g.restore();
+      }else drawShapesZ();
+    }finally{g=mainG;}
+    const old=_cardCache.get(key);
+    if(old)_cardCachePx-=old.px;
+    ent={hash,scale,canvas:off,px:pw*ph};
+    _cardCachePx+=ent.px;
+    _cardCache.delete(key);_cardCache.set(key,ent);
+    // pixel budget, not entry count: a ウィンドウ tab can hold
+    // 150+ tiny part cards, and an entry cap below the visible
+    // count thrashes (every draw re-renders the evicted cards)
+    while(_cardCachePx>CARD_CACHE_PX_MAX&&_cardCache.size>1){
+      const k0=_cardCache.keys().next().value;
+      _cardCachePx-=_cardCache.get(k0).px;
+      _cardCache.delete(k0);
+    }
+    return off;
+  }
+  function drawLinesCached(lines,scale,vis){
+    if(!lines.length)return;
+    let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9,h=2166136261;
+    for(const ln of lines){
+      x1=Math.min(x1,ln.a.x,ln.b.x);x2=Math.max(x2,ln.a.x,ln.b.x);
+      y1=Math.min(y1,ln.a.y,ln.b.y);y2=Math.max(y2,ln.a.y,ln.b.y);
+      h=_mix(h,ln.a.x);h=_mix(h,ln.a.y);
+      h=_mix(h,ln.b.x);h=_mix(h,ln.b.y);h=_mix(h,ln.color);
+    }
+    const pad=8;
+    x1-=pad;y1-=pad;x2+=pad;y2+=pad;
+    const w=x2-x1,hh=y2-y1;
+    // huge spread (cards dragged far apart): draw directly with
+    // viewport culling instead of allocating a giant layer
+    if(w*scale>4096||hh*scale>4096||w*hh*scale*scale>16e6){
+      for(const ln of lines){
+        if(Math.max(ln.a.x,ln.b.x)<vis.x
+            ||Math.min(ln.a.x,ln.b.x)>vis.x+vis.w
+            ||Math.max(ln.a.y,ln.b.y)<vis.y
+            ||Math.min(ln.a.y,ln.b.y)>vis.y+vis.h)continue;
+        line(ln.a,ln.b,ln.color);
+      }
+      return;
+    }
+    if(x2<vis.x||x1>vis.x+vis.w||y2<vis.y||y1>vis.y+vis.h)return;
+    if(!_lineCache||_lineCache.hash!==h||_lineCache.scale!==scale){
+      const off=_lineCache?_lineCache.canvas
+        :document.createElement('canvas');
+      const pw=Math.max(1,Math.ceil(w*scale));
+      const ph=Math.max(1,Math.ceil(hh*scale));
+      if(off.width!==pw)off.width=pw;
+      if(off.height!==ph)off.height=ph;
+      const og=off.getContext('2d');
+      if(!og){for(const ln of lines)line(ln.a,ln.b,ln.color);return;}
+      const mainG=g;g=og;
+      try{
+        g.setTransform(scale,0,0,scale,-x1*scale,-y1*scale);
+        g.clearRect(x1,y1,w,hh);
+        for(const ln of lines)line(ln.a,ln.b,ln.color);
+      }finally{g=mainG;}
+      _lineCache={hash:h,scale,x:x1,y:y1,w,h:hh,canvas:off};
+    }
+    g.drawImage(_lineCache.canvas,_lineCache.x,_lineCache.y,
+      _lineCache.w,_lineCache.h);
+  }
+  // リンク済み marks in ONE scan per draw (was: full project
+  // scan per card)
+  function linkedSets(){
+    const pages=new Set(),wins=new Set();
+    const scan=(arr,selfPageId,selfWinId)=>{
+      for(const o of arr||[]){
+        if(!o||!o.gui||o.windowBody)continue;
+        if(o.targetPageId&&o.targetPageId!==selfPageId)
+          pages.add(o.targetPageId);
+        for(const wid of linkedWinIds(o))
+          if(wid!==selfWinId)wins.add(wid);
+      }
+    };
+    for(const pg of ui3Pages)scan(pageItems(pg),pg.id,null);
+    for(const w of ui3Windows)scan(winItems(w),null,w.id);
+    return {pages,wins};
+  }
+  function draw(){
+    if(!ov||!cv)return;
+    const r=cv.getBoundingClientRect();
+    const dpr=window.devicePixelRatio||1;
+    // fixed162 items 2+5: resize the backing store when EITHER
+    // axis changes (the ページ一覧 strip showing/hiding changes
+    // only the height). The old width-only check left a taller
+    // backing store whose bottom band was never cleared, so
+    // cards trailed copies into the strip area and the squashed
+    // rendering no longer matched hit judgement.
+    const bw=Math.max(1,Math.round(r.width*dpr));
+    const bh=Math.max(1,Math.round(r.height*dpr));
+    if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}
+    g.setTransform(1,0,0,1,0,0);
+    g.fillStyle='#202124';g.fillRect(0,0,cv.width,cv.height);
+    g.setTransform(dpr,0,0,dpr,0,0);
+    const v=view[tab];
+    g.translate(v.x,v.y);g.scale(v.k,v.k);
+    // visible world rect for culling (fixed164 item 4)
+    const vis={x:-v.x/v.k,y:-v.y/v.k,
+      w:r.width/v.k,h:r.height/v.k};
+    const cs=cards();
+    const linked=linkedSets();
+    const scale=cacheScale(dpr,v.k);
+    for(const c of cs){
+      const rct=c.rect;
+      if(rct.x+rct.w<vis.x||rct.x>vis.x+vis.w
+          ||rct.y+rct.h<vis.y||rct.y>vis.y+vis.h)continue;
+      let title='';
+      if(c.kind==='page')title=c.page.name||'ページ';
+      else if(c.kind==='body')
+        title='ウィンドウ：'+(c.win.name||'ウィンドウ');
+      else{
+        const lb=partKindLabel(c.item);
+        const nm=c.item.name||c.item.text||'';
+        title=nm&&nm!==lb?lb+'：'+nm:lb;
+      }
+      const isLinked=c.kind==='page'?linked.pages.has(c.page.id)
+        :c.kind==='body'?linked.wins.has(c.win.id):false;
+      const img=renderCard(c,title,isLinked,scale);
+      if(img)g.drawImage(img,rct.x,rct.y,rct.w,rct.h);
+    }
+    // fixed162 item 4: relation lines ON TOP of the cards
+    drawLinesCached(relationLines(cs),scale,vis);
+    if(drag&&drag.mode==='line'&&drag.from&&drag.cur)
+      line(drag.from,drag.cur,'#ffb02e');
+    // part outlines are drawn at the part's z-layer inside
+    // renderCard (fixed165 item 2); only the body-card outline
+    // (card level) and the gui動作 chip stay on top here
+    if(sel&&sel.item&&sel.item.windowBody&&sel.cardKey){
+      // fixed164 item 5: selected body card (target side)
+      const bc=cs.find(c=>c.key===sel.cardKey&&c.kind==='body');
+      if(bc){
+        g.save();g.strokeStyle='#ffb02e';g.lineWidth=3;
+        g.strokeRect(bc.rect.x-2,bc.rect.y-2,
+          bc.rect.w+4,bc.rect.h+4);g.restore();
+      }
+    }
+    if(guiMode){
+      // fixed162 item 8: edge highlight while gui動作 is active
+      const gf=findShape(cs,guiMode.item,guiMode.cardKey,guiMode.winId);
+      const gr=gf?gf.shape.rect:null;
+      if(gr){
+        g.save();
+        g.font='bold 12px sans-serif';
+        const label='gui動作中（外側タップで終了）';
+        const tw=g.measureText(label).width+12;
+        const lx=gr.x-5,ly=Math.max(gr.y-5-22,gr.y-27);
+        g.fillStyle='#0d3b2c';
+        g.fillRect(lx,ly,tw,20);
+        g.fillStyle='#2ee6a8';g.textAlign='left';g.textBaseline='middle';
+        g.fillText(label,lx+6,ly+10);
+        g.restore();
+      }
+    }
+  }
+
+  // ---- dialogs ----
+  function dialog(title,buttons){
+    const wrap=document.createElement('div');
+    wrap.style.cssText='position:fixed;inset:0;z-index:1000005;background:#000a;'
+      +'display:flex;align-items:center;justify-content:center;padding:14px';
+    const panel=document.createElement('div');
+    panel.style.cssText='width:min(440px,100%);max-height:82dvh;overflow:auto;'
+      +'background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:12px;'
+      +'padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+    const h=document.createElement('strong');h.textContent=title;
+    panel.appendChild(h);
+    for(const b of buttons){
+      const btn=document.createElement('button');btn.type='button';
+      btn.textContent=b.label;
+      btn.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;'
+        +'padding:8px;border-radius:8px;font-size:15px';
+      if(b.thumb){
+        b.thumb.style.cssText='flex:0 0 auto;width:96px;height:54px;'
+          +'border-radius:6px;background:#fff;pointer-events:none';
+        btn.prepend(b.thumb);
+      }
+      btn.onclick=()=>{wrap.remove();if(b.fn)b.fn();};
+      panel.appendChild(btn);
+    }
+    wrap.addEventListener('pointerdown',e=>{
+      if(e.target===wrap)wrap.remove();
+    });
+    wrap.appendChild(panel);document.body.appendChild(wrap);
+    // fixed165 item 1: the tap that opened this dialog (on
+    // pointerup) still delivers a synthesized click at the
+    // finger position; without this guard it presses whichever
+    // dialog button is under the finger and the dialog vanishes
+    // before it is seen (touch only — mouse clicks retarget to
+    // the canvas). Ignore input briefly after opening.
+    wrap.style.pointerEvents='none';
+    setTimeout(()=>{wrap.style.pointerEvents='';},300);
+    return wrap;
+  }
+  // fixed162 item 6: tapping a connected line opens this confirm
+  // dialog for THAT line only (only={kind,targetId}); long-press
+  // disconnect is abolished (long-press is gui動作, item 8).
+  function disconnectDialog(item,only){
+    const btns=[];
+    if(item.targetPageId&&(!only||only.kind==='trans')){
+      const pg=ui3Pages.find(p=>p.id===item.targetPageId);
+      btns.push({label:'遷移先「'+(pg?pg.name:'?')+'」を切り離す',fn:()=>{
+        pushUndo();
+        delete item.targetPageId;item.gui=false;
+        commit();
+      }});
+    }
+    for(const wid of ui3WindowIdsOf(item)){
+      // only={kind} (no targetId) = every connection of that
+      // kind, used by the part-tap disconnect (fixed164 item 5)
+      if(only&&(only.kind!=='win'
+          ||(only.targetId&&only.targetId!==wid)))continue;
+      const w=winMap().get(wid);
+      btns.push({label:'ウィンドウ「'+(w?w.name:'?')+'」を切り離す',fn:()=>{
+        pushUndo();
+        ui3SetWindowIds(item,ui3WindowIdsOf(item).filter(id=>id!==wid));
+        commit();
+      }});
+    }
+    if(!btns.length)return;
+    btns.push({label:'キャンセル',fn:null});
+    dialog('切り離しますか？',btns);
+  }
+  // fixed164 item 5 (target side): connections INTO a window,
+  // for tapping its body card / nested body box in the
+  // ウィンドウ tab. Sources inside the window itself are not
+  // drawn as lines, so they are not listed either.
+  function incomingSources(wid){
+    const out=[];
+    const scan=(arr,place,selfWinId)=>{
+      for(const o of arr||[]){
+        if(!o||!o.gui||o.windowBody)continue;
+        if(selfWinId===wid)continue;
+        if(linkedWinIds(o).includes(wid))out.push({item:o,place});
+      }
+    };
+    for(const pg of ui3Pages)scan(pageItems(pg),pg.name||'ページ',null);
+    for(const w of ui3Windows)
+      scan(winItems(w),'ウィンドウ：'+(w.name||'ウィンドウ'),w.id);
+    return out;
+  }
+  function incomingDisconnectDialog(wid){
+    const srcs=incomingSources(wid);
+    if(!srcs.length)return false;
+    const w=winMap().get(wid);
+    const btns=srcs.map(({item,place})=>({
+      label:'「'+(item.name||item.text||'パーツ')+'」（'+place
+        +'）との接続を切り離す',
+      fn:()=>{
+        pushUndo();
+        ui3SetWindowIds(item,
+          ui3WindowIdsOf(item).filter(id=>id!==wid));
+        commit();
+      }}));
+    btns.push({label:'キャンセル',fn:null});
+    dialog('ウィンドウ「'+(w?w.name:'?')+'」を切り離しますか？',btns);
+    return true;
+  }
+  // connections a part-tap disconnect would offer in this tab
+  function partTapDisconnect(item){
+    if(!item||item.windowBody)return false;
+    if(tab==='trans'){
+      if(!item.targetPageId)return false;
+      disconnectDialog(item,{kind:'trans'});
+      return true;
+    }
+    if(!linkedWinIds(item).length)return false;
+    disconnectDialog(item,{kind:'win'});
+    return true;
+  }
+  function displaySettingDialog(wid,hostPage){
+    const w=ui3Windows.find(x=>x.id===wid);
+    if(!w)return;
+    const btns=[{
+      label:'ページ内に表示'+(hostPage?'（'+hostPage.name+'）':''),
+      thumb:hostPage?ui3ThumbCanvas(hostPage.data):null,
+      fn:()=>{
+        if(hostPage){
+          pushUndo();
+          // move body: remove from other hosts, ensure on page
+          removeBodies(wid);
+          ui3EnsureWindowBodyOnPage(wid,hostPage);
+          commit();
+        }
+      }}];
+    for(const other of ui3Windows){
+      if(other.id===wid)continue;
+      btns.push({
+        label:'ウィンドウ「'+(other.name||'ウィンドウ')+'」の内部に表示',
+        thumb:ui3ThumbCanvas(other.data),
+        fn:()=>{
+          pushUndo();
+          removeBodies(wid);
+          const arr=winItems(other);
+          const cvd=(other.data&&other.data.canvas)||{width:640,height:360};
+          const body=bodyTemplate(wid,cvd);
+          arr.push(body);
+          if(ui3CurrentWindowId===other.id)redraw();
+          commit();
+        }});
+    }
+    btns.push({label:'そのまま（表示場所を変えない）',fn:null});
+    dialog('ウィンドウ表示設定：'+(w.name||'ウィンドウ'),btns);
+  }
+  function bodyTemplate(wid,hostCanvas){
+    const w=ui3Windows.find(x=>x.id===wid);
+    let body=null;
+    const found=ui3FindWindowBody(wid);
+    if(w&&w._bodyTemplate)body=JSON.parse(JSON.stringify(w._bodyTemplate));
+    else if(found&&found.item)body=JSON.parse(JSON.stringify(found.item));
+    if(!body){
+      const wcv=(w&&w.data&&w.data.canvas)||{width:640,height:360};
+      const bw=Math.min(400,hostCanvas.width*0.6);
+      const bh=bw*(wcv.height||360)/Math.max(1,wcv.width||640);
+      body={type:'rect',w:Math.round(bw),h:Math.round(bh),fill:'#888888',
+        dashPx:2,dashType:'solid'};
+    }
+    delete body.id;
+    body.id=ui3NewId('it');
+    body.x=Math.max(0,Math.round((hostCanvas.width-(body.w||400))/2));
+    body.y=Math.max(0,Math.round((hostCanvas.height-(body.h||300))/2));
+    body.windowBody=true;body.windowId=wid;body.gui=false;
+    return body;
+  }
+  function removeBodies(wid){
+    try{ui3SavePageSnapshot();}catch(_){}
+    const clean=arr=>{
+      for(let i=arr.length-1;i>=0;i--)
+        if(arr[i].windowBody&&arr[i].windowId===wid)arr.splice(i,1);
+    };
+    for(const pg of ui3Pages)
+      if(pg.data&&Array.isArray(pg.data.items))clean(pg.data.items);
+    for(const w of ui3Windows)
+      if(w.data&&Array.isArray(w.data.items))clean(w.data.items);
+    clean(items);
+  }
+
+  // ---- connect actions ----
+  function connectTransition(item,fromPageId,targetPage){
+    if(targetPage.id===fromPageId)return false; // self forbidden
+    pushUndo();
+    item.gui=true;item.targetPageId=targetPage.id;
+    delete item.windowId;delete item.windowIds;delete item.windowGui;
+    commit();
+    return true;
+  }
+  function connectWindow(item,wid,hostPage,fromWinId){
+    if(fromWinId&&fromWinId===wid)return false; // self forbidden
+    pushUndo();
+    ui3MultiLinkAdd161=true;
+    try{ui3LinkWindowTrigger(item,wid,null);}
+    finally{ui3MultiLinkAdd161=false;}
+    commit();
+    displaySettingDialog(wid,hostPage);
+    return true;
+  }
+
+  // ---- header / open / close ----
+  let headEls=null;
+  function paintHead(){
+    if(!headEls)return;
+    headEls.undo.disabled=!undoStack.length;
+    headEls.redo.disabled=!redoStack.length;
+    headEls.trans.style.background=tab==='trans'?'#2a5a8a':'#38383c';
+    headEls.win.style.background=tab==='win'?'#2a5a8a':'#38383c';
+    headEls.pageStrip.style.display=tab==='win'?'flex':'none';
+    if(tab==='win')paintPageStrip();
+    if(headEls.guiChip){
+      headEls.guiChip.style.display=guiMode?'':'none';
+      headEls.guiChip.textContent=guiMode
+        ?'gui動作中：'+partKindLabel(guiMode.item):'';
+    }
+    if(ov){
+      ov.dataset.tab=tab;
+      ov.dataset.guiMode=guiMode?(guiMode.item.id||'1'):'';
+      ov.dataset.expanded=shownBodyIds().join(',');
+    }
+  }
+  function setTab(t){
+    tab=t;sel=null;clearGuiMode();drag=null;
+    // strip visibility first so the canvas height (and therefore
+    // fitView + hit judgement) is final before measuring/drawing
+    paintHead();fitView();draw();
+  }
+  function paintPageStrip(){
+    const strip=headEls.pageStrip;
+    strip.innerHTML='';
+    const label=document.createElement('span');
+    label.textContent='ページ一覧';
+    label.style.cssText='flex:none;font-size:13px;color:#ccc;align-self:center';
+    strip.appendChild(label);
+    for(const pg of ui3Pages){
+      const b=document.createElement('button');b.type='button';
+      b.setAttribute('data-ui3-tsu-page',pg.id);
+      b.style.cssText='flex:none;display:flex;flex-direction:column;'
+        +'align-items:center;gap:2px;padding:4px;border-radius:8px;'
+        +'background:'+(pg.id===winPageId?'#2a5a8a':'#38383c')
+        +';color:#eee;border:1px solid #5a5a5e';
+      const th=ui3ThumbCanvas(pg.data);
+      th.style.cssText='width:84px;height:48px;border-radius:4px;'
+        +'background:#fff;pointer-events:none';
+      const nm=document.createElement('span');
+      nm.textContent=pg.name||'ページ';nm.style.fontSize='12px';
+      b.append(th,nm);
+      b.onclick=()=>{winPageId=pg.id;sel=null;clearGuiMode();
+        paintHead();fitView();draw();};
+      strip.appendChild(b);
+    }
+  }
+  function fitView(){
+    if(!cv)return;
+    const r=cv.getBoundingClientRect();
+    const cs=cards();
+    if(!cs.length){view[tab]={x:0,y:0,k:1};return;}
+    let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+    for(const c of cs){
+      x1=Math.min(x1,c.rect.x);y1=Math.min(y1,c.rect.y);
+      x2=Math.max(x2,c.rect.x+c.rect.w);y2=Math.max(y2,c.rect.y+c.rect.h);
+    }
+    const k=Math.max(0.1,Math.min(1.2,
+      Math.min(r.width/Math.max(1,x2-x1+40),r.height/Math.max(1,y2-y1+40))));
+    view[tab]={k,x:(r.width-(x2-x1)*k)/2-x1*k,
+      y:(r.height-(y2-y1)*k)/2-y1*k};
+  }
+  function open(){
+    if(ov)return;
+    try{ui3SavePageSnapshot();}catch(_){}
+    ensureIds();
+    if(!winPageId||!ui3Pages.some(p=>p.id===winPageId))
+      winPageId=ui3CurrentPageId||(ui3Pages[0]&&ui3Pages[0].id);
+    ov=document.createElement('div');
+    ov.id='ui3TsunagariOverlay';
+    ov.style.cssText='position:fixed;inset:0;z-index:999995;background:#202124;'
+      +'display:flex;flex-direction:column;color:#eee;font-family:sans-serif';
+    const head=document.createElement('div');
+    head.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;'
+      +'flex:none;background:#2b2b2e;border-bottom:1px solid #555';
+    const mkBtn=(label,id)=>{
+      const b=document.createElement('button');b.type='button';
+      b.textContent=label;if(id)b.id=id;
+      b.style.cssText='padding:9px 14px;border-radius:8px;font-size:15px;'
+        +'background:#38383c;color:#eee;border:1px solid #5a5a5e';
+      return b;
+    };
+    const back=mkBtn('戻る','ui3TsunagariBack');
+    back.onclick=close;
+    const undo=mkBtn('←','ui3TsunagariUndo');
+    const redo=mkBtn('→','ui3TsunagariRedo');
+    undo.onclick=async()=>{
+      if(!undoStack.length)return;
+      redoStack.push(snapshot());
+      await restoreSnap(undoStack.pop());
+    };
+    redo.onclick=async()=>{
+      if(!redoStack.length)return;
+      undoStack.push(snapshot());
+      await restoreSnap(redoStack.pop());
+    };
+    const trans=mkBtn('遷移','ui3TsunagariTabTrans');
+    const win=mkBtn('ウィンドウ','ui3TsunagariTabWin');
+    trans.style.flex='1';win.style.flex='1';
+    trans.onclick=()=>setTab('trans');
+    win.onclick=()=>setTab('win');
+    const guiChip=document.createElement('span');
+    guiChip.id='ui3TsunagariGuiMode';
+    guiChip.style.cssText='display:none;flex:none;padding:6px 10px;'
+      +'border-radius:999px;background:#0d3b2c;color:#2ee6a8;'
+      +'border:1px solid #2ee6a8;font-size:13px;font-weight:bold';
+    head.append(back,undo,redo,trans,win,guiChip);
+    // fixed162 item 2: ページ一覧 lives in a fixed-height strip
+    // at the BOTTOM (ウィンドウ tab), outside the canvas, so
+    // cards can never paint into it
+    const pageStrip=document.createElement('div');
+    pageStrip.id='ui3TsunagariPageStrip';
+    pageStrip.style.cssText='display:none;gap:6px;padding:6px 8px;'
+      +'overflow-x:auto;overflow-y:hidden;flex:none;height:88px;'
+      +'box-sizing:border-box;background:#26262b;'
+      +'border-top:1px solid #555';
+    cv=document.createElement('canvas');
+    cv.id='ui3TsunagariCanvas';
+    cv.style.cssText='flex:1;min-height:0;width:100%;touch-action:none;'
+      +'display:block;user-select:none;-webkit-user-select:none;'
+      +'-webkit-touch-callout:none';
+    ov.append(head,cv,pageStrip);
+    document.body.appendChild(ov);
+    g=cv.getContext('2d');
+    headEls={undo,redo,trans,win,pageStrip,guiChip};
+    sel=null;clearGuiMode();drag=null;
+    bindPointer();
+    window.addEventListener('resize',onResize);
+    paintHead();fitView();draw();
+  }
+  function onResize(){draw();}
+  function close(){
+    if(!ov)return;
+    window.removeEventListener('resize',onResize);
+    if(longTimer){clearTimeout(longTimer);longTimer=null;}
+    ov.remove();ov=null;cv=null;g=null;headEls=null;
+    sel=null;drag=null;clearGuiMode();
+    pointers.clear();
+    try{ui3SavePageSnapshot();persistProject();}catch(_){}
+    redraw();
+  }
+
+  // ---- pointer handling ----
+  const inRect=(p,r)=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h;
+  function shapeRectOf(cs,item,cardKey,hostWinId){
+    return findShape(cs,item,cardKey,hostWinId);
+  }
+  function tapAt(p,hit,card,cs){
+    if(!hit){
+      // fixed162 item 6: tap a connected line = disconnect
+      // (confirm dialog). A part under the line wins over the
+      // line: judgement equals the part frame (item 5).
+      const ln=hitLine(cs,p);
+      if(ln){disconnectDialog(ln.item,ln);return;}
+      // fixed164 item 5 (target side): tap a body card's
+      // background/header selects the body; tapping the
+      // already-selected body card opens the incoming
+      // disconnect dialog. Page cards are never hijacked.
+      if(tab==='win'&&card&&card.kind==='body'){
+        const already=sel&&sel.item&&sel.item.windowBody
+          &&sel.item.windowId===card.win.id
+          &&sel.cardKey===card.key;
+        if(already&&incomingDisconnectDialog(card.win.id))return;
+        sel={item:{windowBody:true,windowId:card.win.id,
+            id:'body:'+card.win.id},
+          cardKey:card.key,hostWinId:null};
+        paintHead();draw();return;
+      }
+      sel=null;paintHead();draw();return;
+    }
+    const item=hit.shape.item;
+    // fixed164 item 5: tapping the ALREADY-selected connected
+    // part again opens the disconnect dialog (same dialog as a
+    // line tap). First tap only selects, so select-then-slide
+    // overwrite is untouched: a slide still draws the line, a
+    // plain re-tap disconnects. Target side: a nested body box
+    // re-tap lists its incoming connections (ウィンドウ tab).
+    const already=sel&&sel.item===item
+      &&sel.cardKey===hit.card.key
+      &&(sel.hostWinId||null)===(hit.shape.hostWinId||null);
+    if(already&&!guiMode){
+      if(item.windowBody){
+        if(tab==='win'&&incomingDisconnectDialog(item.windowId))
+          return;
+      }else if(partTapDisconnect(item))return;
+    }
+    // fixed163 item 2: tapping a window-gui only selects it;
+    // bodies appear in place via long-press gui動作. A shown
+    // body's inner parts select like any part (item 3). A body
+    // box selects too (fixed164 item 5 target side).
+    sel={item,cardKey:hit.card.key,
+      hostWinId:hit.shape.hostWinId||null};
+    paintHead();draw();
+  }
+  function bindPointer(){
+    // fixed163 item 4: a device long-press must not raise the
+    // context menu / callout (which can pointercancel the press)
+    cv.addEventListener('contextmenu',e=>e.preventDefault());
+    cv.addEventListener('pointerdown',e=>{
+      try{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);}
+      catch(_){}
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      longFired=false;
+      if(pointers.size===2){
+        if(longTimer){clearTimeout(longTimer);longTimer=null;}
+        const pts=[...pointers.values()];
+        drag={mode:'pinch',
+          d0:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+          c0:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},
+          v0:{...view[tab]}};
+        return;
+      }
+      const p=toWorld(e),cs=cards();
+      const hit=hitShape(cs,p),card=hitCard(cs,p);
+      const startClient={x:e.clientX,y:e.clientY};
+      // Long-press enters 「gui動作」 mode (fixed162 item 8;
+      // fixed163 item 4: a press landing on a scroll member
+      // resolves to its frame — the member covering the frame
+      // used to swallow the press, so scroll parts never entered
+      // gui動作 on device). fixed164 item 3: only window-gui
+      // and scroll parts are eligible; long-pressing a 遷移
+      // button or a plain part does NOTHING (the timer still
+      // swallows the release so it does not even select).
+      if(hit&&!hit.shape.item.windowBody){
+        const frame=hit.shape.frame;
+        const target=(frame&&frame.scroll)?frame:hit.shape.item;
+        const ctx={
+          pageId:hit.card.kind==='page'?hit.card.page.id
+            :(hit.card.page?hit.card.page.id:winPageId),
+          winId:hit.shape.hostWinId||null,
+          cardKey:hit.card.key};
+        const nested=!!ctx.winId;
+        longTimer=setTimeout(()=>{
+          longTimer=null;longFired=true;drag=null;
+          if(!guiOpEligible(target))return;
+          // inside a shown body: push, keeping outer bodies
+          // shown (fixed164 item 1); top level: replace
+          setGuiMode({item:target,...ctx},nested);
+          sel={item:target,cardKey:ctx.cardKey,hostWinId:ctx.winId};
+          paintHead();draw();
+        },600);
+      }
+      if(guiMode){
+        const active=shapeRectOf(cs,guiMode.item,
+          guiMode.cardKey,guiMode.winId);
+        const insideActive=!!(active&&inRect(p,active.shape.rect));
+        // fixed165 item 4: gui動作 survives only touches on the
+        // shown window body / the gui part itself (chain entries
+        // included). Tapping anywhere else — another part or
+        // empty space on the same page card included — cancels
+        // the mode and hides the bodies. In the ウィンドウ tab
+        // a body card linked from the chain is the shown body.
+        let keepArea=false;
+        for(const c2 of cs)for(const s2 of c2.shapes)
+          if(s2.item.windowBody&&s2.innerShown
+              &&inRect(p,s2.rect))keepArea=true;
+        if(!keepArea)for(const en of guiChain){
+          const f=shapeRectOf(cs,en.item,en.cardKey,en.winId);
+          if(f&&inRect(p,f.shape.rect)){keepArea=true;break;}
+        }
+        if(!keepArea&&tab==='win'&&card&&card.kind==='body'
+            &&guiChain.some(en=>
+              linkedWinIds(en.item).includes(card.win.id)))
+          keepArea=true;
+        const sameCard=keepArea,guiPageCard=false;
+        if(hit&&sel&&hit.shape.item===sel.item
+            &&!hit.shape.item.scroll&&!hit.shape.item.windowBody
+            &&(sameCard||guiPageCard)){
+          // fixed163 item 3: slide-drag from the selected part
+          // (a shown body's inner part included) draws a line
+          // while gui動作 keeps the bodies visible
+          drag={mode:'line',from:center(hit.shape.rect),cur:p,
+            item:sel.item,card:hit.card,hit,startClient,
+            moved:false};
+        }else if(sameCard||guiPageCard){
+          // scroll frame under the finger (members included, so
+          // dragging a member scrolls instead of selecting it);
+          // scale = drawn rect / item size, correct at any
+          // nesting depth (page card, body card, revealed body)
+          let sf=null;
+          const mkSf=(item,shape,cardOf)=>({
+            item,card:cardOf,
+            scale:shape&&item.w?shape.rect.w/Math.max(1,item.w)
+              :(cardOf.fit?cardOf.fit.k:(cardOf.scale||1)),
+            ox:item.scroll.ox||0,oy:item.scroll.oy||0});
+          if(hit&&hit.shape.frame&&hit.shape.frame.scroll){
+            const fr=hit.shape.frameShape;
+            sf=mkSf(hit.shape.frame,fr,hit.card);
+          }else if(hit&&hit.shape.item.scroll){
+            sf=mkSf(hit.shape.item,hit.shape,hit.card);
+          }else if(card){
+            for(let si=card.shapes.length-1;si>=0;si--){
+              const sh=card.shapes[si];
+              if(sh.item.scroll&&inRect(p,sh.rect)){
+                sf=mkSf(sh.item,sh,card);break;
+              }
+            }
+          }
+          if(guiMode.item.scroll&&insideActive)
+            sf=mkSf(guiMode.item,active.shape,active.card);
+          drag={mode:'guiop',start:p,startClient,moved:false,
+            hit,card,scrollFrame:sf};
+        }else{
+          // outside tap cancels the mode (drag still pans);
+          // in the trans tab the shown bodies hide with it
+          drag={mode:'guicancel',startClient,
+            v0:{...view[tab]},moved:false};
+        }
+        draw();return;
+      }
+      if(hit&&sel&&hit.shape.item===sel.item
+          &&!hit.shape.item.windowBody){
+        drag={mode:'line',from:center(hit.shape.rect),cur:p,
+          item:sel.item,card:hit.card,hit,startClient,moved:false};
+      }else if(card){
+        drag={mode:'card',card,start:p,startClient,moved:false,hit};
+      }else{
+        drag={mode:'pan',startClient,v0:{...view[tab]},moved:false};
+      }
+      draw();
+    });
+    cv.addEventListener('pointermove',e=>{
+      if(pointers.has(e.pointerId))
+        pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(!drag)return;
+      if(drag.mode==='pinch'&&pointers.size>=2){
+        const pts=[...pointers.values()];
+        const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+        const c={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+        const r=cv.getBoundingClientRect();
+        const k=Math.max(0.08,Math.min(3,drag.v0.k*d/Math.max(1,drag.d0)));
+        const wx=(drag.c0.x-r.left-drag.v0.x)/drag.v0.k;
+        const wy=(drag.c0.y-r.top-drag.v0.y)/drag.v0.k;
+        view[tab]={k,x:(c.x-r.left)-wx*k,y:(c.y-r.top)-wy*k};
+        draw();return;
+      }
+      const p=toWorld(e);
+      const cdist=drag.startClient
+        ?Math.hypot(e.clientX-drag.startClient.x,
+          e.clientY-drag.startClient.y):0;
+      // fixed163 item 4: while a long-press is pending, finger
+      // jitter inside a 24px slop neither cancels the press nor
+      // starts the card/line/pan drag underneath it; crossing
+      // the slop cancels the press and rebases the drag so the
+      // suppressed movement does not jump. guiop scroll drags
+      // answer immediately (10px cancels the re-press instead),
+      // but only when a scroll frame is actually under the
+      // finger: long-pressing an inner window-gui inside a
+      // shown body (fixed164 nested gui動作) is not a scroll,
+      // so it keeps the full 24px slop.
+      const guiopScroll=drag.mode==='guiop'&&!!drag.scrollFrame;
+      if(longTimer&&guiopScroll&&cdist>10){
+        clearTimeout(longTimer);longTimer=null;
+      }
+      if(longTimer&&cdist>24){
+        clearTimeout(longTimer);longTimer=null;
+        if(drag.mode==='card'||drag.mode==='line'
+            ||drag.mode==='pan'||drag.mode==='guicancel'
+            ||drag.mode==='guiop'){
+          drag.start=p;
+          drag.startClient={x:e.clientX,y:e.clientY};
+          if(drag.mode==='pan'||drag.mode==='guicancel')
+            drag.v0={...view[tab]};
+        }
+      }
+      if(longTimer&&(drag.mode==='card'||drag.mode==='line'
+          ||drag.mode==='pan'||drag.mode==='guicancel'
+          ||(drag.mode==='guiop'&&!guiopScroll)))return;
+      if(drag.mode==='line'){
+        drag.cur=p;
+        if(cdist>8)drag.moved=true;
+        draw();
+      }else if(drag.mode==='card'){
+        const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+        if(!drag.moved&&cdist>8){
+          drag.moved=true;
+          pushUndo();
+          const lay=tab==='trans'?layout().trans
+            :(layout().win[drag.card.page?drag.card.page.id:winPageId]
+              ||(layout().win[winPageId]={}));
+          drag.pos=lay[drag.card.key];
+          drag.orig=drag.pos?{...drag.pos}:null;
+        }
+        if(drag.moved&&drag.pos&&drag.orig){
+          drag.pos.x=drag.orig.x+dx;drag.pos.y=drag.orig.y+dy;
+          draw();
+        }
+      }else if(drag.mode==='guiop'){
+        if(cdist>6)drag.moved=true;
+        const sf=drag.scrollFrame;
+        if(drag.moved&&sf){
+          const fr=sf.item,sc=fr.scroll;
+          const k=sf.scale||(sf.card.fit?sf.card.fit.k
+            :(sf.card.scale||1));
+          const dx=(p.x-drag.start.x)/k,dy=(p.y-drag.start.y)/k;
+          // core convention (scroll_module ui3ScrollClamp):
+          // ox in [0, sc.w-frame.w], members drawn shifted by
+          // -(dx+ox). fixed162 clamped to the negative range,
+          // so dragging left/up never scrolled and dragging
+          // right/down wrote offsets the core normalises to 0.
+          sc.ox=Math.max(0,Math.min(Math.max(0,sc.w-fr.w),
+            sf.ox-dx));
+          sc.oy=Math.max(0,Math.min(Math.max(0,sc.h-fr.h),
+            sf.oy-dy));
+          draw();
+        }
+      }else if(drag.mode==='pan'||drag.mode==='guicancel'){
+        const dx=e.clientX-drag.startClient.x;
+        const dy=e.clientY-drag.startClient.y;
+        if(Math.hypot(dx,dy)>8)drag.moved=true;
+        if(drag.moved){
+          view[tab]={k:drag.v0.k,x:drag.v0.x+dx,y:drag.v0.y+dy};
+          draw();
+        }
+      }
+    });
+    const up=e=>{
+      pointers.delete(e.pointerId);
+      if(longTimer){clearTimeout(longTimer);longTimer=null;}
+      if(longFired){longFired=false;drag=null;draw();return;}
+      if(!drag){draw();return;}
+      // fixed162 item 7: clear the hand-drawn line BEFORE
+      // connecting/committing, so the commit redraw never paints
+      // it and it cannot linger after the link is made
+      const d=drag;drag=null;
+      const p=toWorld(e),cs=cards();
+      if(d.mode==='line'){
+        if(!d.moved){
+          tapAt(p,d.hit,d.card,cs);
+        }else{
+          const target=hitCard(cs,p);
+          let done=false;
+          if(tab==='trans'&&target&&target.kind==='page'){
+            // inner part of a shown body: its containing page is
+            // the card's page (self transition stays forbidden)
+            const fromPageId=d.card.kind==='page'
+              ?d.card.page.id:null;
+            if(fromPageId)
+              done=connectTransition(d.item,fromPageId,target.page);
+          }else if(tab==='win'&&target&&target.kind==='body'){
+            const fromWinId=(d.hit&&d.hit.shape.hostWinId)
+              ||(d.card.kind==='body'?d.card.win.id:null);
+            done=connectWindow(d.item,target.win.id,
+              ui3Pages.find(pg=>pg.id===winPageId),fromWinId);
+          }
+          if(!done)draw();
+        }
+      }else if(d.mode==='card'){
+        if(d.moved)commit(); // layout saved
+        else tapAt(p,d.hit,d.card,cs);
+      }else if(d.mode==='pan'){
+        if(!d.moved)tapAt(p,null,null,cs);
+        else draw();
+      }else if(d.mode==='guiop'){
+        if(d.moved){
+          if(d.scrollFrame){
+            try{ui3SavePageSnapshot();persistProject();}catch(_){}
+            redraw();
+          }
+          draw(); // mode stays active after scrolling
+        }else{
+          // tap inside gui動作 selects the part (a shown body's
+          // inner part included, fixed163 item 3) so the next
+          // slide-drag draws its line; no navigation here.
+          // fixed164 item 5: re-tapping the already-selected
+          // connected part (not the gui動作 target itself, not
+          // a scroll frame) opens the disconnect dialog — this
+          // is how an inner part of a shown body disconnects.
+          const item=d.hit&&d.hit.shape.item;
+          // fixed165 item 1: line tap disconnects in gui動作
+          // too (only where no part is under the finger)
+          if(!item){
+            const ln165=hitLine(cs,p);
+            if(ln165){disconnectDialog(ln165.item,ln165);
+              paintHead();draw();return;}
+          }
+          const already=item&&sel&&sel.item===item
+            &&sel.cardKey===d.hit.card.key
+            &&(sel.hostWinId||null)
+              ===(d.hit.shape.hostWinId||null);
+          if(already&&item.windowBody&&tab==='win'
+              &&incomingDisconnectDialog(item.windowId)){
+            // dialog open; selection stays
+          }else if(already&&!item.windowBody&&!item.scroll
+              &&(!guiMode||guiMode.item!==item)
+              &&partTapDisconnect(item)){
+            // dialog open; selection stays
+          }else if(item){
+            sel={item,cardKey:d.hit.card.key,
+              hostWinId:d.hit.shape.hostWinId||null};
+          }
+          paintHead();draw();
+        }
+      }else if(d.mode==='guicancel'){
+        if(!d.moved){clearGuiMode();paintHead();}
+        draw();
+      }else draw();
+    };
+    cv.addEventListener('pointerup',up);
+    cv.addEventListener('pointercancel',e=>{
+      pointers.delete(e.pointerId);
+      if(longTimer){clearTimeout(longTimer);longTimer=null;}
+      longFired=false;drag=null;draw();
+    });
+    cv.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const r=cv.getBoundingClientRect(),v=view[tab];
+      const k=Math.max(0.08,Math.min(3,v.k*(e.deltaY<0?1.1:0.9)));
+      const wx=(e.clientX-r.left-v.x)/v.k,wy=(e.clientY-r.top-v.y)/v.k;
+      view[tab]={k,x:(e.clientX-r.left)-wx*k,y:(e.clientY-r.top)-wy*k};
+      draw();
+    },{passive:false});
+  }
+
+  // ---- footer button ----
+  (function(){
+    const footer=document.querySelector('footer');
+    if(!footer)return;
+    const btn=document.createElement('button');
+    btn.id='ui3TsunagariBtn';btn.type='button';
+    btn.textContent='つながり';
+    btn.addEventListener('click',open);
+    const testBtn=document.getElementById('ui3TestBtn');
+    if(testBtn&&testBtn.parentNode===footer)
+      footer.insertBefore(btn,testBtn.nextSibling);
+    else footer.appendChild(btn);
+  })();
+  // exposed for harness / debugging
+  window.__ui3Tsunagari={open,close,draw,setTab,
+    get tab(){return tab;},
+    get guiModeItem(){return guiMode?guiMode.item:null;},
+    get expandedIds(){return shownBodyIds();},
+    get shownBodyIds(){return shownBodyIds();},
+    get selItem(){return sel?sel.item:null;},
+    cards:()=>cards(),view:()=>view[tab],
+    relationLines:()=>relationLines(cards()),
+    connectTransition,connectWindow};
+  // minimal assertable state (fixed162): ids, not live objects
+  window.__ui3TsunagariState={
+    get tab(){return tab;},
+    get selId(){return sel&&sel.item?sel.item.id||null:null;},
+    get expandedIds(){return shownBodyIds();},
+    get shownBodyIds(){return shownBodyIds();},
+    get guiModePageId(){return guiMode?guiMode.pageId||null:null;},
+    get guiModeWinId(){return guiMode?guiMode.winId||null:null;},
+    get guiModeId(){return guiMode&&guiMode.item
+      ?guiMode.item.id||null:null;},
+    get guiChainIds(){return guiChain.map(en=>en.item.id||null);},
+    get dragMode(){return drag?drag.mode:null;},
+    get winPageId(){return winPageId;},
+    lines:()=>relationLines(cards()).map(ln=>({
+      kind:ln.kind,itemId:ln.item.id||null,targetId:ln.targetId,
+      a:ln.a,b:ln.b})),
+    partKindLabel,
+  };
+})();
+
+// ---------- fixed163 items 1+5: body-editing lock + indicator ----------
+// Shion 2026-12-30 evening: with a window-gui linked to 2+ windows,
+// ending edit / hiding ONE body while another linked body stayed
+// displayed on the page made unrelated shapes selectable/editable.
+//
+// Root cause: every selection gate (itemAt, band select, group
+// bounds) keyed the lock off the single ui3EditorWindowBodyEditingId,
+// and 編集中断 cleared it unconditionally. The other shown bodies
+// (fixed162 show-all / fixed161 shown set) stayed visible with no
+// lock at all.
+//
+// Rule implemented here (item 1): whenever ANY window body is
+// displayed in the current items, non-body shapes are never
+// selectable/editable; the lock releases only when the last body
+// is hidden or removed.
+//  - core gates in build163.py call ui3BodyLockActive163()
+//    (visible bodies, not the single editing id);
+//  - syncSelection / redraw / showObjectMenu /
+//    updateSelectionControls heal any direct-assignment selection
+//    (layer rows, locked tap, copy, ...) back to bodies only;
+//  - unhiding a body heals a pre-existing non-body selection;
+//  - 編集中断 (ui3StopBodyEdit163) hides only the selected body:
+//    while another body remains visible it becomes the editing
+//    target and is selected, panels stay in window-edit state;
+//    only hiding the last body clears the editing id and returns
+//    to the page list;
+//  - ui3EditorWindowBodyEditingId is kept pointing at a visible
+//    body (page context only — inside a window / scroll inner
+//    editor it still names the outer window being edited, so it
+//    is not touched there);
+//  - programmatic full exits (scroll panel escape, ZIP export)
+//    used to click 編集中断 once; they now hide every body.
+//
+// Item 5: while the lock holds, a small non-blocking chip
+// 「ウィンドウ編集中：他は編集不可」 (with a count when 2+ bodies
+// are shown) sits at the top-right of the canvas area.
+// pointer-events:none, so it never blocks canvas touches; it
+// disappears when no body is visible (and in test mode).
+
+function ui3VisibleWindowBodies163(){
+  if(ui3TestMode)return [];
+  return items.filter(o=>o&&o.windowBody
+    &&!ui3EditorWindowBodyHiddenId.includes(o.windowId));
+}
+function ui3BodyLockActive163(){
+  return ui3VisibleWindowBodies163().length>0;
+}
+function ui3BodyLockPageContext163(){
+  return !ui3CurrentWindowId
+    &&!(typeof ui3ScrollInner!=='undefined'&&ui3ScrollInner);
+}
+// loadUi3PageData hides every non-editing body in a loop keyed
+// off ui3EditorWindowBodyEditingId; syncing the editing id to a
+// still-visible body mid-loop would spare that body from being
+// hidden. Editing-id sync therefore stands down during loads
+// and runs once after (see the load wrapper below).
+let ui3BodyLockLoading163=false;
+
+// ---- item 5: indicator chip ----
+let ui3BodyLockChip163=null;
+function ui3PaintBodyLockChip163(){
+  try{
+    const bodies=ui3VisibleWindowBodies163();
+    if(!bodies.length){
+      if(ui3BodyLockChip163)ui3BodyLockChip163.style.display='none';
+      return;
+    }
+    if(!ui3BodyLockChip163){
+      const chip=document.createElement('div');
+      chip.id='ui3BodyLockChip163';
+      chip.style.cssText='position:absolute;top:8px;right:8px;'
+        +'z-index:60;pointer-events:none;'
+        +'padding:5px 10px;border-radius:999px;'
+        +'background:rgba(13,59,44,.92);color:#2ee6a8;'
+        +'border:1px solid #2ee6a8;font-size:12px;font-weight:bold;'
+        +'white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)';
+      const host=document.querySelector('main')||document.body;
+      host.appendChild(chip);
+      ui3BodyLockChip163=chip;
+    }
+    const text=bodies.length>1
+      ?'ウィンドウ編集中（'+bodies.length+'件表示）：他は編集不可'
+      :'ウィンドウ編集中：他は編集不可';
+    if(ui3BodyLockChip163.textContent!==text)
+      ui3BodyLockChip163.textContent=text;
+    if(ui3BodyLockChip163.style.display==='none')
+      ui3BodyLockChip163.style.display='';
+  }catch(_){}
+}
+
+// ---- item 1: selection heal + editing-id sync ----
+function ui3HealBodyLockSelection163(){
+  const bodies=ui3VisibleWindowBodies163();
+  if(!bodies.length)return;
+  if(selectedItems.some(o=>!o||!o.windowBody))
+    selectedItems=selectedItems.filter(o=>o&&o.windowBody
+      &&items.includes(o));
+  if(selected&&!selected.windowBody)
+    selected=selectedItems.length
+      ?selectedItems[selectedItems.length-1]:null;
+  if(!ui3BodyLockLoading163&&ui3BodyLockPageContext163()
+      &&!bodies.some(b=>b.windowId===ui3EditorWindowBodyEditingId)){
+    const selBody=selected&&selected.windowBody
+      &&bodies.includes(selected)?selected:bodies[0];
+    ui3EditorWindowBodyEditingId=selBody.windowId;
+  }
+}
+function ui3SyncBodyLockAfterHide163(){
+  const bodies=ui3VisibleWindowBodies163();
+  if(!ui3BodyLockLoading163&&ui3BodyLockPageContext163()){
+    if(!bodies.length)ui3EditorWindowBodyEditingId=null;
+    else if(!bodies.some(
+        b=>b.windowId===ui3EditorWindowBodyEditingId))
+      ui3EditorWindowBodyEditingId=bodies[0].windowId;
+  }
+  ui3HealBodyLockSelection163();
+  ui3PaintBodyLockChip163();
+}
+
+// 編集中断: hide the selected body only; the lock (and window-edit
+// panels) hold while another body remains visible.
+function ui3StopBodyEdit163(body){
+  if(!body||!body.windowBody)return false;
+  ui3HideWindowBody(body.windowId);
+  const rest=ui3VisibleWindowBodies163();
+  const winPanel=document.getElementById('ui3WindowPanel');
+  const pagePanel=document.getElementById('ui3PagePanel');
+  if(rest.length){
+    const next=rest[0];
+    selected=next;selectedItems=[next];
+    ui3EditorWindowBodyEditingId=next.windowId;
+    if(winPanel)winPanel.hidden=false;
+    if(pagePanel)pagePanel.hidden=true;
+    if(typeof ui3RenderWindowList==='function')
+      ui3RenderWindowList();
+  }else{
+    ui3EditorWindowBodyEditingId=null;
+    selected=null;selectedItems=[];
+    if(winPanel)winPanel.hidden=true;
+    if(pagePanel)pagePanel.hidden=ui3TestMode;
+    ui3RenderPageList();
+  }
+  ui3PaintBodyLockChip163();
+  redraw();
+  return true;
+}
+// Full exit for programmatic callers that used to click 編集中断
+// once expecting body editing to end entirely.
+function ui3HideAllWindowBodies163(){
+  const bodies=ui3VisibleWindowBodies163();
+  if(!bodies.length&&!ui3EditorWindowBodyEditingId)return false;
+  for(const b of bodies)ui3HideWindowBody(b.windowId);
+  ui3EditorWindowBodyEditingId=null;
+  if(selected&&selected.windowBody){
+    selected=null;selectedItems=[];
+  }else{
+    selectedItems=selectedItems.filter(o=>o&&!o.windowBody);
+  }
+  const winPanel=document.getElementById('ui3WindowPanel');
+  const pagePanel=document.getElementById('ui3PagePanel');
+  if(winPanel)winPanel.hidden=true;
+  if(pagePanel)pagePanel.hidden=ui3TestMode;
+  try{ui3RenderPageList();}catch(_){}
+  ui3PaintBodyLockChip163();
+  redraw();
+  return true;
+}
+
+(function(){
+  if(typeof loadUi3PageData==='function'){
+    const origLoad=loadUi3PageData;
+    loadUi3PageData=async function(d){
+      ui3BodyLockLoading163=true;
+      try{await origLoad(d);}
+      finally{ui3BodyLockLoading163=false;}
+      try{
+        ui3SyncBodyLockAfterHide163();
+      }catch(_){}
+    };
+  }
+  // hide/unhide are the choke points for body visibility
+  // (fix161 wrappers are inside these)
+  const origHide=ui3HideWindowBody;
+  ui3HideWindowBody=function(wid){
+    const r=origHide(wid);
+    try{ui3SyncBodyLockAfterHide163();}catch(_){}
+    return r;
+  };
+  const origUnhide=ui3UnhideWindowBody;
+  ui3UnhideWindowBody=function(wid){
+    const r=origUnhide(wid);
+    try{
+      ui3HealBodyLockSelection163();
+      ui3PaintBodyLockChip163();
+    }catch(_){}
+    return r;
+  };
+  if(typeof syncSelection==='function'){
+    const origSync=syncSelection;
+    syncSelection=function(arr){
+      const r=origSync(arr);
+      try{ui3HealBodyLockSelection163();}catch(_){}
+      return r;
+    };
+  }
+  if(typeof redraw==='function'){
+    const origRedraw=redraw;
+    redraw=function(){
+      try{
+        ui3HealBodyLockSelection163();
+        ui3PaintBodyLockChip163();
+      }catch(_){}
+      return origRedraw();
+    };
+  }
+  if(typeof showObjectMenu==='function'){
+    const origShow=showObjectMenu;
+    showObjectMenu=function(x,y){
+      try{ui3HealBodyLockSelection163();}catch(_){}
+      return origShow(x,y);
+    };
+  }
+  if(typeof updateSelectionControls==='function'){
+    const origUpdate=updateSelectionControls;
+    updateSelectionControls=function(){
+      try{ui3HealBodyLockSelection163();}catch(_){}
+      const r=origUpdate();
+      try{ui3PaintBodyLockChip163();}catch(_){}
+      return r;
+    };
+  }
+  // scroll panel escape: leave body editing entirely, however
+  // many bodies are shown (was: one 編集中断 click)
+  if(typeof ui3ScrollExitBodyEditing==='function'){
+    ui3ScrollExitBodyEditing=async function(){
+      if(typeof ui3EditorWindowBodyEditingId==='undefined'
+          ||!ui3EditorWindowBodyEditingId)return;
+      const w=ui3Windows.find(
+        x=>x.id===ui3EditorWindowBodyEditingId);
+      ui3HideAllWindowBodies163();
+      await new Promise(r=>setTimeout(r,180));
+      if(w&&w.sourcePageId&&ui3CurrentPageId!==w.sourcePageId){
+        try{await ui3SwitchPage(w.sourcePageId);}catch(_){}
+      }
+    };
+  }
+  // ZIP export: same full exit before capturing screens
+  if(typeof ui3ZipExport==='function'){
+    const origZip=ui3ZipExport;
+    ui3ZipExport=async function(){
+      try{
+        if(!ui3TestMode
+            &&(ui3EditorWindowBodyEditingId
+              ||ui3VisibleWindowBodies163().length))
+          ui3HideAllWindowBodies163();
+      }catch(_){}
+      return origZip();
+    };
+  }
+})();
+
+// exposed for harness / debugging
+window.__ui3Fix163={
+  visibleBodyIds:()=>ui3VisibleWindowBodies163()
+    .map(b=>b.windowId),
+  lockActive:ui3BodyLockActive163,
+  chipVisible:()=>{
+    const c=document.getElementById('ui3BodyLockChip163');
+    return !!c&&c.style.display!=='none'&&!!c.textContent;
+  },
+  chipText:()=>{
+    const c=document.getElementById('ui3BodyLockChip163');
+    return c?c.textContent:null;
+  },
+  stopBodyEdit:ui3StopBodyEdit163,
+  hideAll:ui3HideAllWindowBodies163,
+  state:()=>({
+    currentPageId:ui3CurrentPageId,
+    currentWindowId:ui3CurrentWindowId,
+    editingId:ui3EditorWindowBodyEditingId,
+    hiddenIds:ui3EditorWindowBodyHiddenId.slice(),
+    visibleBodyIds:ui3VisibleWindowBodies163()
+      .map(b=>b.windowId),
+    selectedId:selected?selected.id||null:null,
+    selectedWindowId:selected&&selected.windowBody
+      ?selected.windowId:null,
+    selectedIds:selectedItems.map(o=>o.id||null),
+    chipVisible:window.__ui3Fix163.chipVisible(),
+    chipText:window.__ui3Fix163.chipText()
+  })
+};
+
+// ---------- fixed165 item 3: one ウィンドウ選択 button ----------
+// fixed161 added an always-on ウィンドウ選択 button to the
+// window-gui edit bar (so a 2nd+ window can be linked). But the
+// core transition-edit button ALSO turns into ウィンドウ選択
+// when the window-gui has no linked window (window deleted /
+// unlinked), so the bar showed two identical buttons. Hide the
+// fixed161 button exactly when the core button already says
+// ウィンドウ選択; the core button opens the same picker.
+(function(){
+  const origUpdate=updateSelectionControls;
+  updateSelectionControls=function(){
+    const r=origUpdate();
+    try{
+      const extra=document.getElementById('ui3WindowSelectBtn161');
+      const core=document.getElementById('ui3TransitionEditBtn');
+      if(extra&&core&&!core.hidden
+          &&core.textContent==='ウィンドウ選択')
+        extra.hidden=true;
+    }catch(_){}
+    return r;
+  };
+})();
 
 })();
 </script>
