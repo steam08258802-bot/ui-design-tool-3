@@ -1,8 +1,8 @@
-// UI Design Tool 3 service worker.
+// LAYER service worker.
 // Network-first for everything: a fresh copy always wins when online, so
 // publishing a new version can never leave an installed copy stuck on an
 // old build. The cache is only an offline fallback.
-const CACHE = 'ui3-v1';
+const CACHE = 'layer-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest',
               './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=overlays-content">
-<title>UI Design Tool 3</title>
+<title>LAYER</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#202124;color:#eee;font-family:system-ui,sans-serif}
@@ -146,11 +146,14 @@ body.project-list header,body.project-list main,body.project-list footer{display
 </style><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#202124">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="application-name" content="LAYER">
+<meta name="apple-mobile-web-app-title" content="LAYER">
 </head>
 <body class="project-list">
 <div id="projectScreen">
 <h2>編集作品を選択</h2><div><button id="newProjectBtn">＋ 新規制作</button></div>
-<div style="position:absolute;top:10px;right:12px;z-index:20;padding:5px 9px;border-radius:8px;background:#245a36;color:#fff;font-size:12px;font-weight:700;letter-spacing:.4px;">UI3 · STABLE</div>
+<div style="position:absolute;top:10px;right:12px;z-index:20;padding:5px 9px;border-radius:8px;background:#245a36;color:#fff;font-size:12px;font-weight:700;letter-spacing:.4px;">LAYER · STABLE</div>
 <div id="projectList" style="display:flex;flex-direction:column;gap:8px"></div></div>
 
 <header>
@@ -229,7 +232,7 @@ body.project-list header,body.project-list main,body.project-list footer{display
   <p style="font-size:13px;color:#bbb;margin:8px 0">トークン保存は任意です。保存するとこのブラウザのlocalStorageに残ります。GitHubの書き込み権限が必要です。</p>
   <label style="display:block;margin:10px 0 4px">アクセストークン</label><input id="githubTokenInput" type="password" autocomplete="off" placeholder="GitHub token" style="width:100%;padding:8px"><label style="display:block;margin:8px 0"><input id="githubTokenRemember" type="checkbox"> この端末にトークンを保存する</label><button id="githubTokenDeleteBtn" type="button">保存済みトークンを削除</button>
   <label style="display:block;margin:10px 0 4px">リポジトリ（owner/repo）</label><input id="githubRepoInput" type="text" value="sion08258802-blip/Robot-game" style="width:100%;padding:8px">
-  <label style="display:block;margin:10px 0 4px">保存先パス・ファイル名</label><input id="githubPathInput" type="text" value="GPT開発環境/ui-design.json" style="width:100%;padding:8px">
+  <label style="display:block;margin:10px 0 4px">保存先パス・ファイル名</label><input id="githubPathInput" type="text" value="GPT開発環境/layer.json" style="width:100%;padding:8px">
   <label style="display:block;margin:10px 0 4px">コミットメッセージ</label><input id="githubMessageInput" type="text" value="Update UI design JSON" style="width:100%;padding:8px">
   <button id="githubSaveSubmitBtn" style="margin-top:14px;width:100%">JSONをGitHubに保存</button>
   <p id="githubSaveStatus" style="font-size:13px;white-space:pre-wrap;margin-top:10px"></p>
@@ -240,7 +243,7 @@ body.project-list header,body.project-list main,body.project-list footer{display
   <label style="display:block;margin:10px 0 4px">アクセストークン</label><input id="githubImageTokenInput" type="password" autocomplete="off" placeholder="GitHub token" style="width:100%;padding:8px">
   <label style="display:block;margin:8px 0"><input id="githubImageTokenRemember" type="checkbox"> この端末にトークンを保存する</label><button id="githubImageTokenDeleteBtn" type="button">保存済みトークンを削除</button>
   <label style="display:block;margin:10px 0 4px">リポジトリ（owner/repo）</label><input id="githubImageRepoInput" type="text" value="sion08258802-blip/Robot-game" style="width:100%;padding:8px">
-  <label style="display:block;margin:10px 0 4px">保存先パス・ファイル名</label><input id="githubImagePathInput" type="text" value="share/png/ui-design-canvas.png" style="width:100%;padding:8px">
+  <label style="display:block;margin:10px 0 4px">保存先パス・ファイル名</label><input id="githubImagePathInput" type="text" value="share/png/layer-canvas.png" style="width:100%;padding:8px">
   <label style="display:block;margin:10px 0 4px">コミットメッセージ</label><input id="githubImageMessageInput" type="text" value="Save UI canvas PNG" style="width:100%;padding:8px">
   <button id="githubImageSaveSubmitBtn" style="margin-top:14px;width:100%">PNGをGitHubに保存</button>
   <p id="githubImageSaveStatus" style="font-size:13px;white-space:pre-wrap;margin-top:10px"></p>
@@ -1885,7 +1888,7 @@ document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.
     finally{selected=state.selected;selectedItems=state.selectedItems;Object.assign(selectionUI,state.selectionUI);guides=state.guides;dashMode=state.dashMode;bgImageEditMode=state.bgImageEditMode;redraw();}
     return data;
   }
-  document.getElementById('pngBtn').onclick=()=>{const a=document.createElement('a');a.download='ui-design.png';a.href=exportCanvasDataURL();a.click();};
+  document.getElementById('pngBtn').onclick=()=>{const a=document.createElement('a');a.download='layer.png';a.href=exportCanvasDataURL();a.click();};
   let currentProjectJson='';
   const jsonPanel=document.getElementById('jsonPanel'),jsonCodeArea=document.getElementById('jsonCodeArea');
   document.getElementById('jsonBtn').onclick=async()=>{
@@ -1899,7 +1902,7 @@ document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.
     catch{jsonCodeArea.focus();jsonCodeArea.select();document.execCommand('copy');alert('JSONコードをコピーしました');}
   };
   document.getElementById('jsonDownloadBtn').onclick=()=>{
-    const blob=new Blob([currentProjectJson],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.download='ui-design.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const blob=new Blob([currentProjectJson],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.download='layer.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   document.getElementById('jsonCloseBtn').onclick=()=>jsonPanel.style.display='none';
   function ui3EncFor(own){if(!own||!own.image)return '';if(own._encImg===own.image&&typeof own._enc==='string')return own._enc;own._enc=imageToDataURL(own.image);own._encImg=own.image;return own._enc;}
@@ -3841,7 +3844,7 @@ function ui3ZipWait(ms){return new Promise(r=>setTimeout(r,ms));}
 const ui3ZipCrcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
 function ui3ZipCrc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=ui3ZipCrcTable[(c^bytes[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
 function ui3ZipDataUrlBytes(u){const b64=u.slice(u.indexOf(',')+1);const bin=atob(b64);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
-function ui3ZipSafe(name){return String(name||'').replace(/[\\/:*?"<>|#]/g,'_').replace(/\s+/g,' ').trim()||'ui-design';}
+function ui3ZipSafe(name){return String(name||'').replace(/[\\/:*?"<>|#]/g,'_').replace(/\s+/g,' ').trim()||'layer';}
 function ui3ZipUnique(used,name){let n=name,i=2;while(used.has(n)){const m=/(\.[^.]+)$/.exec(name);n=m?name.slice(0,name.length-m[0].length)+'_'+(i++)+m[0]:name+'_'+(i++);}used.add(n);return n;}
 function ui3ZipExtOf(src,name){if(name){const m=/\.([A-Za-z0-9]{2,5})$/.exec(name);if(m)return '.'+m[1].toLowerCase();}if(src.startsWith('data:image/png'))return '.png';if(src.startsWith('data:image/jpeg'))return '.jpg';if(src.startsWith('data:image/webp'))return '.webp';if(src.startsWith('data:image/gif'))return '.gif';return '.png';}
 function ui3ZipCollectAssets(pd){
@@ -3933,7 +3936,7 @@ async function ui3ZipExport(){
     const pd=getProjectData();
     const projName=(typeof projects!=='undefined'&&typeof activeProjectId!=='undefined')?((projects.find(x=>x.id===activeProjectId)||{}).name||''):'';
     const envelope={version:4,app:'ui-design-tool-3',name:projName,desc:pd.desc||'',descs:pd.descs||[],descFolders:pd.descFolders||[],pages:pd.pages,windows:pd.windows,currentPageId:pd.currentPageId,canvas:pd.canvas,bgColor:pd.bgColor,bgGrad:pd.bgGrad||null,bgImages:pd.bgImages,bgImage:pd.bgImage,items:pd.items};
-    const base=ui3ZipSafe(projName||'ui-design');
+    const base=ui3ZipSafe(projName||'layer');
     const assets=ui3ZipCollectAssets(pd);
     ui3ZipRefRewrite(envelope,assets);
     const assetEntries=assets.map(a=>({name:a.file,data:ui3ZipDataUrlBytes(a._key)}));
@@ -3970,7 +3973,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v2.2 (fixed169) is replaced by the build script.
+// v2.3 (fixed171) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4042,8 +4045,8 @@ async function ui3ZipExport(){
     send.onclick=()=>{
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
-      const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v2.2 (fixed169))\n'+navigator.userAgent;
+      const subj='[LAYER]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
+      const full=text+'\n\n---\nLAYER (v2.3 (fixed171))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4068,7 +4071,7 @@ async function ui3ZipExport(){
 (function(){
   const GUIDE=[
     ['はじめに',[
-      'UI Design Tool 3は、ゲームやアプリの画面レイアウトを描いて、説明を付けて書き出すためのツールです。',
+      'LAYERは、ゲームやアプリの画面レイアウトを描いて、説明を付けて書き出すためのツールです。',
       '作品はこの端末の中に保存されます。ブラウザのデータを消すと作品も消えるので、大事な作品は「保存・書き出し」からプロジェクト保存で控えを取ってください。',
       'ホーム画面に追加（アプリをインストール）すると、アプリのように開けます。'
     ]],
@@ -4104,6 +4107,10 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v2.3',[
+      '名前が「LAYER」に変わり、アイコンも新しくなりました。作品データはそのまま引き継がれます。',
+      'バグ・要望の報告メールの件名も「[LAYER]」になりました。'
+    ]],
     ['v2.2',[
       'ウィンドウGUIをマイリストに保存すると、リンク先のウィンドウも一緒に保存されるようになりました。別のページに追加するとウィンドウも新規制作されて繋ぎ替わり、本体はそのページの中央に表示されます。動作テストでも反応します。',
       'つながりでgui動作中の表示が、画面上部に固定されるようになりました。カードと重なりません。',
@@ -9461,9 +9468,9 @@ var ui3TsunagariLayout=null;
         }
       }
       if(o.gui){
-        const br=Math.min(6,r.w/2,r.h/2);
-        if(br>=2.5){
-          const bx=r.x+Math.min(9,r.w/2),by=r.y+Math.min(9,r.h/2);
+        const br=Math.min(6,r.w/4,r.h/4);
+        if(br>=2){
+          const bx=r.x+Math.min(9,br+3),by=r.y+Math.min(9,br+3);
           g.fillStyle=o.targetPageId?'#54b8ff':'#57c785';
           g.beginPath();g.arc(bx,by,br,0,7);g.fill();
           if(br>=4){
@@ -12862,6 +12869,414 @@ window.__ui3Fix163={
     }
   };
   schedule();
+})();
+
+// ---------- fixed170 item1: text-input viewpoint jump ----------
+// Symptom (Shion, device): opening shape text editing on the web
+// puts the viewpoint above the target shape, the shape is
+// invisible behind the keyboard, and he must pan down every time.
+// In the APK it jumps up once and then returns.
+//
+// Root cause, measured on fixed169 (412x915, shape already fully
+// visible, bottom at y=492, keyboard top ~549):
+//   ui3OpenTextEditor() calls ui3TextEditCenterView()
+//   synchronously BEFORE focus/keyboard, with the full-height
+//   visualViewport. That unconditionally centres the shape
+//   horizontally and bottom-aligns it to vv bottom - 10
+//   (panY 361.5 -> 774.5, shape bottom 492 -> 905).
+//   The viewport meta is interactive-widget=overlays-content, so
+//   on the web the keyboard overlays content and the
+//   visualViewport never shrinks: the vv 'resize' handler that
+//   would re-centre above the keyboard never fires, and the
+//   shape stays behind the keyboard.
+//   In the APK WebView (no windowSoftInputMode in the manifest)
+//   the window does resize, so that handler re-runs
+//   ui3TextEditCenterView() 160ms later and the shape jumps up
+//   above the keyboard; closing the keyboard runs it again
+//   (jump back down), and closing the editor restores savedPan
+//   (third jump). ui3ChromeSync() can add a further pan-down on
+//   open when the canvas top is under the header.
+//   focus({preventScroll:true}) was already correct; no
+//   scrollIntoView is involved in the text editor.
+//
+// Fix: never bottom-align/centre. On open, synchronously undo
+// the core centre-view + chrome pan (back to savedPan, before
+// paint and before the rAF focus), then move the minimum
+// needed to keep the edited shape inside the area above the
+// keyboard, animated over 180ms so it reads as a nudge, not a
+// jump. A shape already above the keyboard does not move at
+// all. Keyboard height: predicted on open (learned height if
+// a previous resize/geometrychange reported one, else 43% of
+// height portrait / 55% landscape), then corrected to the
+// actual height when visualViewport resize (APK /
+// resizes-visual) or VirtualKeyboard geometrychange
+// (overlays-content web) reports it. Corrections only ever
+// move the shape into view, never back down, so keyboard
+// close does not move the viewpoint. The core vv-resize
+// handler now lands in the wrapped ui3TextEditCenterView(),
+// which is the same minimal ensure-visible. Closing the
+// editor still restores savedPan as before.
+(function(){
+  if(window.__ui3Fix170a)return;
+  const MARGIN=16,TOP_GAP=8,SIDE=8,ANIM_MS=180;
+  let anim=null;
+  let kbOverlayH=0; // VirtualKeyboard overlay height, if reported
+  const fullH={portrait:0,landscape:0};
+  function orient(){
+    return window.innerWidth>window.innerHeight
+      ?'landscape':'portrait';
+  }
+  function noteFullH(){
+    const o=orient(),h=window.innerHeight||0;
+    if(h>fullH[o])fullH[o]=h;
+    return fullH[o]||h;
+  }
+  noteFullH();
+  function windowResized(){
+    // layout/visual viewport already shrunk by the keyboard
+    // (APK adjustResize or resizes-visual): vv.height is the
+    // visible height, so no extra keyboard allowance applies.
+    const full=fullH[orient()]||window.innerHeight||0;
+    const vv=window.visualViewport;
+    const vh=vv?vv.height:window.innerHeight;
+    return full-vh>80||full-(window.innerHeight||0)>80;
+  }
+  function learnKb(h){
+    if(!(h>=80))return;
+    try{
+      localStorage.setItem('ui3KbH170',JSON.stringify({
+        h:Math.round(h),innerH:fullH[orient()]||window.innerHeight,
+        landscape:orient()==='landscape'}));
+    }catch(_){}
+  }
+  function predictedKb(){
+    const H=window.innerHeight||0;
+    if(!H)return 0;
+    try{
+      const s=JSON.parse(localStorage.getItem('ui3KbH170')||'null');
+      if(s&&s.h>=80&&s.innerH>0
+          &&!!s.landscape===(orient()==='landscape')){
+        return Math.max(0,Math.min(H*0.65,
+          Math.round(s.h*H/s.innerH)));
+      }
+    }catch(_){}
+    return Math.round(H*(orient()==='landscape'?0.55:0.43));
+  }
+  function cancelAnim(){
+    if(anim){cancelAnimationFrame(anim.raf);anim=null;}
+  }
+  function moveTo(tx,ty,animate){
+    cancelAnim();
+    const reduce=window.matchMedia
+      &&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!animate||reduce||Math.hypot(tx-panX,ty-panY)<2){
+      panX=tx;panY=ty;applyPan();return;
+    }
+    const fx=panX,fy=panY,t0=performance.now();
+    const step=t=>{
+      const k=Math.min(1,(t-t0)/ANIM_MS);
+      const e=1-Math.pow(1-k,3);
+      panX=fx+(tx-fx)*e;panY=fy+(ty-fy)*e;applyPan();
+      if(k<1&&anim)anim.raf=requestAnimationFrame(step);
+      else anim=null;
+    };
+    anim={raf:requestAnimationFrame(step),tx,ty};
+  }
+  function safeRect(kbH){
+    const vv=window.visualViewport;
+    const vw=vv?vv.width:window.innerWidth;
+    const vh=vv?vv.height:window.innerHeight;
+    let top=TOP_GAP;
+    // if the browser itself panned the visual viewport to
+    // reveal the textarea (offsetTop>0), the header is partly
+    // off-screen already; do not fight that scroll by pushing
+    // the shape back below the header
+    const browserPanned=vv&&vv.offsetTop>4;
+    const hd=browserPanned?null:document.querySelector('header');
+    if(hd){
+      const hb=hd.getBoundingClientRect().bottom;
+      if(hb>top&&hb<vh*0.6)top=hb+TOP_GAP;
+    }
+    let bottom=vh-Math.max(0,kbH||0)-MARGIN;
+    if(bottom<top+40)bottom=top+40;
+    return{left:SIDE,right:vw-SIDE,top,bottom};
+  }
+  function shapeRect(){
+    if(!ui3TextEdit||!ui3TextEdit.item)return null;
+    const el=ui3TextEdit.el;
+    if(el&&el.isConnected){
+      const r=el.getBoundingClientRect();
+      if(r.width||r.height)return r;
+    }
+    const item=ui3TextEdit.item;
+    const r=canvas.getBoundingClientRect();
+    if(!r.width||!r.height)return null;
+    const sx=r.width/Math.max(1,ui3LW),sy=r.height/Math.max(1,ui3LH);
+    let lx=item.x,ly=item.y,lw=item.w,lh=item.h;
+    if(Number(item.angle)){
+      const cs=[[item.x,item.y],[item.x+item.w,item.y],
+        [item.x+item.w,item.y+item.h],[item.x,item.y+item.h]]
+        .map(q=>ui3ToWorld(item,{x:q[0],y:q[1]}));
+      lx=Math.min(...cs.map(q=>q.x));ly=Math.min(...cs.map(q=>q.y));
+      lw=Math.max(...cs.map(q=>q.x))-lx;
+      lh=Math.max(...cs.map(q=>q.y))-ly;
+    }
+    const left=r.left+lx*sx,top=r.top+ly*sy;
+    return{left,top,right:left+lw*sx,bottom:top+lh*sy,
+      width:lw*sx,height:lh*sy};
+  }
+  // Move the minimum needed to bring the edited shape inside
+  // the safe rect above a keyboard covering kbH px at the
+  // bottom. Already visible -> no movement at all. Rects are
+  // visual-viewport coords, so a browser scroll-into-view
+  // offset (vv.offsetTop) is already accounted for; the core
+  // centre-view mixed offsetTop into the target and overshot
+  // by that much when the browser had panned the viewport.
+  function ensure(kbH,animate){
+    if(!ui3TextEdit||!ui3TextEdit.item)return false;
+    const vv=window.visualViewport;
+    if(vv&&vv.scale>1.01)return false; // user pinch-zoomed page
+    const r=shapeRect();
+    if(!r)return false;
+    const s=safeRect(kbH);
+    let dx=0,dy=0;
+    if(r.width>=s.right-s.left)
+      dx=(s.left+s.right)/2-(r.left+r.right)/2;
+    else if(r.right>s.right)dx=s.right-r.right;
+    else if(r.left<s.left)dx=s.left-r.left;
+    if(r.height>=s.bottom-s.top)
+      dy=(s.top+s.bottom)/2-(r.top+r.bottom)/2;
+    else if(r.bottom>s.bottom)dy=s.bottom-r.bottom;
+    else if(r.top<s.top)dy=s.top-r.top;
+    dx=Math.round(dx);dy=Math.round(dy);
+    if(!dx&&!dy)return false;
+    moveTo(panX+dx,panY+dy,animate!==false);
+    return true;
+  }
+  function actualKb(){
+    // allowance still needed on top of the current vv height
+    return windowResized()?0:kbOverlayH;
+  }
+  function onViewportChange(){
+    noteFullH();
+    const vv=window.visualViewport;
+    const vh=vv?vv.height:window.innerHeight;
+    const full=fullH[orient()]||0;
+    if(ui3TextEdit&&full-vh>80)learnKb(full-vh);
+    if(ui3TextEdit)ensure(actualKb(),true);
+  }
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',onViewportChange);
+    window.visualViewport.addEventListener('scroll',onViewportChange);
+  }
+  window.addEventListener('resize',onViewportChange);
+  const vk=navigator.virtualKeyboard;
+  if(vk&&typeof vk.addEventListener==='function'){
+    vk.addEventListener('geometrychange',()=>{
+      const h=vk.boundingRect?vk.boundingRect.height:0;
+      if(h>=80)learnKb(h);
+      kbOverlayH=(h>0&&!windowResized())?h:0;
+      if(ui3TextEdit)ensure(kbOverlayH,true);
+    });
+  }
+  // user taking over the view cancels any nudge in flight
+  window.addEventListener('pointerdown',cancelAnim,true);
+
+  // core vv-resize handler (and any other caller) now does the
+  // minimal ensure-visible instead of bottom-align + centre
+  ui3TextEditCenterView=function(){
+    const vv=window.visualViewport;
+    if(vv)ui3TEVVH=vv.height;
+    ensure(actualKb(),true);
+  };
+  const origClose=ui3CloseTextEditor;
+  ui3CloseTextEditor=function(save){
+    cancelAnim();
+    return origClose(save);
+  };
+  const origOpen=ui3OpenTextEditor;
+  ui3OpenTextEditor=function(item){
+    const r=origOpen(item);
+    try{
+      if(ui3TextEdit&&ui3TextEdit.item===item&&ui3TextEdit.savedPan){
+        // undo the core bottom-align/centre and any chrome-hide
+        // pan synchronously, before paint and before the rAF
+        // focus opens the keyboard: the shape starts exactly
+        // where the user double-tapped it
+        cancelAnim();
+        panX=ui3TextEdit.savedPan.x;
+        panY=ui3TextEdit.savedPan.y;
+        applyPan();
+        const kb=kbOverlayH>0?kbOverlayH
+          :(windowResized()?0:predictedKb());
+        ensure(kb,true);
+      }
+    }catch(_){}
+    return r;
+  };
+  window.__ui3Fix170a={
+    ensure:()=>ensure(actualKb(),true),
+    predictedKb,
+    state:()=>({
+      panX,panY,animating:!!anim,kbOverlayH,
+      predictedKb:predictedKb(),windowResized:windowResized(),
+      editing:!!ui3TextEdit,
+      shape:(()=>{const r=shapeRect();
+        return r?{left:r.left,top:r.top,right:r.right,
+          bottom:r.bottom}:null;})(),
+      safe:safeRect(actualKb())
+    })
+  };
+})();
+
+// ---------- fixed170 item 2: gui icon size scales with shape ----------
+// Small shapes were covered by the gui icon (green 窓 icon over the
+// text). Spec decided with Shion: the icon scales with the shape,
+// upper limit = the current size, and the half-short-side bound.
+//
+// The old scale (core iconOffset, duplicated in the two scroll-icon
+// drawers) was
+//   scale = min(2, max(0.35, (w-4)/10), (h-4)/12)   icon box 11*scale
+// which only starts shrinking below ~28px and then tracks ~0.92 of
+// the short side: a 30x30 shape got a 22px icon, 120x28 got 22px.
+//
+// New size, cap-priority clamp:
+//   icon = min(currentIcon, shortSide/2)
+// i.e. large shapes keep exactly the current size (never bigger),
+// and once half the short side drops below the current size the
+// icon follows half the short side down (30x30 -> 15px,
+// 120x28 -> 14px, 16x16 -> 8px). The cap wins when half the short
+// side exceeds the current size, otherwise large shapes would get
+// icons far bigger than today, the opposite of the complaint.
+//
+// Applied through the shared iconOffset, so the gui, lock and
+// group badges in the same corner row shrink together and their
+// spacing (15*scale) compacts with them; a gui-only shrink would
+// leave the stacked row mismatched and still covering the shape.
+// The two scroll-icon drawers duplicate the old scale formula
+// inline instead of calling iconOffset, so they are re-assigned
+// here with bodies copied from fix160_module.js
+// (ui3ScrollDrawFrameIcons, the live version; scroll_module's
+// original is superseded by it) and fix148_module.js
+// (ui3DrawScrollIconAt), changing only the scale line. If those
+// bodies change in a later fix, re-copy them here or move the
+// scale into iconOffset upstream.
+//
+// Coverage: page loop (edit + test), window-interior items
+// (ui3DrawWindowInsideBody, incl. nested scroll), test-mode open
+// windows (fix167a drawItem wrap) all reach drawGuiIcon ->
+// iconOffset. Scroll frames on the page and inside windows use
+// the two re-assigned drawers. The つながり badge (窓/遷 circle in
+// tsunagari_module.js) is inside that module's closure and cannot
+// be overridden from here; it needs its own one-line patch there
+// (see the fixed170 build notes).
+//
+// Append this module after fix169 (and after fix148/fix160, whose
+// scroll drawers it replaces).
+(function(){
+  if(window.__ui3Fix170b)return;
+
+  // the pre-fixed170 scale, kept for the cap and for verification
+  function currentScale170(item){
+    const w=Number(item&&item.w)||0,h=Number(item&&item.h)||0;
+    return Math.min(2,Math.max(0.35,(w-4)/10),(h-4)/12);
+  }
+  function iconScale170(item){
+    const cur=currentScale170(item);
+    const w=Math.abs(Number(item&&item.w)||0);
+    const h=Math.abs(Number(item&&item.h)||0);
+    // degenerate box (zero/negative side, e.g. an edge shape):
+    // keep the current behaviour instead of vanishing the icon
+    if(!(w>0&&h>0))return cur;
+    // icon box is 11*scale; cap it at half the short side
+    return Math.min(cur,Math.min(w,h)/2/11);
+  }
+
+  const applied={iconOffset:false,scrollAt:false,scrollFrame:false};
+
+  // core gui/lock/group badges: one shared offset+scale
+  if(typeof iconOffset==='function'){
+    iconOffset=function(item,index,count){
+      const scale=iconScale170(item);
+      const spacing=15*scale;
+      return{x:item.x+2+Math.max(0,count-1-index)*spacing,
+        y:item.y+2,scale};
+    };
+    applied.iconOffset=true;
+  }
+
+  // scroll icon inside a window body (copy of fix148_module.js
+  // ui3DrawScrollIconAt, scale line changed)
+  if(typeof ui3DrawScrollIconAt==='function'){
+    ui3DrawScrollIconAt=function(item){
+      const scale=iconScale170(item);
+      ctx.save();
+      if(Number(item.angle)){const rc=ui3RotCenter(item);ctx.translate(rc.x,rc.y);ctx.rotate(Number(item.angle)*Math.PI/180);ctx.translate(-rc.x,-rc.y);}
+      ctx.translate(item.x+2+(item.gui?15*scale:0),item.y+2);ctx.scale(scale,scale);
+      ctx.fillStyle='#ff9f43';ctx.strokeStyle='#6b3a00';ctx.lineWidth=1;
+      ctx.beginPath();ctx.roundRect(0,0,11,11,2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.1;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();
+      ctx.moveTo(5.5,2.2);ctx.lineTo(5.5,8.8);
+      ctx.moveTo(3.2,4.2);ctx.lineTo(5.5,2);ctx.lineTo(7.8,4.2);
+      ctx.moveTo(3.2,6.8);ctx.lineTo(5.5,9);ctx.lineTo(7.8,6.8);
+      ctx.stroke();
+      ctx.restore();
+    };
+    applied.scrollAt=true;
+  }
+
+  // scroll icon for frames on the page (copy of fix160_module.js
+  // ui3ScrollDrawFrameIcons, scale line changed)
+  if(typeof ui3ScrollDrawFrameIcons==='function'){
+    ui3ScrollDrawFrameIcons=function(){
+      for(const F of items){
+        if(!F.scroll||F.windowBody)continue;
+        if(!ui3TestMode&&typeof ui3EditorWindowBodyEditingId!=='undefined'
+            &&ui3EditorWindowBodyEditingId
+            &&items.some(x=>x.windowBody&&x.windowId===ui3EditorWindowBodyEditingId))continue;
+        if(typeof ui3ItemOffCanvas==='function'&&ui3ItemOffCanvas(F))continue;
+        const ix=F.x+7,iy=F.y+7;
+        if(ui3PageScroll&&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')
+            &&ui3ScrollPageMembers().includes(F)){
+          if(!(ix>=0&&ix<=ui3LW&&iy>=0&&iy<=ui3LH))continue;
+        }
+        let hidden=false;
+        for(const G of items){
+          if(!G.scroll||G.windowBody||G===F||ui3ScrollIsExpandedFor(G))continue;
+          if(ui3ScrollMembers(G).includes(F)
+              &&!ui3ScrollPointInFrameViewport(G,{x:ix,y:iy})){hidden=true;break;}
+        }
+        if(hidden)continue;
+        const coreCount=(F.gui?1:0)+(F.locked?1:0)+(F.groupId?1:0);
+        const scale=iconScale170(F);
+        ctx.save();ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+        if(Number(F.angle)){
+          const rc=ui3RotCenter(F);
+          ctx.translate(rc.x,rc.y);ctx.rotate(Number(F.angle)*Math.PI/180);
+          ctx.translate(-rc.x,-rc.y);
+        }
+        ctx.translate(F.x+2+coreCount*15*scale,F.y+2);ctx.scale(scale,scale);
+        ctx.fillStyle='#ff9f43';ctx.strokeStyle='#6b3a00';ctx.lineWidth=1;
+        ctx.beginPath();ctx.roundRect(0,0,11,11,2);ctx.fill();ctx.stroke();
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.1;ctx.lineCap='round';ctx.lineJoin='round';
+        ctx.beginPath();
+        ctx.moveTo(5.5,2.2);ctx.lineTo(5.5,8.8);
+        ctx.moveTo(3.2,4.2);ctx.lineTo(5.5,2);ctx.lineTo(7.8,4.2);
+        ctx.moveTo(3.2,6.8);ctx.lineTo(5.5,9);ctx.lineTo(7.8,6.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+    applied.scrollFrame=true;
+  }
+
+  window.__ui3Fix170b={
+    applied,
+    scale:(w,h)=>iconScale170({w,h}),
+    iconSize:(w,h)=>11*iconScale170({w,h}),
+    currentIconSize:(w,h)=>11*currentScale170({w,h})
+  };
 })();
 
 })();
