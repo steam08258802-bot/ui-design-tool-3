@@ -1994,7 +1994,7 @@ document.getElementById('copyItemBtn').onclick=()=>{const targets=selectedItems.
       const topItems=[];for(const o of pd.items||[])topItems.push(o&&o.type==='image'&&typeof o.src==='string'?{...o,src:await ghAsset(o.src)}:o);
       status.textContent='JSONを保存中…';
       const projName=(typeof projects!=='undefined'&&typeof activeProjectId!=='undefined')?(projects.find(x=>x.id===activeProjectId)?.name||''):'';
-      const content=JSON.stringify({version:4,app:'ui-design-tool-3',name:projName,pages:fullPages,windows:fullWindows,currentPageId:pd.currentPageId,canvas:pd.canvas,bgColor:pd.bgColor,bgGrad:pd.bgGrad||null,bgImages:topBg,bgImage:topBg.length?topBg[topBg.length-1]:null,items:topItems},null,2);
+      const content=JSON.stringify({version:4,app:'ui-design-tool-3',name:projName,pages:fullPages,windows:fullWindows,currentPageId:pd.currentPageId,canvas:pd.canvas,bgColor:pd.bgColor,bgGrad:pd.bgGrad||null,bgImages:topBg,bgImage:topBg.length?topBg[topBg.length-1]:null,items:topItems,myList:pd.myList||[]},null,2);
       const api='https://api.github.com/repos/'+repo+'/contents/'+filePath.split('/').map(encodeURIComponent).join('/');
       await putGitHubFile(api,headers,btoa(unescape(encodeURIComponent(content))),message);
       status.textContent='保存成功！\nPNG '+imgCount+'枚とJSON（完全版：全'+fullPages.length+'ページ・全'+fullWindows.length+'ウィンドウ）を保存しました。\n'+repo+'/'+filePath;
@@ -3970,7 +3970,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v1.9 (fixed165) is replaced by the build script.
+// v2.2 (fixed169) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4043,7 +4043,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[UI3]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nUI Design Tool 3 (v1.9 (fixed165))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nUI Design Tool 3 (v2.2 (fixed169))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4104,6 +4104,24 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v2.2',[
+      'ウィンドウGUIをマイリストに保存すると、リンク先のウィンドウも一緒に保存されるようになりました。別のページに追加するとウィンドウも新規制作されて繋ぎ替わり、本体はそのページの中央に表示されます。動作テストでも反応します。',
+      'つながりでgui動作中の表示が、画面上部に固定されるようになりました。カードと重なりません。',
+      'キャンバスの描画解像度が拡大率に合わせて上がるようになりました。拡大した時に文字や線がぼやけにくくなります。'
+    ]],
+    ['v2.1',[
+      '一覧画面に検索欄が付きました。プロジェクト保存・複製、遷移先、リンク先、ウィンドウ選択、レイヤー、マイリストで名前を打つと、その場所まで自動でスクロールして光ります。',
+      'マイリストが「プロジェクト毎」と「全体」の2つに分かれました。保存する時にどちらへ入れるか、両方か選べます。',
+      '選択画面では、ページやウィンドウの中のパーツが小さく字下げされて表示され、入れ子が分かりやすくなりました。',
+      'つながりでパーツを選ぶと、遷移先・リンク先が画面の右端に画像付きで表示されます。画像パーツもそのまま表示されるようになりました。',
+      '名前変更中は下のバーと一覧が隠れます。下のバーの「ページ編集」は、ウィンドウやスクロールの編集中は名前が変わります。',
+      '動作テストで、ウィンドウの中のGUIアイコンが出ない問題、スクロールが効かない場合がある問題を直しました。複数リンクしたウィンドウは全部開きます。',
+      'ウィンドウ本体がページに出ている間は、新しい図形も作れなくなりました。'
+    ]],
+    ['v2.0',[
+      'デザインを刷新しました。下のバーはスクロールなしの5つ（動作テスト／つながり／マイリスト／ページ編集／≡）になりました。レイヤー・スクロール・説明・リンク先は「ページ編集」の中、保存・書き出しとタイトルに戻るは「≡」の中にあります。',
+      'ボタンにアイコンが付き、色は意味のある3色（青＝画面の移動、緑＝動作テスト、赤＝戻る・削除）に絞りました。余白や文字の大きさ、角の丸みも全体で揃えました。'
+    ]],
     ['v1.9',[
       '下のバーに「つながり」が追加されました。全ての画面を並べて線で繋ぎ、遷移とウィンドウの関係を見ながら設定できます。図形をタップで選択してからスライドすると線が引けます。長押しで切り離し、カードの配置は保存されます。',
       'リンク先・ウィンドウ選択などの一覧で、対象を長押しすると複数選択できるようになりました。1つのウィンドウGUIに複数のウィンドウをリンクできます。',
@@ -5517,6 +5535,109 @@ function ui3SerializeWindow(w){
   if(!c.data.scroll)delete c.data.scroll;
   return c;
 }
+// ---- fixed169 item 1: a saved window-gui carries its linked
+// window(s). Placing it used to keep referencing the ORIGINAL
+// window, so ウィンドウ編集 jumped to the original's page and
+// test mode on another page did nothing (no body there). Now the
+// entry serializes every directly linked window plus everything
+// they reference transitively, and placing creates fresh windows,
+// rewires the gui to the copies and puts each direct body at the
+// centre of the destination page. Entries saved before fixed169
+// have no `windows` and keep the old reference behaviour.
+function ui3LinkedWindowIds169(o){
+  if(!o||o.windowBody)return [];
+  const ids=Array.isArray(o.windowIds)&&o.windowIds.length
+    ?o.windowIds:(o.windowId?[o.windowId]:[]);
+  return ids.filter(Boolean);
+}
+function ui3CollectLinkedWindows169(parts){
+  const regs=[],bodies={},seen=new Set(),queue=[];
+  for(const o of parts||[])
+    for(const wid of ui3LinkedWindowIds169(o))
+      if(!seen.has(wid)){seen.add(wid);queue.push(wid);}
+  const direct=queue.slice();
+  while(queue.length){
+    const wid=queue.shift();
+    const win=ui3Windows.find(w=>w.id===wid);
+    if(!win)continue;
+    regs.push(ui3SerializeWindow(win));
+    // body geometry template: an existing body anywhere, else the
+    // registration's template, else null (default size on place)
+    let body=null;
+    const scan=arr=>{for(const o of arr||[])
+      if(o&&o.windowBody&&o.windowId===wid&&!body)body=o;};
+    scan(items);
+    for(const pg of ui3Pages)scan(pg.data&&pg.data.items);
+    for(const w of ui3Windows)scan(w.data&&w.data.items);
+    if(!body&&win._bodyTemplate)body=win._bodyTemplate;
+    if(body)bodies[wid]=JSON.parse(JSON.stringify(
+      ui3MyListClean(body),
+      (k,v)=>k==='image'||k==='_encImg'?undefined:v));
+    for(const ref of ui3CollectReferencedWindows(win))
+      if(!seen.has(ref.id)){seen.add(ref.id);queue.push(ref.id);}
+  }
+  return {regs,bodies,direct};
+}
+function ui3CreateWindows169(regs){
+  const idMap=new Map(),created=[];
+  for(const r of regs||[]){
+    const nw=JSON.parse(JSON.stringify(r));
+    nw.id=ui3NewId('window');idMap.set(r.id,nw.id);
+    nw.sourcePageId=ui3CurrentWindowId?null:ui3CurrentPageId;
+    nw.sourceWindowId=ui3CurrentWindowId||null;
+    nw.sourceItemId=null;
+    nw.data=nw.data||{items:[]};
+    ui3RemapHostItemIds(nw.data.items||[]);
+    created.push(nw);
+  }
+  for(const nw of created){
+    for(const o of nw.data.items||[]){
+      if(o.windowId){
+        if(idMap.has(o.windowId))o.windowId=idMap.get(o.windowId);
+        else if(o.windowBody){delete o.windowBody;delete o.windowId;}
+        else{delete o.windowId;if(o.gui)o.windowGui=true;}
+      }
+      if(Array.isArray(o.windowIds)){
+        o.windowIds=o.windowIds.filter(id=>idMap.has(id))
+          .map(id=>idMap.get(id));
+        if(!o.windowIds.length)delete o.windowIds;
+        else if(!o.windowId)o.windowId=o.windowIds[0];
+      }
+      if(o.targetPageId&&!ui3Pages.some(p=>p.id===o.targetPageId))
+        delete o.targetPageId;
+      if(o.type==='image'&&o.src){
+        const img=new Image();o.image=img;o._enc=o.src;o._encImg=img;
+        img.onload=()=>redraw();img.src=o.src;
+      }
+    }
+    ui3Windows.push(nw);
+  }
+  return {idMap,created};
+}
+function ui3MakeBody169(template,win,cx,cy){
+  let body=template?ui3DeepCopyItem(template):null;
+  if(!body){
+    const wcv=(win&&win.data&&win.data.canvas)||{};
+    const wcw=Math.max(1,Number(wcv.width)||640),
+          wch=Math.max(1,Number(wcv.height)||360);
+    const bs=Math.min(640/wcw,360/wch,ui3LW/wcw,ui3LH/wch);
+    body={type:'rect',w:Math.max(1,Math.round(wcw*bs)),
+      h:Math.max(1,Math.round(wch*bs)),fill:'#ffffff',
+      dashPx:2,dashColor:'#000000',dashType:'solid'};
+  }
+  body.windowBody=true;body.windowId=win.id;
+  body.gui=false;body.locked=false;
+  delete body.groupId;delete body.windowIds;delete body.targetPageId;
+  body.id=ui3NewId('it');
+  body.x=Math.round(cx-(Number(body.w)||400)/2);
+  body.y=Math.round(cy-(Number(body.h)||300)/2);
+  if(body.type==='image'&&body.src){
+    const img=new Image();body.image=img;
+    body._enc=body.src;body._encImg=img;
+    img.onload=()=>redraw();img.src=body.src;
+  }
+  return body;
+}
 ui3MyListSaveFromSelection=function(){
   const base=selectedItems.length?selectedItems:(selected?[selected]:[]);
   const targets=[...new Set(base.flatMap(o=>o.groupId?groupMembers(o):[o]))]
@@ -5565,6 +5686,17 @@ ui3MyListSaveFromSelection=function(){
     w:bw,h:bh,items:JSON.parse(JSON.stringify(rel,
       (k,v)=>k==='image'||k==='_encImg'?undefined:v)),
     thumb:ui3MyListThumb(targets)};
+  // fixed169: window-gui parts bring their linked windows along
+  // (snapshot first so a window being edited serializes current)
+  if(withMembers.some(o=>ui3LinkedWindowIds169(o).length)){
+    ui3SavePageSnapshot();
+    const linked=ui3CollectLinkedWindows169(withMembers);
+    if(linked.regs.length){
+      entry.windows=linked.regs;
+      entry.bodies=linked.bodies;
+      entry.directWindows=linked.direct;
+    }
+  }
   ui3MyList.push(entry);ui3MyListPersist();ui3MyListRender();
 };
 function ui3PlaceWindowEntry(entry,cx,cy){
@@ -5626,6 +5758,11 @@ ui3MyListPlace=function(entry,cx,cy){
   const dx=cx-entry.w/2,dy=cy-entry.h/2,placed=[];
   const clones=(entry.items||[]).map(q=>JSON.parse(JSON.stringify(q)));
   ui3RemapHostItemIds(clones);
+  // fixed169: entries carrying linked windows create fresh copies;
+  // the gui rewires to them and each direct body appears at the
+  // centre of the destination page (cascade when several)
+  const linked=(entry.windows&&entry.windows.length)
+    ?ui3CreateWindows169(entry.windows):null;
   for(const c of clones){
     c.x=(Number(c.x)||0)+dx;c.y=(Number(c.y)||0)+dy;
     if(c.grad){const ng=ui3GradNorm(c.grad);if(ng)c.grad=ng;else delete c.grad;}
@@ -5633,10 +5770,23 @@ ui3MyListPlace=function(entry,cx,cy){
     if(gid&&!c.scroll)c.groupId=gid;
     else if(!gid)delete c.groupId;
     if(c.windowBody){delete c.windowBody;delete c.windowId;delete c.windowIds;}
+    else if(linked){
+      if(c.windowId){
+        if(linked.idMap.has(c.windowId))
+          c.windowId=linked.idMap.get(c.windowId);
+        else{delete c.windowId;if(c.gui)c.windowGui=true;}
+      }
+      if(Array.isArray(c.windowIds)){
+        c.windowIds=c.windowIds.filter(id=>linked.idMap.has(id))
+          .map(id=>linked.idMap.get(id));
+        if(!c.windowIds.length)delete c.windowIds;
+        else if(!c.windowId)c.windowId=c.windowIds[0];
+      }
+    }
     else if(c.windowId&&!ui3Windows.some(w=>w.id===c.windowId)){
       delete c.windowId;if(c.gui)c.windowGui=true;
     }
-    if(Array.isArray(c.windowIds)){
+    if(!linked&&Array.isArray(c.windowIds)){
       c.windowIds=c.windowIds.filter(id=>ui3Windows.some(w=>w.id===id));
       if(!c.windowIds.length)delete c.windowIds;
       else if(!c.windowId)c.windowId=c.windowIds[0];
@@ -5649,7 +5799,56 @@ ui3MyListPlace=function(entry,cx,cy){
     }
     items.push(c);placed.push(c);
   }
-  if(placed.length){syncSelection(placed);saveHistory();redraw();refreshLayerList();}
+  let bodies169=[];
+  if(linked){
+    const directOld=(entry.directWindows&&entry.directWindows.length)
+      ?entry.directWindows
+      :[...new Set(clones.flatMap(o=>ui3LinkedWindowIds169(o))
+          .map(id=>[...linked.idMap.entries()]
+            .find(([,v])=>v===id)?.[0]).filter(Boolean))];
+    directOld.forEach((oldId,i)=>{
+      const win=linked.created.find(w=>w.id===linked.idMap.get(oldId));
+      if(!win)return;
+      const body=ui3MakeBody169(
+        entry.bodies&&entry.bodies[oldId],win,
+        ui3LW/2+i*36,ui3LH/2+i*36);
+      items.push(body);bodies169.push(body);
+      if(typeof ui3UnhideWindowBody==='function')
+        ui3UnhideWindowBody(win.id);
+    });
+    // transitive windows with no body anywhere get one inside the
+    // created window whose gui links them, centred there
+    for(const win of linked.created){
+      const hasBody=items.some(o=>o.windowBody&&o.windowId===win.id)
+        ||linked.created.some(h=>(h.data.items||[])
+          .some(o=>o.windowBody&&o.windowId===win.id));
+      if(hasBody)continue;
+      const host=linked.created.find(h=>(h.data.items||[])
+        .some(o=>ui3LinkedWindowIds169(o).includes(win.id)));
+      if(!host)continue;
+      const hcv=(host.data&&host.data.canvas)||{};
+      const oldId=[...linked.idMap.entries()]
+        .find(([,v])=>v===win.id)?.[0];
+      host.data.items.push(ui3MakeBody169(
+        entry.bodies&&oldId&&entry.bodies[oldId],win,
+        (Number(hcv.width)||1280)/2,(Number(hcv.height)||720)/2));
+    }
+  }
+  if(placed.length){
+    if(bodies169.length){
+      // bodies shown at centre = body-editing state (lock + chip),
+      // same as ウィンドウ編集 showing all linked bodies
+      ui3EditorWindowBodyEditingId=bodies169[0].windowId;
+      syncSelection([bodies169[0]]);
+      const wp=document.getElementById('ui3WindowPanel');
+      const pp=document.getElementById('ui3PagePanel');
+      if(wp)wp.hidden=false;
+      if(pp)pp.hidden=true;
+      if(typeof ui3RenderWindowList==='function')
+        ui3RenderWindowList();
+    }else syncSelection(placed);
+    saveHistory();redraw();refreshLayerList();
+  }
 };
 
 // ---------- fixed156 (v1.6): Shion's 11-item list (2026-12-28) ----------
@@ -8647,6 +8846,20 @@ window.__ui3Fix162={
 //   card used to keep the mode and bodies shown).
 // - Shown-body name label is subtle: window name only, small,
 //   semi-transparent pill at the body's top-left corner.
+//
+// fixed167 items 5, 11 (Shion device feedback):
+// - Selecting a part shows its destination (遷移先 page /
+//   リンク先 windows, both tabs) as a thumbnail + name panel
+//   pinned to the right edge of the screen; it follows the
+//   selection and hides when the part has no destination (or
+//   nothing is selected). Pointer-events pass through, so
+//   card drag / line drawing under it is untouched.
+// - Image parts render their actual image in cards (page,
+//   body and gui cards, inner parts included) instead of a
+//   plain fill box. Loads are cached by src and shared; the
+//   card content hash carries the image load state, so a
+//   finished load re-renders exactly the affected cards and
+//   the fixed164 card/line caches stay intact.
 var ui3TsunagariLayout=null;
 (function(){
   const CARD_W=360,CARD_H=248,HEAD_H=30;
@@ -8698,6 +8911,7 @@ var ui3TsunagariLayout=null;
   let drag=null; // {mode:'card'|'line'|'pan'|'scroll'|'pinch',...}
   let pointers=new Map();
   let longTimer=null,longFired=false;
+  let previewEl=null,previewKey=''; // fixed167 item 5
 
   const esc=s=>String(s==null?'':s);
   function layout(){
@@ -9070,6 +9284,53 @@ var ui3TsunagariLayout=null;
     _ellCache.set(key,out);
     return out;
   }
+  // fixed167 item 11: image-part rendering. The live element
+  // (o.image, current page/window) is used when decoded;
+  // otherwise src/origSrc loads once into a src-keyed cache
+  // shared by every card showing that image. A finished load
+  // redraws; cardHash mixes the load state, so only cards
+  // containing the image re-render (fixed164 cache intact).
+  const _imgCache=new Map(); // src -> {id,state,img}
+  let _imgSeq=0;
+  const _liveImgTok=new WeakMap(); // item -> {img,id}
+  function imageInfo(o){
+    if(!o||o.windowBody)return null;
+    const src=(typeof o.src==='string'&&o.src)
+      ||(typeof o.origSrc==='string'&&o.origSrc)||'';
+    const live=o.image;
+    if(o.type!=='image'&&!live&&!src)return null;
+    let ent=src?_imgCache.get(src):null;
+    if(live&&(live.naturalWidth||live.width)
+        &&live.complete!==false){
+      if(src&&(!ent||ent.state!=='loaded')){
+        ent={id:ent?ent.id:++_imgSeq,state:'loaded',img:live};
+        _imgCache.set(src,ent);
+      }
+      if(ent)return {img:live,state:'loaded',key:'i'+ent.id};
+      let tok=_liveImgTok.get(o);
+      if(!tok||tok.img!==live){
+        tok={img:live,id:++_imgSeq};_liveImgTok.set(o,tok);
+      }
+      return {img:live,state:'loaded',key:'i'+tok.id};
+    }
+    if(src&&!ent){
+      ent={id:++_imgSeq,state:'loading',img:new Image()};
+      _imgCache.set(src,ent);
+      while(_imgCache.size>96){
+        const k0=_imgCache.keys().next().value;
+        if(k0===src)break;
+        _imgCache.delete(k0);
+      }
+      ent.img.onload=()=>{ent.state='loaded';if(ov)draw();};
+      ent.img.onerror=()=>{ent.state='error';if(ov)draw();};
+      ent.img.src=src;
+    }
+    if(ent&&ent.state==='loaded'
+        &&(ent.img.naturalWidth||ent.img.width))
+      return {img:ent.img,state:'loaded',key:'i'+ent.id};
+    return {img:null,state:ent?ent.state:'none',
+      key:'i'+(ent?ent.id:0)};
+  }
   function drawShape(s,card){
     const o=s.item,r=s.rect;
     g.save();
@@ -9133,6 +9394,32 @@ var ui3TsunagariLayout=null;
         g.beginPath();g.moveTo(r.x+r.w/2,r.y);g.lineTo(r.x+r.w,r.y+r.h);
         g.lineTo(r.x,r.y+r.h);g.closePath();g.fill();
       }else g.fillRect(r.x,r.y,r.w,r.h);
+      // fixed167 item 11: actual image over the fill box
+      // (placeholder while loading / on error), honouring the
+      // part's crop fractions and opacity like the editor
+      const im167=imageInfo(o);
+      if(im167&&im167.img&&r.w>0&&r.h>0){
+        const iw=im167.img.naturalWidth||im167.img.width;
+        const ih=im167.img.naturalHeight||im167.img.height;
+        if(iw&&ih){
+          const cr=o.crop||{};
+          const cl=Math.max(0,Math.min(0.95,Number(cr.l)||0));
+          const ct=Math.max(0,Math.min(0.95,Number(cr.t)||0));
+          const crr=Math.max(0,Math.min(0.95-cl,Number(cr.r)||0));
+          const cb=Math.max(0,Math.min(0.95-ct,Number(cr.b)||0));
+          g.save();
+          g.beginPath();g.rect(r.x,r.y,r.w,r.h);g.clip();
+          if(o.opacity!=null)
+            g.globalAlpha=Math.max(0,Math.min(100,
+              Number(o.opacity)))/100;
+          try{
+            g.drawImage(im167.img,cl*iw,ct*ih,
+              Math.max(1,(1-cl-crr)*iw),
+              Math.max(1,(1-ct-cb)*ih),r.x,r.y,r.w,r.h);
+          }catch(_){}
+          g.restore();
+        }
+      }
       if(o.scroll){
         g.strokeStyle='#ff9f43';g.setLineDash([5,4]);g.lineWidth=1.5;
         g.strokeRect(r.x,r.y,r.w,r.h);g.setLineDash([]);
@@ -9339,6 +9626,15 @@ var ui3TsunagariLayout=null;
       h=_mix(h,o.fill||'');h=_mix(h,o.textColor||'');
       h=_mix(h,Number(o.fontSize)||0);
       h=_mix(h,o.gui?1:0);h=_mix(h,o.targetPageId||'');
+      // fixed167 item 11: image identity + load state, so a
+      // finished load invalidates exactly the affected cards
+      const im167=imageInfo(o);
+      if(im167){
+        h=_mix(h,im167.key);h=_mix(h,im167.state);
+        h=_mix(h,Number(o.opacity==null?100:o.opacity));
+        if(o.crop)h=_mix(h,[o.crop.l,o.crop.t,o.crop.r,o.crop.b]
+          .map(v=>Number(v)||0).join(','));
+      }
       h=_mix(h,linkedWinIds(o).join(','));
       h=_mix(h,o.windowBody?1:0);h=_mix(h,o.windowId||'');
       if(o.windowBody){
@@ -9497,6 +9793,208 @@ var ui3TsunagariLayout=null;
     for(const w of ui3Windows)scan(winItems(w),null,w.id);
     return {pages,wins};
   }
+  // ---- fixed167 item 5: destination preview at right edge ----
+  // Destinations of the selected part, tab-relevant kind first:
+  // 遷移先 page and/or リンク先 windows (both tabs). A selected
+  // window body (target side) previews that window itself.
+  function selDestinations(){
+    if(!sel||!sel.item)return [];
+    const o=sel.item,trans=[],win=[];
+    if(o.windowBody){
+      const w=winMap().get(o.windowId);
+      if(w)win.push({kind:'win',id:w.id,label:'リンク先',
+        name:w.name||'ウィンドウ',
+        data:{...(w.data||{}),items:winItems(w)}});
+      return win;
+    }
+    if(o.targetPageId){
+      const pg=ui3Pages.find(p=>p.id===o.targetPageId);
+      if(pg)trans.push({kind:'page',id:pg.id,label:'遷移先',
+        name:pg.name||'ページ',
+        data:{...(pg.data||{}),items:pageItems(pg)}});
+    }
+    for(const wid of linkedWinIds(o)){
+      const w=winMap().get(wid);
+      if(w)win.push({kind:'win',id:w.id,label:'リンク先',
+        name:w.name||'ウィンドウ',
+        data:{...(w.data||{}),items:winItems(w)}});
+    }
+    return tab==='trans'?trans.concat(win):win.concat(trans);
+  }
+  // Destination thumbnail drawn here rather than via
+  // ui3ThumbCanvas: that helper draws image parts in an
+  // onload after its transform is restored, so images land
+  // at raw coordinates and clip. Here the transform is
+  // re-applied on load, and already-decoded images (the
+  // item 11 cache) draw synchronously.
+  function previewThumb(data){
+    const cv2=document.createElement('canvas');
+    cv2.width=168;cv2.height=104;
+    const gg=cv2.getContext('2d');
+    if(!gg)return cv2;
+    const bw=Math.max(1,(data&&data.canvas&&data.canvas.width)||1280);
+    const bh=Math.max(1,(data&&data.canvas&&data.canvas.height)||720);
+    gg.fillStyle=(data&&data.bgColor)||'#ffffff';
+    gg.fillRect(0,0,168,104);
+    const sc=Math.min(168/bw,104/bh);
+    const ox=(168-bw*sc)/2,oy=(104-bh*sc)/2;
+    const place=()=>gg.setTransform(sc,0,0,sc,ox,oy);
+    place();
+    for(const o of (data&&data.items)||[]){
+      if(!o||o.windowBody)continue;
+      const x=Number(o.x)||0,y=Number(o.y)||0;
+      const w=Math.max(1,Number(o.w)||10),h=Math.max(1,Number(o.h)||10);
+      const im=imageInfo(o);
+      if(im){
+        gg.fillStyle='#bbb';gg.fillRect(x,y,w,h);
+        if(im.img){
+          try{gg.drawImage(im.img,x,y,w,h);}catch(_){}
+        }else if(o.src||o.origSrc){
+          const img2=new Image();
+          img2.onload=()=>{place();
+            try{gg.drawImage(img2,x,y,w,h);}catch(_){}
+            gg.setTransform(1,0,0,1,0,0);};
+          img2.src=o.src||o.origSrc;
+        }
+      }else{
+        let fill=(typeof o.fill==='string'&&o.fill
+          &&o.fill!=='transparent')?o.fill:null;
+        if(!fill&&o.grad&&Array.isArray(o.grad.stops)
+            &&o.grad.stops.length)fill=o.grad.stops[0].color;
+        gg.fillStyle=fill||'#d9d9d9';
+        if(o.type==='shape'&&o.shape==='circle'){
+          gg.beginPath();
+          gg.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,7);gg.fill();
+        }else gg.fillRect(x,y,w,h);
+      }
+      if(o.text){
+        gg.fillStyle=o.textColor||'#222';
+        gg.font='bold '+Math.max(10,Math.min(48,
+          Number(o.fontSize)||24))+'px sans-serif';
+        const raw=String(o.text).split('\n')[0];
+        gg.save();gg.beginPath();gg.rect(x,y,w,h);gg.clip();
+        gg.fillText(raw,x+4,y+Math.min(h-4,34));
+        gg.restore();
+      }
+      if(o.scroll){
+        gg.strokeStyle='#e08a00';gg.lineWidth=Math.max(2,3/sc);
+        gg.setLineDash([8/sc,6/sc]);gg.strokeRect(x,y,w,h);
+        gg.setLineDash([]);
+      }
+    }
+    gg.setTransform(1,0,0,1,0,0);
+    return cv2;
+  }
+  // fixed168 item 3: preview position (saved in project layout)
+  function applyPreviewPos(){
+    if(!previewEl||!ov)return;
+    const pos=layout().previewPos;
+    if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)){
+      const ow=ov.clientWidth||0,oh=ov.clientHeight||0;
+      const pw=previewEl.offsetWidth||88;
+      const ph=previewEl.offsetHeight||120;
+      const x=Math.max(0,Math.min(pos.x,Math.max(0,ow-pw)));
+      const y=Math.max(0,Math.min(pos.y,Math.max(0,oh-ph)));
+      previewEl.style.left=x+'px';previewEl.style.top=y+'px';
+      previewEl.style.right='auto';
+    }else{
+      previewEl.style.left='auto';previewEl.style.right='8px';
+      previewEl.style.top='64px';
+    }
+  }
+  function bindPreviewDrag(el){
+    let pd=null;
+    el.addEventListener('pointerdown',e=>{
+      const r=el.getBoundingClientRect();
+      const or=ov.getBoundingClientRect();
+      pd={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,
+        ox:or.left,oy:or.top,moved:false};
+      try{el.setPointerCapture(e.pointerId);}catch(_){}
+      e.preventDefault();e.stopPropagation();
+    });
+    el.addEventListener('pointermove',e=>{
+      if(!pd||e.pointerId!==pd.id)return;
+      const ow=ov.clientWidth||0,oh=ov.clientHeight||0;
+      const pw=el.offsetWidth||88,ph=el.offsetHeight||120;
+      let x=e.clientX-pd.ox-pd.dx,y=e.clientY-pd.oy-pd.dy;
+      x=Math.max(0,Math.min(x,Math.max(0,ow-pw)));
+      y=Math.max(0,Math.min(y,Math.max(0,oh-ph)));
+      el.style.left=x+'px';el.style.top=y+'px';
+      el.style.right='auto';pd.moved=true;
+      e.preventDefault();e.stopPropagation();
+    });
+    const end=e=>{
+      if(!pd||e.pointerId!==pd.id)return;
+      if(pd.moved){
+        layout().previewPos={
+          x:parseFloat(el.style.left)||0,
+          y:parseFloat(el.style.top)||0};
+        try{ui3SavePageSnapshot();persistProject();}catch(_){}
+      }
+      pd=null;
+      e.preventDefault();e.stopPropagation();
+    };
+    el.addEventListener('pointerup',end);
+    el.addEventListener('pointercancel',end);
+  }
+  function updatePreview(){
+    if(!ov)return;
+    const dests=selDestinations();
+    // rebuild only when selection / destinations actually
+    // change; draw() runs on every pan/drag frame
+    const key=tab+'|'+(sel&&sel.item?sel.item.id||'':'')+'|'
+      +dests.map(d=>d.kind+':'+d.id+':'+d.name+':'
+        +((d.data&&d.data.items)||[]).length).join(',');
+    if(key===previewKey&&previewEl)return;
+    previewKey=key;
+    ov.dataset.preview=dests.map(d=>d.kind+':'+d.id).join(',');
+    if(!dests.length){
+      if(previewEl)previewEl.style.display='none';
+      return;
+    }
+    if(!previewEl){
+      previewEl=document.createElement('div');
+      previewEl.id='ui3TsunagariPreview';
+      // fixed168 item 3: ~2/3 size, initial position high
+      // (below the header, right edge), draggable; the moved
+      // position is saved in the project layout and restored.
+      previewEl.style.cssText='position:absolute;right:8px;top:64px;'
+        +'z-index:5;width:88px;'
+        +'max-height:calc(100% - 80px);overflow:hidden;'
+        +'display:flex;flex-direction:column;gap:6px;'
+        +'padding:6px;box-sizing:border-box;border-radius:10px;'
+        +'background:rgba(30,30,34,.92);border:1px solid #6a6a6e;'
+        +'pointer-events:auto;touch-action:none;cursor:move;'
+        +'user-select:none;-webkit-user-select:none';
+      ov.appendChild(previewEl);
+      bindPreviewDrag(previewEl);
+    }
+    applyPreviewPos();
+    previewEl.innerHTML='';
+    const small=dests.length>3;
+    for(const d of dests){
+      const box=document.createElement('div');
+      box.setAttribute('data-ui3-tsu-dest',d.kind+':'+d.id);
+      box.style.cssText='display:flex;flex-direction:column;'
+        +'align-items:center;gap:3px;min-width:0';
+      const lab=document.createElement('span');
+      lab.textContent=d.label;
+      lab.style.cssText='font-size:10px;font-weight:bold;color:'
+        +(d.kind==='page'?'#54b8ff':'#57c785');
+      const th=previewThumb(d.data);
+      th.style.cssText='width:'+(small?56:76)+'px;height:'
+        +(small?35:48)+'px;border-radius:5px;background:#fff;'
+        +'pointer-events:none;flex:none';
+      const nm=document.createElement('span');
+      nm.textContent=d.name;
+      nm.style.cssText='max-width:100%;font-size:11px;color:#eee;'
+        +'overflow:hidden;text-overflow:ellipsis;'
+        +'white-space:nowrap';
+      box.append(lab,th,nm);
+      previewEl.appendChild(box);
+    }
+    previewEl.style.display='flex';
+  }
   function draw(){
     if(!ov||!cv)return;
     const r=cv.getBoundingClientRect();
@@ -9555,23 +10053,11 @@ var ui3TsunagariLayout=null;
           bc.rect.w+4,bc.rect.h+4);g.restore();
       }
     }
-    if(guiMode){
-      // fixed162 item 8: edge highlight while gui動作 is active
-      const gf=findShape(cs,guiMode.item,guiMode.cardKey,guiMode.winId);
-      const gr=gf?gf.shape.rect:null;
-      if(gr){
-        g.save();
-        g.font='bold 12px sans-serif';
-        const label='gui動作中（外側タップで終了）';
-        const tw=g.measureText(label).width+12;
-        const lx=gr.x-5,ly=Math.max(gr.y-5-22,gr.y-27);
-        g.fillStyle='#0d3b2c';
-        g.fillRect(lx,ly,tw,20);
-        g.fillStyle='#2ee6a8';g.textAlign='left';g.textBaseline='middle';
-        g.fillText(label,lx+6,ly+10);
-        g.restore();
-      }
-    }
+    // fixed169 item 2: the gui動作 chip used to be painted on the
+    // canvas above the part and overlapped cards/lines; it is now
+    // a DOM chip fixed below the header (see paintHead), not
+    // movable. The green edge highlight stays at the part's layer.
+    updatePreview(); // fixed167 item 5
   }
 
   // ---- dialogs ----
@@ -9788,7 +10274,13 @@ var ui3TsunagariLayout=null;
     if(headEls.guiChip){
       headEls.guiChip.style.display=guiMode?'':'none';
       headEls.guiChip.textContent=guiMode
-        ?'gui動作中：'+partKindLabel(guiMode.item):'';
+        ?'gui動作中：'+partKindLabel(guiMode.item)
+          +'（外側タップで終了）':'';
+      // fixed below the header, above the canvas, never over a
+      // card's own position and not draggable (fixed169 item 2)
+      if(headEls.head)
+        headEls.guiChip.style.top=
+          (headEls.head.offsetHeight+8)+'px';
     }
     if(ov){
       ov.dataset.tab=tab;
@@ -9883,10 +10375,15 @@ var ui3TsunagariLayout=null;
     win.onclick=()=>setTab('win');
     const guiChip=document.createElement('span');
     guiChip.id='ui3TsunagariGuiMode';
-    guiChip.style.cssText='display:none;flex:none;padding:6px 10px;'
-      +'border-radius:999px;background:#0d3b2c;color:#2ee6a8;'
+    // fixed169 item 2: fixed at the top below the header (was in
+    // the header row + painted over the part on canvas, where it
+    // overlapped cards). Absolute in the overlay, pointer-events
+    // none so it never steals a tap, not movable.
+    guiChip.style.cssText='display:none;position:absolute;left:8px;'
+      +'top:64px;z-index:6;pointer-events:none;padding:6px 10px;'
+      +'border-radius:999px;background:#0d3b2cee;color:#2ee6a8;'
       +'border:1px solid #2ee6a8;font-size:13px;font-weight:bold';
-    head.append(back,undo,redo,trans,win,guiChip);
+    head.append(back,undo,redo,trans,win);
     // fixed162 item 2: ページ一覧 lives in a fixed-height strip
     // at the BOTTOM (ウィンドウ tab), outside the canvas, so
     // cards can never paint into it
@@ -9901,10 +10398,11 @@ var ui3TsunagariLayout=null;
     cv.style.cssText='flex:1;min-height:0;width:100%;touch-action:none;'
       +'display:block;user-select:none;-webkit-user-select:none;'
       +'-webkit-touch-callout:none';
-    ov.append(head,cv,pageStrip);
+    ov.append(head,cv,pageStrip,guiChip);
     document.body.appendChild(ov);
     g=cv.getContext('2d');
-    headEls={undo,redo,trans,win,pageStrip,guiChip};
+    headEls={undo,redo,trans,win,pageStrip,guiChip,head};
+    previewEl=null;previewKey='';
     sel=null;clearGuiMode();drag=null;
     bindPointer();
     window.addEventListener('resize',onResize);
@@ -9916,6 +10414,7 @@ var ui3TsunagariLayout=null;
     window.removeEventListener('resize',onResize);
     if(longTimer){clearTimeout(longTimer);longTimer=null;}
     ov.remove();ov=null;cv=null;g=null;headEls=null;
+    previewEl=null;previewKey='';
     sel=null;drag=null;clearGuiMode();
     pointers.clear();
     try{ui3SavePageSnapshot();persistProject();}catch(_){}
@@ -10334,6 +10833,9 @@ var ui3TsunagariLayout=null;
       kind:ln.kind,itemId:ln.item.id||null,targetId:ln.targetId,
       a:ln.a,b:ln.b})),
     partKindLabel,
+    get preview(){return ov?ov.dataset.preview||'':'';},
+    destinations:()=>selDestinations().map(d=>({
+      kind:d.kind,id:d.id,name:d.name,label:d.label})),
   };
 })();
 
@@ -10650,6 +11152,1716 @@ window.__ui3Fix163={
     }catch(_){}
     return r;
   };
+})();
+
+// ---- fixed166 (v2.0): design renewal ----
+// Bottom bar: exactly 5 always-visible, no scroll:
+//   動作テスト / つながり / マイリスト / ページ編集 / ≡
+// ページ編集 sheet: レイヤー 背景レイヤー スクロール(+編集) 説明 リンク先
+// ≡ sheet: 保存・書き出し タイトルに戻る
+// Existing buttons are MOVED (ids/handlers preserved), never recreated.
+// Restraint: icons only in bottom bar + sheets; 3 accent colours
+// (blue=move/screen, green=test/go, red=danger), rest neutral dark.
+// Scales (refactoring_ui): spacing 4/8/12/16/24, type 12/14/16,
+// radius 8 buttons / 12 panels, icon 24, label 12, bar 64, target >=48.
+(function(){
+  const footer=document.querySelector('footer');
+  if(!footer||document.getElementById('ui3PageEditBtn166'))return;
+  const $=id=>document.getElementById(id);
+  const st=document.createElement('style');st.id='ui3-fixed166-style';
+  st.textContent=[
+  ':root{--u166-bg:#202124;--u166-surface:#2b2c2e;--u166-surface2:#343536;--u166-border:#4b4b4b;--u166-text:#eeeeee;--u166-muted:#a8a8a8;--u166-blue:#54b8ff;--u166-green:#43b581;--u166-red:#e06666}',
+  'body{background:var(--u166-bg);color:var(--u166-text)}',
+  'header{background:var(--u166-surface);padding:8px;gap:4px}',
+  'button{padding:8px 12px;border:1px solid var(--u166-border);border-radius:8px;background:var(--u166-surface2);color:var(--u166-text);font-size:14px;line-height:1.25}',
+  'button:active{background:#454647}',
+  'button.tool-active{background:#174c82;border-color:var(--u166-blue);box-shadow:none;font-weight:700}',
+  '.tool-group{border-color:var(--u166-border);border-radius:8px;background:#262728;gap:4px;padding:4px 8px}',
+  '.group-label,.toolbar-label{font-size:12px;color:var(--u166-muted)}',
+  '#ui3PagePanel,#ui3WindowPanel,#ui3ScrollPanel,#layerPanel,#bgLayerPanel,#ui3LinkPanel,#ui3PickerPanel{background:#262728!important;border-color:var(--u166-border)!important;border-radius:12px!important}',
+  '#objectMenu,#guiSubMenu{background:#2b2c2e!important;border-color:var(--u166-border)!important;border-radius:12px!important}',
+  // bottom bar: 5 fixed, no scroll
+  'footer{height:64px;padding:4px 8px!important;gap:4px!important;overflow:hidden!important;background:var(--u166-surface)!important;align-items:stretch}',
+  'footer>.u166-tab{flex:1 1 0;min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;border:0;border-radius:12px;background:transparent;color:var(--u166-muted);font-size:12px;font-weight:500;white-space:nowrap}',
+  'footer>.u166-tab .u166-ico{width:24px;height:24px;display:block;line-height:0}',
+  'footer>.u166-tab .u166-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+  'footer>.u166-tab .u166-lab{font-size:12px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
+  'footer>.u166-tab:active{background:#3a3b3c}',
+  'footer>.u166-tab.u166-on{color:#fff;font-weight:700;background:#174c82}',
+  'footer>#ui3TestBtn.u166-on{background:#1e4d36;color:#fff}',
+  'footer>#ui3TestBtn{color:var(--u166-green)}',
+  'footer>#ui3TestBtn.u166-on{color:#fff}',
+  'footer>#ui3TsunagariBtn.u166-on,footer>#ui3MyListBtn.u166-on{background:#174c82}',
+  // sheets
+  '.u166-sheet{position:fixed;left:8px;right:8px;bottom:72px;z-index:35500;background:#262728;border:1px solid var(--u166-border);border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.55);display:grid;grid-template-columns:1fr 1fr;gap:8px}',
+  '.u166-sheet[hidden]{display:none!important}',
+  '.u166-sheet>button[hidden]{display:none!important}',
+  '.u166-sheet>button,.u166-sheet>#saveExportDropdown>button{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:var(--u166-surface2);font-size:14px;text-align:left}',
+  '.u166-sheet .u166-ico{width:24px;height:24px;flex:0 0 24px;line-height:0;color:var(--u166-muted)}',
+  '.u166-sheet .u166-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+  '.u166-sheet>#saveExportDropdown{display:block}',
+  '.u166-sheet>#backToProjectsBtn{color:var(--u166-red)}',
+  '.u166-sheet>#backToProjectsBtn .u166-ico{color:var(--u166-red)}',
+  'body.ui3-chrome-hidden .u166-sheet,body.ui3-input-compact .u166-sheet,body.ui3-input-compact-lite .u166-sheet,body.ui3-color-mode .u166-sheet,body.project-list .u166-sheet{display:none!important}',
+  '#ui3PagePanel,#ui3WindowPanel,#ui3ScrollPanel{bottom:72px!important}'
+  ].join('\n');
+  document.head.appendChild(st);
+
+  const ICONS={
+    test:'<path d="M7 4.5v15l13-7.5z"/>',
+    link:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M8.5 7.5l7 8M9 6h6"/>',
+    list:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
+    page:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+    menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+    layer:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    scroll:'<path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7"/><path d="M7 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2"/><path d="M12 8v8M9.5 13.5L12 16l2.5-2.5"/>',
+    desc:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6"/>',
+    links:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6L12.5 17.5"/>',
+    save:'<path d="M12 4v10M8 10l4 4 4-4"/><path d="M5 19h14"/>',
+    back:'<path d="M15 5l-7 7 7 7"/>'
+  };
+  function decorate(btn,icon,label){
+    if(!btn)return btn;
+    const text=label!=null?label:(btn.textContent||'').trim();
+    btn.innerHTML='<span class="u166-ico" aria-hidden="true"><svg viewBox="0 0 24 24">'+(ICONS[icon]||'')+'</svg></span><span class="u166-lab"></span>';
+    btn.querySelector('.u166-lab').textContent=text;
+    btn.setAttribute('aria-label',text);
+    return btn;
+  }
+
+  // sheets (created before moving buttons into them)
+  const pageSheet=document.createElement('div');
+  pageSheet.id='ui3PageEditSheet166';pageSheet.className='u166-sheet';pageSheet.hidden=true;
+  const menuSheet=document.createElement('div');
+  menuSheet.id='ui3MenuSheet166';menuSheet.className='u166-sheet';menuSheet.hidden=true;
+  document.body.append(pageSheet,menuSheet);
+
+  const pageEditBtn=document.createElement('button');
+  pageEditBtn.id='ui3PageEditBtn166';pageEditBtn.type='button';
+  const menuBtn=document.createElement('button');
+  menuBtn.id='ui3MenuBtn166';menuBtn.type='button';
+  menuBtn.setAttribute('aria-label','その他');
+
+  const testBtn=$('ui3TestBtn'),tsunaBtn=$('ui3TsunagariBtn'),myBtn=$('ui3MyListBtn');
+  // move sheet members (inventory: every old footer control keeps a home)
+  const move=(el,sheet,icon)=>{if(el){decorate(el,icon);sheet.appendChild(el);}};
+  move($('layerBtn'),pageSheet,'layer');
+  move($('bgLayerBtn'),pageSheet,'layer');
+  move($('ui3PageScrollBtn'),pageSheet,'scroll');
+  move($('ui3PageScrollEditBtn'),pageSheet,'scroll');
+  move($('ui3WindowBtn'),pageSheet,'desc');
+  move($('ui3LinksBtn'),pageSheet,'links');
+  const saveDrop=$('saveExportDropdown');
+  if(saveDrop){decorate($('saveExportToggle'),'save','保存・書き出し');menuSheet.appendChild(saveDrop);}
+  move($('backToProjectsBtn'),menuSheet,'back');
+
+  // main 5 in order
+  decorate(testBtn,'test');
+  decorate(tsunaBtn,'link');
+  decorate(myBtn,'list');
+  decorate(pageEditBtn,'page','ページ編集');
+  menuBtn.innerHTML='<span class="u166-ico" aria-hidden="true"><svg viewBox="0 0 24 24">'+ICONS.menu+'</svg></span>';
+  [testBtn,tsunaBtn,myBtn,pageEditBtn,menuBtn].forEach(b=>{if(b){b.classList.add('u166-tab');footer.appendChild(b);}});
+  // fileInput stays in footer, hidden
+  const fi=$('fileInput');if(fi)footer.appendChild(fi);
+
+  // test button label flips 動作テスト/編集に戻る in core handler:
+  // wrap it so icon+label structure survives, active pill syncs.
+  function syncTest(){
+    if(!testBtn)return;
+    const on=typeof ui3TestMode!=='undefined'&&!!ui3TestMode;
+    testBtn.classList.toggle('u166-on',on);
+    const lab=testBtn.querySelector('.u166-lab');
+    if(lab)lab.textContent=on?'編集に戻る':'動作テスト';
+  }
+  if(testBtn){
+    const orig=testBtn.onclick;
+    testBtn.onclick=function(e){
+      if(orig)orig.call(this,e);
+      if(!testBtn.querySelector('.u166-ico'))decorate(testBtn,'test');
+      closeSheets();syncTest();
+    };
+    syncTest();
+  }
+  function syncMy(){
+    if(!myBtn)return;
+    const strip=$('ui3MyListStrip');
+    myBtn.classList.toggle('u166-on',!!(strip&&strip.style.display!=='none'&&strip.style.display!==''));
+  }
+  if(myBtn)myBtn.addEventListener('click',()=>setTimeout(syncMy,0));
+
+  function closeSheets(){
+    pageSheet.hidden=true;menuSheet.hidden=true;
+    pageEditBtn.classList.remove('u166-on');menuBtn.classList.remove('u166-on');
+    pageEditBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-expanded','false');
+  }
+  function toggleSheet(sheet,btn){
+    const willOpen=sheet.hidden;
+    closeSheets();
+    if(willOpen){sheet.hidden=false;btn.classList.add('u166-on');btn.setAttribute('aria-expanded','true');}
+  }
+  pageEditBtn.addEventListener('click',e=>{e.stopPropagation();toggleSheet(pageSheet,pageEditBtn);});
+  menuBtn.addEventListener('click',e=>{e.stopPropagation();toggleSheet(menuSheet,menuBtn);});
+  // item tap closes its sheet (save/export toggle keeps menu flow:
+  // its own dropdown opens above; close sheet so it is not covered)
+  [pageSheet,menuSheet].forEach(sheet=>{
+    sheet.addEventListener('click',e=>{
+      if(e.target.closest('button'))setTimeout(closeSheets,0);
+    });
+  });
+  const saveToggle=$('saveExportToggle');
+  if(saveToggle)saveToggle.addEventListener('click',()=>setTimeout(closeSheets,0));
+  document.addEventListener('pointerdown',e=>{
+    if(pageSheet.hidden&&menuSheet.hidden)return;
+    if(e.target.closest('.u166-sheet')||e.target.closest('#ui3PageEditBtn166')||e.target.closest('#ui3MenuBtn166'))return;
+    if(e.target.closest('#saveExportMenu'))return;
+    closeSheets();
+  },true);
+  // icon-only where meaning is universal (Shion supplement):
+  // 閉じる -> ✕ (aria-label/title keep 閉じる), undo/redo already arrows.
+  function iconOnlyClose(root){
+    (root.querySelectorAll?root.querySelectorAll('button'):[]).forEach(b=>{
+      if((b.textContent||'').trim()==='閉じる'&&!b.dataset.u166x){
+        b.dataset.u166x='1';b.setAttribute('aria-label','閉じる');b.title='閉じる';
+        b.textContent='✕';b.classList.add('u166-close-x');
+      }
+    });
+  }
+  const xst=document.createElement('style');
+  xst.textContent='.u166-close-x{min-width:40px;min-height:40px;padding:4px 8px;font-size:16px;line-height:1}';
+  document.head.appendChild(xst);
+  iconOnlyClose(document);
+  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)
+    if(n.nodeType===1)iconOnlyClose(n);}).observe(document.body,{childList:true,subtree:true});
+  window.__ui3BottomBar166={closeSheets,pageSheet,menuSheet};
+})();
+
+// ---------- fixed167 part A: core / test / lock ----------
+// Items 1, 2, 7, 8, 9, 10 of Shion's fixed167 list. Inserted last,
+// before the final })(); — after scroll (ui3ScrollActionableHit),
+// fix161 (ui3WindowIdsOf), fix163 (body lock) and fix166 (bottom
+// bar), whose globals this module wraps. No core patches needed.
+//
+// 1. Name-change inputs hide the bottom bar + list panels.
+//    The two name inputs (ui3PageNameInput: page / window / scroll
+//    rename; itemNameInput: part name) are type=text, so the
+//    number-input compact chrome (ui3-input-compact) never fired
+//    for them and the footer + 一覧 strips stayed up under the
+//    keyboard. Focus on either now adds ui3-name-chrome167, which
+//    hides exactly the chrome the text-input mode hides (footer,
+//    page/window/scroll strips, layer/bg/link/picker/mylist
+//    panels, object/gui menus, the fixed166 sheets). The class is
+//    dropped on blur, and also by the redraw sync when the rename
+//    row was hidden while the input kept focus (Enter / Escape /
+//    名前確定 hide the row without blurring, which would otherwise
+//    leave the footer hidden for good).
+//
+// 2. The bottom-bar ページ編集 tab label is contextual:
+//    スクロール編集 inside the scroll internal editor
+//    (ui3ScrollInner), ウィンドウ編集 inside a window
+//    (ui3CurrentWindowId) or while window bodies are displayed
+//    on the page (the fixed163 lock), else ページ編集. Synced
+//    after every redraw, which every screen transition ends with.
+//
+// 7. Test mode: gui icons of gui buttons inside an open window
+//    were not drawn. The page loop draws gui icons even in test
+//    mode, and the body-cache painter draws them in edit mode,
+//    but the test-mode chain painter only called drawItem. The
+//    drawItem wrap below adds the icon in test mode for gui
+//    parts that are not in the current items (i.e. inside a
+//    window body, incl. nested windows and scroll members, whose
+//    drawn coords/clipping the chain painter already set up).
+//    Page parts keep the single icon from the page loop; the
+//    icon slot matches the body-cache painter (scroll parts use
+//    slot 1 of 2).
+//
+// 8. Test mode: a gui part on a page-scroll page sometimes did
+//    not fire, and page scrolling sometimes did not start.
+//    ui3ScrollActionableHit judged candidates and blockers by
+//    bounding box only, and counted a merely gui-ified part
+//    (no window/page link) as actionable:
+//      - a gui button under the empty corner of a circle/triangle
+//        shape's bbox was "blocked" by a part that is not drawn
+//        there and that the core hit test would miss;
+//      - a drag starting on a gui-only part (or on the empty
+//        corner of a shape gui part) was eaten as a gui tap that
+//        does nothing, so the page/frame never scrolled — the
+//        scroll module's own comment says a linkless gui part
+//        must not eat the gesture, but the hit test returned it.
+//    The replacement below is the same search with core-parity
+//    hit shapes (ui3ShapeHit / crop polygon / crop rect),
+//    actionable = gui with a window or page link (incl. the
+//    core's sourceItemId fallback), and blockers the core test
+//    hit test skips (hidden window bodies, windowId parts that
+//    are not gui) no longer block. A plain part visibly covering
+//    the button still blocks it, containers still do not.
+//    ui3ScrollVisibleHit gets the same shape/skip parity so its
+//    top-hit fallback cannot lend coords to an invisible part.
+//    (The inside-window scroll branches keep their bbox check;
+//    the core's inside-window gui search is bbox-based too.)
+//
+// 9. Lock: creation stopped while body displayed (buttons
+//    unresponsive, canvas creates nothing).
+// 10. Multi-linked window-gui (windowIds[]) in test mode opens
+//     ALL linked windows stacked, like ウィンドウ編集 shows all
+//     bodies. The core tap handling is left untouched (pulse,
+//     scroll lending, can-open checks): a capture listener only
+//     records a multi-link candidate, and once the core has
+//     opened the primary (180ms pulse) the stack is expanded to
+//     every linked window whose body exists in the host (page
+//     items, or the host window's items when tapped inside a
+//     window). Bodies are not materialised in test mode, so a
+//     linked window with no body in the host is skipped — after
+//     one ウィンドウ編集 the bodies exist on the page and all
+//     open. A ui3TestChain wrap computes sibling rects from the
+//     host level instead of nesting each sibling inside the
+//     previous one; drawing, scroll-in-window and the erase
+//     pass all read the chain, so they follow. Taps hit the top
+//     (last linked) window; an outside tap pops one window at a
+//     time, revealing the next sibling underneath.
+
+(function(){
+  if(window.__ui3Fix167a)return;
+  const $=id=>document.getElementById(id);
+  const NAME_INPUT_IDS=['ui3PageNameInput','itemNameInput'];
+
+  // ---- item 1: name-input chrome hide ----
+  const st=document.createElement('style');
+  st.id='ui3-fixed167a-style';
+  st.textContent='body.ui3-name-chrome167 footer,'
+    +'body.ui3-name-chrome167 #ui3PagePanel,'
+    +'body.ui3-name-chrome167 #ui3WindowPanel,'
+    +'body.ui3-name-chrome167 #ui3ScrollPanel,'
+    +'body.ui3-name-chrome167 #layerPanel,'
+    +'body.ui3-name-chrome167 #bgLayerPanel,'
+    +'body.ui3-name-chrome167 #ui3LinkPanel,'
+    +'body.ui3-name-chrome167 #ui3PickerPanel,'
+    +'body.ui3-name-chrome167 #ui3MyListStrip,'
+    +'body.ui3-name-chrome167 #objectMenu,'
+    +'body.ui3-name-chrome167 #guiSubMenu,'
+    +'body.ui3-name-chrome167 .u166-sheet'
+    +'{display:none!important}';
+  document.head.appendChild(st);
+  function nameInputVisible(input){
+    if(!input)return false;
+    const row=input.id==='ui3PageNameInput'
+      ?$('ui3PageNameToolbarRow'):$('nameToolbarRow');
+    return !row||!row.hidden;
+  }
+  function syncNameChrome167(){
+    const a=document.activeElement;
+    const on=!!(a&&NAME_INPUT_IDS.includes(a.id)
+      &&nameInputVisible(a));
+    if(on&&!document.body.classList.contains('ui3-name-chrome167')){
+      document.body.classList.add('ui3-name-chrome167');
+      try{
+        if(window.__ui3BottomBar166)
+          window.__ui3BottomBar166.closeSheets();
+      }catch(_){}
+    }else if(!on){
+      document.body.classList.remove('ui3-name-chrome167');
+    }
+    if(on&&typeof tool!=='undefined'&&tool==='rect'){
+      tool='select';
+      if(typeof updateToolButtons==='function')updateToolButtons();
+    }
+    return on;
+  }
+  document.addEventListener('focusin',e=>{
+    if(e.target&&NAME_INPUT_IDS.includes(e.target.id))
+      syncNameChrome167();
+  });
+  document.addEventListener('focusout',()=>{
+    setTimeout(syncNameChrome167,0);
+  });
+
+  // ---- item 2: contextual ページ編集 label ----
+  function pageEditLabel167(){
+    if(typeof ui3ScrollInner!=='undefined'&&ui3ScrollInner)
+      return 'スクロール編集';
+    if(ui3CurrentWindowId)return 'ウィンドウ編集';
+    if(typeof ui3BodyLockActive163==='function'
+        &&ui3BodyLockActive163())
+      return 'ウィンドウ編集';
+    return 'ページ編集';
+  }
+  function syncPageEditLabel167(){
+    const btn=$('ui3PageEditBtn166');
+    if(!btn)return;
+    const label=pageEditLabel167();
+    const lab=btn.querySelector('.u166-lab');
+    if(lab&&lab.textContent!==label)lab.textContent=label;
+    if(btn.getAttribute('aria-label')!==label)
+      btn.setAttribute('aria-label',label);
+  }
+
+  // redraw sync for items 1+2 (every transition ends in redraw)
+  if(typeof redraw==='function'){
+    const origRedraw=redraw;
+    redraw=function(){
+      const r=origRedraw();
+      try{syncNameChrome167();syncPageEditLabel167();syncCreationLock167();}catch(_){}
+      return r;
+    };
+  }
+  syncPageEditLabel167();
+
+  // ---- item 7: gui icons inside open windows in test mode ----
+  if(typeof drawItem==='function'
+      &&typeof drawGuiIcon==='function'){
+    const origDrawItem=drawItem;
+    drawItem=function(item){
+      const r=origDrawItem(item);
+      try{
+        if(ui3TestMode&&item&&item.gui&&!item.windowBody
+            &&!items.includes(item))
+          drawGuiIcon(item,item.scroll?1:0,item.scroll?2:1);
+      }catch(_){}
+      return r;
+    };
+  }
+
+  // ---- item 8: shape/actionable-parity scroll hit tests ----
+  function hitAt167(o,p,sh){
+    const q=ui3ToItemSpace(o,
+      {x:p.x+(sh?sh.x:0),y:p.y+(sh?sh.y:0)});
+    if(o.type==='shape')return ui3ShapeHit(o,q);
+    if(o.type==='image'&&o.cropPoly&&o.cropPoly.length>=3
+        &&typeof ui3PointInPoly==='function'
+        &&typeof ui3ImgPolyAbs==='function')
+      return ui3PointInPoly(ui3ImgPolyAbs(o),q);
+    const hr=(o.type==='image'&&o.crop
+      &&typeof ui3CropRect==='function')?ui3CropRect(o):o;
+    return q.x>=hr.x-0.01&&q.x<=hr.x+(hr.w||0)+0.01
+      &&q.y>=hr.y-0.01&&q.y<=hr.y+(hr.h||0)+0.01;
+  }
+  function coreSkipsInTest167(o){
+    // parts the core test hit test never returns: a window body
+    // that is not open, and a windowId part that is not gui
+    if(o.windowBody)
+      return !(typeof ui3TestWindowStack!=='undefined'
+        &&ui3TestWindowStack.includes(o.windowId));
+    return !!(o.windowId&&!o.gui);
+  }
+  function actionable167(o){
+    if(!o.gui||o.windowBody)return false;
+    if(o.windowId||o.targetPageId)return true;
+    // the core's fallback: a window registered from this part
+    return ui3Windows.some(w=>w.sourcePageId===ui3CurrentPageId
+      &&w.sourceItemId===o.id);
+  }
+  if(typeof ui3ScrollActionableHit==='function'){
+    ui3ScrollActionableHit=function(p){
+      for(let i=items.length-1;i>=0;i--){const o=items[i];
+        if(!actionable167(o))continue;
+        const sh=ui3ScrollShiftOf(o);
+        if(!hitAt167(o,p,sh))continue;
+        if(sh&&!ui3ScrollVisibleAt(o,p))continue;
+        if(ui3PageScroll
+            &&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')
+            &&ui3ScrollPageMembers().includes(o)
+            &&!(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH))continue;
+        let blocked=false;
+        for(let j=items.length-1;j>i;j--){const c=items[j];
+          if(c===o)continue;
+          if(c.scroll&&ui3ScrollTransitiveMembers(c).includes(o))
+            continue; // its container
+          if(coreSkipsInTest167(c))continue;
+          const csh=ui3ScrollShiftOf(c);
+          if(!hitAt167(c,p,csh))continue;
+          if(csh&&!ui3ScrollVisibleAt(c,p))continue;
+          blocked=true;break;
+        }
+        if(!blocked)return o;
+      }
+      return null;
+    };
+  }
+  if(typeof ui3ScrollVisibleHit==='function'){
+    ui3ScrollVisibleHit=function(p){
+      for(let i=items.length-1;i>=0;i--){const o=items[i];
+        if(coreSkipsInTest167(o))continue;
+        const sh=ui3ScrollShiftOf(o);
+        if(!hitAt167(o,p,sh))continue;
+        if(sh){
+          if(ui3PageScroll
+              &&!(ui3ScrollExpand&&ui3ScrollExpand.kind==='page')
+              &&ui3ScrollPageMembers().includes(o)
+              &&!(p.x>=0&&p.x<=ui3LW&&p.y>=0&&p.y<=ui3LH))continue;
+          if(!ui3ScrollVisibleAt(o,p))continue;
+        }
+        return o;
+      }
+      return null;
+    };
+  }
+
+  // ---- item 9: creation stopped while body lock holds ----
+  // Shion decision: ロック中は図形生成も止める。Creation buttons
+  // unresponsive, canvas creation drag creates nothing, image/bg
+  // add and MyList placement blocked; bodies/lock/selection stay.
+  function bodyLock167(){
+    return !ui3TestMode&&!ui3CurrentWindowId
+      &&!(typeof ui3ScrollInner!=='undefined'&&ui3ScrollInner)
+      &&typeof ui3BodyLockActive163==='function'
+      &&ui3BodyLockActive163();
+  }
+  function syncCreationLock167(){
+    const on=bodyLock167();
+    for(const id of ['rectBtn','imageBtn','bgImageBtn']){
+      const b=document.getElementById(id);
+      if(b){b.style.opacity=on?'0.35':'';b.setAttribute('aria-disabled',on?'true':'false');}
+    }
+    return on;
+  }
+  document.addEventListener('click',e=>{
+    if(bodyLock167()&&e.target&&e.target.closest
+        &&e.target.closest('#rectBtn,#imageBtn,#bgImageBtn')){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    }
+  },true);
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(bodyLock167()&&t&&(t.id==='imageInput'||t.id==='bgImageInput')){
+      t.value='';e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    }
+  },true);
+  document.addEventListener('pointerdown',e=>{
+    if(bodyLock167())syncCreationLock167();
+  },true);
+  if(typeof ui3MyListPlace==='function'){
+    const origPlace=ui3MyListPlace;
+    ui3MyListPlace=function(entry,cx,cy){
+      if(bodyLock167())return null;
+      return origPlace(entry,cx,cy);
+    };
+  }
+
+  // ---- item 10: multi-linked window-gui opens all in test ----
+  // sibling groups in the test stack: {base, ids} where ids are
+  // the expanded stack segment starting at index base, all hosted
+  // by the level below base (or the page when base is 0)
+  let siblingGroups167=[];
+  function groupAt167(index){
+    for(const g of siblingGroups167){
+      if(index<g.base||index>=g.base+g.ids.length)continue;
+      // the segment must still match the stack (a prefix match
+      // is a group whose top siblings were popped)
+      const seg=ui3TestWindowStack.slice(g.base,
+        g.base+g.ids.length);
+      if(seg.every((id,k)=>id===g.ids[k]))return g;
+    }
+    return null;
+  }
+  if(typeof ui3TestChain==='function'){
+    const origChain=ui3TestChain;
+    ui3TestChain=function(){
+      if(!siblingGroups167.length)return origChain();
+      try{
+        const chain=[];
+        for(let i=0;i<ui3TestWindowStack.length;i++){
+          const wid=ui3TestWindowStack[i];
+          const win=ui3Windows.find(w=>w.id===wid);
+          if(!win)break;
+          const g=groupAt167(i);
+          const host=g?(g.base>0?chain[g.base-1]:null)
+            :(i>0?chain[i-1]:null);
+          let body=null,viaPage=false;
+          if(host)body=(host.win.data?.items||[])
+            .find(o=>o.windowBody&&o.windowId===wid)||null;
+          if(!body){
+            body=items.find(o=>o.windowBody
+              &&o.windowId===wid)||null;
+            viaPage=true;
+          }
+          if(!body)break;
+          const ww=Math.max(1,Number((win.data||{}).canvas?.width)||200);
+          const wh=Math.max(1,Number((win.data||{}).canvas?.height)||200);
+          let rect;
+          if(!host||viaPage){
+            rect={x:Number(body.x)||0,y:Number(body.y)||0,
+              w:Number(body.w)||200,h:Number(body.h)||200};
+          }else{
+            const sx=host.rect.w/host.ww,sy=host.rect.h/host.wh;
+            rect={x:host.rect.x+(Number(body.x)||0)*sx,
+              y:host.rect.y+(Number(body.y)||0)*sy,
+              w:(Number(body.w)||200)*sx,
+              h:(Number(body.h)||200)*sy};
+          }
+          chain.push({win,body,rect,ww,wh});
+        }
+        return chain;
+      }catch(_){return origChain();}
+    };
+  }
+  function multiIds167(o){
+    if(!o||!o.gui||o.windowBody||o.targetPageId)return null;
+    const ids=typeof ui3WindowIdsOf==='function'
+      ?ui3WindowIdsOf(o)
+      :(o.windowId?[o.windowId]:[]);
+    const live=ids.filter(id=>ui3Windows.some(w=>w.id===id));
+    return live.length>=2&&live[0]===o.windowId?live:null;
+  }
+  document.addEventListener('pointerdown',e=>{
+    try{
+      if(!ui3TestMode||e.target!==canvas)return;
+      if(e.button!==0&&e.pointerType==='mouse')return;
+      const p=point(e);
+      let hit=null,hostArr=items;
+      const base=ui3TestWindowStack.slice();
+      if(!base.length){
+        hit=itemAt(p,true);
+      }else{
+        const chain=ui3TestChain();
+        const top=chain[chain.length-1];
+        if(!top)return;
+        const body=top.body,w=top.rect.w,h=top.rect.h;
+        const p2=Number(body.angle)
+          ?ui3RotAround(top.rect.x+w/2,top.rect.y+h/2,p,
+            -Number(body.angle)):p;
+        if(!(p2.x>top.rect.x&&p2.x<top.rect.x+w
+            &&p2.y>top.rect.y&&p2.y<top.rect.y+h))return;
+        const ww=Math.max(1,Number((top.win.data||{}).canvas?.width)||200);
+        const wh=Math.max(1,Number((top.win.data||{}).canvas?.height)||200);
+        const lx=(p2.x-top.rect.x)*(ww/w);
+        const ly=(p2.y-top.rect.y)*(wh/h);
+        const arr=top.win.data?.items||[];
+        hostArr=arr;
+        for(let i=arr.length-1;i>=0;i--){
+          const o=arr[i];
+          if(!o.gui)continue;
+          const q=ui3ToItemSpace(o,{x:lx,y:ly});
+          if(q.x>=Number(o.x)&&q.x<Number(o.x)+(Number(o.w)||0)
+              &&q.y>=Number(o.y)
+              &&q.y<Number(o.y)+(Number(o.h)||0)){hit=o;break;}
+        }
+      }
+      const ids=multiIds167(hit);
+      if(!ids)return;
+      const primary=ids[0];
+      // only windows whose body exists in the host can stack;
+      // test mode never materialises bodies
+      const openable=ids.filter(id=>
+        hostArr.some(o=>o.windowBody&&o.windowId===id)
+        ||items.some(o=>o.windowBody&&o.windowId===id));
+      if(openable.length<2||openable[0]!==primary)return;
+      setTimeout(()=>{
+        try{
+          if(!ui3TestMode)return;
+          const expect=base.concat([primary]);
+          if(ui3TestWindowStack.length!==expect.length
+              ||!expect.every((id,k)=>ui3TestWindowStack[k]===id))
+            return; // core did not open it (blocked / popped)
+          siblingGroups167=siblingGroups167.filter(
+            g=>g.base<base.length);
+          siblingGroups167.push(
+            {base:base.length,ids:openable.slice()});
+          ui3TestWindowStack=base.concat(openable);
+          ui3TestWindowOpen=true;
+          ui3TestWindowId=openable[openable.length-1];
+          redraw();
+        }catch(_){}
+      },200);
+    }catch(_){}
+  },true);
+
+  window.__ui3Fix167a={
+    syncNameChrome:syncNameChrome167,
+    pageEditLabel:pageEditLabel167,
+    syncPageEditLabel:syncPageEditLabel167,
+    bodyLock:bodyLock167,
+    syncCreationLock:syncCreationLock167,
+    siblingGroups:()=>siblingGroups167.map(
+      g=>({base:g.base,ids:g.ids.slice()})),
+    state:()=>({
+      nameChrome:document.body.classList
+        .contains('ui3-name-chrome167'),
+      label:pageEditLabel167(),
+      testStack:ui3TestWindowStack.slice(),
+      chainIds:ui3TestChain().map(lv=>lv.win.id),
+      siblingGroups:window.__ui3Fix167a.siblingGroups()
+    })
+  };
+})();
+
+// ---------- fixed167 part B: pickers / search / My List scopes ----------
+// (3) picker nesting look: parts inside a page/window/scroll are
+//     shown smaller than their container header and indented with a
+//     guide line, like the layer list's internal rows. Flat entries
+//     (the containers themselves in 保存/複製, the ウィンドウ一覧
+//     entries in ウィンドウ選択) keep the big thumbnail.
+// (4) search field in プロジェクト保存 / プロジェクト複製 /
+//     遷移先 / リンク先 / ウィンドウ選択 (the common section
+//     picker, so トリガー選択 gets it too) / レイヤー一覧 /
+//     マイリスト. Typing scrolls to the first name match and
+//     highlights it (other matches get a soft mark); the list is
+//     never filtered. Enter / 次へ cycles, Shift+Enter goes back.
+//     A collapsed group holding the match is expanded, and a match
+//     on another picker tab / My List scope switches to it.
+// (6) My List two scopes: per-project (stored as data.myList in
+//     the project, so it survives save/load/export and is copied
+//     on duplication) + global (existing uiDesignToolMyListV1).
+//     Saving asks プロジェクト毎 / 全体 / 両方; the strip has
+//     scope tabs with counts; copy/delete act on the entry's own
+//     scope; placing works from either scope as before.
+//
+// Implementation notes: this module is inserted last, inside the
+// main IIFE, so it wraps the outermost picker/render/save functions
+// left by fix155/157/160/161 and post-processes their DOM. CSS
+// (not inline styles) carries the nested look because fix157's
+// keepOpen paint() rewrites a row's inline cssText on toggle.
+(function(){
+  'use strict';
+
+  // ---------- shared helpers ----------
+  function norm167(s){
+    return String(s==null?'':s).toLowerCase()
+      .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60))
+      .replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0))
+      .replace(/\s+/g,'');
+  }
+  function deepCopy167(v){
+    try{return JSON.parse(JSON.stringify(v==null?null:v));}
+    catch(_){return v;}
+  }
+  function newMlId167(){
+    return (typeof ui3NewId==='function')
+      ?ui3NewId('ml')
+      :'ml_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+  }
+  function scrollTo167(el){
+    try{el.scrollIntoView({block:'center',inline:'nearest'});}
+    catch(_){try{el.scrollIntoView();}catch(__){}}
+  }
+
+  const style167=document.createElement('style');
+  style167.id='ui3-fixed167b-style';
+  style167.textContent=[
+    // (3) nested picker entries: smaller thumb, indented, guide line.
+    // The container header keeps its 112x64 thumbnail; children get
+    // 64x36. ウィンドウ一覧 entries are windows themselves: exempt.
+    '.u167-picker [data-ui3-group]{background:#333336;border-radius:10px}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"]){margin-left:20px;border-left:2px dashed #6a6a6e}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"])>[data-ui3-entry]{margin-left:10px;padding-top:5px!important;padding-bottom:5px!important}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"])>[data-ui3-entry]>div:first-child{flex:0 0 64px!important;width:64px!important}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"])>[data-ui3-entry]>div:first-child canvas{width:64px!important;height:36px!important}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"])>[data-ui3-entry]>div:nth-child(2)>div:first-child{font-size:13px!important}',
+    '.u167-picker [data-ui3-group-entries]:not([data-ui3-group-entries="winlist"])>[data-ui3-entry]>div:nth-child(2)>div:nth-child(2){font-size:11px!important}',
+    // (4) search marks. Outline (not background) so the selected
+    // row colour and fix161's multi-select outline survive clearing.
+    '.u167-search-match{box-shadow:inset 0 0 0 2px rgba(255,213,79,.55)!important}',
+    '.u167-search-hit{outline:3px solid #ffd54f!important;outline-offset:-3px;box-shadow:inset 0 0 0 2px rgba(255,213,79,.55)!important}',
+    '.u167-search-row{display:flex;align-items:center;gap:6px;flex:none}',
+    '.u167-search-row input{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #6a6a6e;background:#1e1f20;color:#eee;font-size:15px;box-sizing:border-box}',
+    '.u167-search-row button{flex:0 0 auto;padding:8px 12px;border-radius:8px;font-size:14px}',
+    '.u167-search-count{flex:0 0 auto;font-size:12px;color:#bbb;min-width:44px;text-align:right}',
+    // (6) My List scope tabs
+    '.u167-mylist-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
+    '.u167-mylist-tabs{display:flex;gap:6px;flex:0 0 auto}',
+    '.u167-mylist-tabs button{padding:8px 12px;border-radius:8px;font-size:14px;background:#38383c;color:#eee;border:1px solid #5a5a5e}',
+    '.u167-mylist-tabs button[aria-selected="true"]{background:#2a5a8a;border-color:#6aa6d8;font-weight:700}',
+    '.u167-mylist-head .u167-search-row{flex:1 1 180px}',
+    '#ui3MyListCells167{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px;align-items:flex-start;position:relative;overscroll-behavior-x:contain}',
+    '#ui3MyListCells167>.u167-search-hit{border-radius:10px}',
+    // layer search sticks to the top of the scrolling panel
+    '#ui3LayerSearchRow167{position:sticky;top:-10px;z-index:6;background:#262626;padding:8px 0;margin-bottom:6px}'
+  ].join('\n');
+  document.head.appendChild(style167);
+
+  // Search row builder. onInput(q) on every keystroke (list stays
+  // intact, caller scrolls/highlights), onEnter(shift) cycles.
+  function makeSearchRow167(idPrefix,onInput,onEnter){
+    const row=document.createElement('div');
+    row.className='u167-search-row';
+    if(idPrefix)row.id=idPrefix+'Row';
+    const input=document.createElement('input');
+    input.type='search';
+    input.placeholder='名前で検索';
+    input.setAttribute('aria-label','名前で検索');
+    if(idPrefix)input.id=idPrefix;
+    const count=document.createElement('span');
+    count.className='u167-search-count';
+    const next=document.createElement('button');
+    next.type='button';next.textContent='次へ';
+    next.setAttribute('aria-label','次の一致へ');
+    row.append(input,count,next);
+    input.addEventListener('input',()=>onInput(input.value));
+    input.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if(e.key==='Enter'){e.preventDefault();onEnter(!!e.shiftKey);}
+      else if(e.key==='Escape'&&input.value){
+        input.value='';onInput('');
+      }
+    });
+    input.addEventListener('pointerdown',e=>e.stopPropagation());
+    input.addEventListener('click',e=>e.stopPropagation());
+    next.addEventListener('pointerdown',e=>e.stopPropagation());
+    next.addEventListener('click',e=>{e.stopPropagation();onEnter(false);});
+    row._input=input;
+    row._setCount=t=>{t=t||'';if(count.textContent!==t)count.textContent=t;};
+    return row;
+  }
+  // Rank: name matches first (DOM order), then sub-only matches.
+  function rankMatches167(cands,q){
+    const nq=norm167(q);
+    if(!nq)return [];
+    const byName=[],bySub=[];
+    for(const c of cands){
+      if(norm167(c.name).includes(nq))byName.push(c);
+      else if(c.sub&&norm167(c.sub).includes(nq))bySub.push(c);
+    }
+    return byName.concat(bySub);
+  }
+  function paintMarks167(root,matches,currentEl){
+    for(const el of root.querySelectorAll('.u167-search-hit,.u167-search-match'))
+      el.classList.remove('u167-search-hit','u167-search-match');
+    for(const m of matches)if(m.el)m.el.classList.add('u167-search-match');
+    if(currentEl){
+      currentEl.classList.remove('u167-search-match');
+      currentEl.classList.add('u167-search-hit');
+    }
+  }
+
+  // ---------- (6) per-project My List state ----------
+  // list167 belongs to owner167 (a project id). Syncing on demand
+  // covers open / new / duplicate-open without touching every
+  // transition: whenever the active project differs from the
+  // owner, the list is (re)loaded from that project's stored data.
+  let list167=[];
+  let owner167=undefined;
+  let lastSubsetMyList167=null;
+  function syncProjectMyList167(){
+    const pid=(typeof activeProjectId!=='undefined')?activeProjectId:null;
+    if(owner167!==pid){
+      owner167=pid;
+      const p=pid&&typeof projects!=='undefined'
+        ?projects.find(x=>x.id===pid):null;
+      list167=(p&&p.data&&Array.isArray(p.data.myList))
+        ?deepCopy167(p.data.myList):[];
+    }
+    return list167;
+  }
+  function persistProjectMyList167(){
+    try{if(typeof persistProject==='function')persistProject();}
+    catch(_){}
+  }
+
+  // Project data carries the per-project list (persist + export
+  // pickers + ZIP all start from getProjectData).
+  if(typeof getProjectData==='function'){
+    const origGetProjectData167=getProjectData;
+    getProjectData=function(){
+      const pd=origGetProjectData167();
+      try{pd.myList=deepCopy167(syncProjectMyList167());}catch(_){}
+      return pd;
+    };
+  }
+  // Duplication / subset save: the copy gets its own deep copy of
+  // the per-project list (fresh entry ids, nothing shared).
+  if(typeof ui3BuildSubsetProject==='function'){
+    const origBuildSubset167=ui3BuildSubsetProject;
+    ui3BuildSubsetProject=function(pd,sel){
+      const sub=origBuildSubset167(pd,sel);
+      try{
+        sub.myList=(pd&&Array.isArray(pd.myList)?deepCopy167(pd.myList):[])
+          .map(en=>Object.assign({},en,{id:newMlId167()}));
+        lastSubsetMyList167=sub.myList;
+      }catch(_){}
+      return sub;
+    };
+  }
+  // ZIP export: the envelope is built field-by-field in zip_module,
+  // but ui3ZipRefRewrite receives it before stringifying. Attach
+  // after the rewrite so image data URLs in entries are not turned
+  // into images/ file references.
+  if(typeof ui3ZipRefRewrite==='function'){
+    const origZipRewrite167=ui3ZipRefRewrite;
+    ui3ZipRefRewrite=function(root,assets){
+      const r=origZipRewrite167(root,assets);
+      try{
+        if(root&&root.app==='ui-design-tool-3'&&Array.isArray(root.pages))
+          root.myList=deepCopy167(syncProjectMyList167());
+      }catch(_){}
+      return r;
+    };
+  }
+  // Project JSON import: the core handler replaces pages/windows
+  // but knows nothing of myList; adopt the imported list (or empty
+  // for old files) and persist it into the active project.
+  (function(){
+    const fi=document.getElementById('fileInput');
+    if(!fi||typeof fi.onchange!=='function')return;
+    const origOnChange167=fi.onchange;
+    fi.onchange=async function(e){
+      let imported=null;
+      try{
+        const f=fi.files&&fi.files[0];
+        if(f)imported=JSON.parse(await f.text());
+      }catch(_){}
+      const r=await origOnChange167.call(fi,e);
+      try{
+        if(imported&&Array.isArray(imported.pages)&&imported.pages.length){
+          list167=Array.isArray(imported.myList)
+            ?deepCopy167(imported.myList):[];
+          owner167=(typeof activeProjectId!=='undefined')
+            ?activeProjectId:null;
+          persistProjectMyList167();
+          if(typeof ui3MyListRender==='function')ui3MyListRender();
+        }
+      }catch(_){}
+      return r;
+    };
+  })();
+  // Opening a project refreshes the strip (counts / scope contents).
+  if(typeof openProject==='function'){
+    const origOpenProject167=openProject;
+    openProject=async function(id){
+      const r=await origOpenProject167(id);
+      try{
+        syncProjectMyList167();
+        if(typeof ui3MyListRender==='function')ui3MyListRender();
+      }catch(_){}
+      return r;
+    };
+  }
+
+  // ---------- (3)+(4) common section picker ----------
+  // Covers ウィンドウ選択 / リンク先 / トリガー選択 / 保存 / 複製.
+  if(typeof ui3OpenSectionPicker==='function'){
+    const origPicker167=ui3OpenSectionPicker;
+    ui3OpenSectionPicker=function(opts){
+      // プロジェクト保存: the JSON envelope is built field-by-field
+      // in fix155's onConfirm; inject the subset's myList afterwards
+      // so download/copy (currentProjectJson) carry it too.
+      if(opts&&opts.title==='プロジェクト保存'
+          &&typeof opts.onConfirm==='function'){
+        const origConfirm167=opts.onConfirm;
+        opts=Object.assign({},opts,{onConfirm:sel=>{
+          const r=origConfirm167(sel);
+          try{
+            const area=document.getElementById('jsonCodeArea');
+            if(area&&area.value){
+              const obj=JSON.parse(area.value);
+              obj.myList=deepCopy167(lastSubsetMyList167
+                ||syncProjectMyList167());
+              area.value=JSON.stringify(obj,null,2);
+              currentProjectJson=area.value;
+            }
+          }catch(_){}
+          return r;
+        }});
+      }
+      const overlay=origPicker167(opts);
+      try{decoratePicker167(overlay);}catch(_){}
+      return overlay;
+    };
+  }
+  function pickerCandidates167(overlay){
+    const out=[];
+    for(const page of overlay.querySelectorAll('[data-ui3-tabpage]')){
+      const tabKey=page.getAttribute('data-ui3-tabpage');
+      for(const el of page.querySelectorAll('[data-ui3-group],[data-ui3-entry]')){
+        const isHeader=el.hasAttribute('data-ui3-group');
+        const texts=el.children[1];
+        const name=texts&&texts.children[0]
+          ?texts.children[0].textContent:(el.textContent||'');
+        const sub=texts&&texts.children[1]
+          ?texts.children[1].textContent:'';
+        out.push({el,tabKey,isHeader,name,sub});
+      }
+    }
+    return out;
+  }
+  function decoratePicker167(overlay){
+    if(!overlay||overlay.querySelector('.u167-search-row'))return;
+    overlay.classList.add('u167-picker');
+    const panel=overlay.firstElementChild;
+    if(!panel)return;
+    let matches=[],idx=0,query='';
+    const goTo=()=>{
+      if(!matches.length)return;
+      const m=matches[idx];
+      // switch tab first, then expand the collapsed group
+      const tabBtn=overlay.querySelector(
+        '[data-ui3-tab="'+CSS.escape(m.tabKey)+'"]');
+      const tabPage=overlay.querySelector(
+        '[data-ui3-tabpage="'+CSS.escape(m.tabKey)+'"]');
+      if(tabBtn&&tabPage&&tabPage.style.display==='none')tabBtn.click();
+      let header=null;
+      if(m.isHeader)header=m.el;
+      else{
+        const wrap=m.el.closest('[data-ui3-group-entries]');
+        if(wrap&&wrap.previousElementSibling
+            &&wrap.previousElementSibling.hasAttribute('data-ui3-group'))
+          header=wrap.previousElementSibling;
+      }
+      if(header&&header.getAttribute('aria-expanded')==='false')
+        header.click();
+      paintMarks167(overlay,matches,m.el);
+      scrollTo167(m.el);
+      row._setCount((idx+1)+'/'+matches.length+'件');
+    };
+    const runSearch=(q,keepIdx)=>{
+      query=q;
+      if(!norm167(q)){
+        matches=[];idx=0;
+        paintMarks167(overlay,[],null);
+        row._setCount('');
+        return;
+      }
+      matches=rankMatches167(pickerCandidates167(overlay),q);
+      if(!keepIdx)idx=0;
+      if(idx>=matches.length)idx=0;
+      if(matches.length)goTo();
+      else{
+        paintMarks167(overlay,[],null);
+        row._setCount('0件');
+      }
+    };
+    const row=makeSearchRow167('ui3PickerSearch167',
+      q=>runSearch(q,false),
+      shift=>{
+        if(!query)return;
+        if(!matches.length){runSearch(query,false);return;}
+        idx=(idx+(shift?-1:1)+matches.length)%matches.length;
+        // DOM may have changed (keepOpen toggles); recollect but
+        // keep the cycle position
+        const fresh=rankMatches167(pickerCandidates167(overlay),query);
+        if(fresh.length){matches=fresh;idx%=matches.length;}
+        goTo();
+      });
+    // under the title bar, above note/tabs
+    panel.insertBefore(row,panel.children[1]||null);
+  }
+
+  // ---------- (4) 遷移先 picker ----------
+  // Separate overlay (fix160); entries are pages (containers), so
+  // they keep the big thumbnail - only search is added.
+  if(typeof ui3OpenTransitionTargetPicker==='function'){
+    const origTransition167=ui3OpenTransitionTargetPicker;
+    ui3OpenTransitionTargetPicker=function(){
+      const r=origTransition167();
+      try{
+        const overlay=document.getElementById('ui3TransitionTargetOverlay');
+        if(!overlay||overlay.querySelector('.u167-search-row'))return r;
+        const panel=overlay.firstElementChild;
+        if(!panel)return r;
+        let matches=[],idx=0,query='';
+        const candidates=()=>[...overlay.querySelectorAll(
+          '[data-ui3-transition-page]')].map(el=>({
+            el,
+            name:(el.querySelector('span')||el).textContent||'',
+            sub:''
+          }));
+        const goTo=()=>{
+          if(!matches.length)return;
+          paintMarks167(overlay,matches,matches[idx].el);
+          scrollTo167(matches[idx].el);
+          row._setCount((idx+1)+'/'+matches.length+'件');
+        };
+        const runSearch=(q,scroll)=>{
+          query=q;
+          if(!norm167(q)){
+            matches=[];idx=0;
+            paintMarks167(overlay,[],null);
+            row._setCount('');
+            return;
+          }
+          matches=rankMatches167(candidates(),q);
+          if(idx>=matches.length)idx=0;
+          if(matches.length){
+            if(scroll)goTo();
+            else{
+              paintMarks167(overlay,matches,matches[idx].el);
+              row._setCount((idx+1)+'/'+matches.length+'件');
+            }
+          }else{
+            paintMarks167(overlay,[],null);
+            row._setCount('0件');
+          }
+        };
+        const row=makeSearchRow167('ui3TransitionSearch167',
+          q=>{idx=0;runSearch(q,true);},
+          shift=>{
+            if(!query)return;
+            if(!matches.length){idx=0;runSearch(query,true);return;}
+            idx=(idx+(shift?-1:1)+matches.length)%matches.length;
+            const fresh=rankMatches167(candidates(),query);
+            if(fresh.length){matches=fresh;idx%=matches.length;}
+            goTo();
+          });
+        panel.insertBefore(row,panel.children[1]||null);
+        // ページ制作/複製 rebuilds the button list: re-mark only.
+        // Observe just that list (observing the panel would loop
+        // on the search row's own count updates).
+        const btnList=overlay.querySelector('[data-ui3-transition-page]');
+        if(btnList&&btnList.parentElement){
+          new MutationObserver(()=>{
+            if(query&&overlay.isConnected)runSearch(query,false);
+          }).observe(btnList.parentElement,{childList:true});
+        }
+      }catch(_){}
+      return r;
+    };
+  }
+
+  // ---------- (4) レイヤー一覧 search ----------
+  (function(){
+    const panel=document.getElementById('layerPanel');
+    const list=document.getElementById('layerList');
+    if(!panel||!list||typeof refreshLayerList!=='function')return;
+    let matches=[],idx=0,query='';
+    const rowName167=el=>{
+      if(el.classList.contains('ui3-layer-nested-row')){
+        const lab=el.children[1];
+        return lab?lab.textContent:'';
+      }
+      const item=(typeof items!=='undefined')
+        ?items[Number(el.dataset.itemIndex)]:null;
+      // grip, thumbnail canvas, name tag, meta, actions, ...
+      const tag=[...el.children].find(c=>c.tagName==='SPAN'
+        &&c.textContent.trim()!=='☰');
+      return ((item&&item.name)||'')+' '+((tag&&tag.textContent)||'');
+    };
+    const candidates167=()=>[...list.querySelectorAll(
+      ':scope>[data-item-index],.ui3-layer-nested-row')]
+      .filter(el=>el.style.display!=='none')
+      .map(el=>({el,name:rowName167(el),sub:''}));
+    // A match inside a collapsed window/scroll has no DOM row yet:
+    // expand its parent first (toggle click re-renders the list).
+    const expandFor167=q=>{
+      const nq=norm167(q);
+      if(!nq||typeof items==='undefined')return;
+      const innerOf=(o,arr,visited)=>{
+        if(o.windowBody&&o.windowId){
+          if(visited.has(o.windowId))return null;
+          const w=(typeof ui3Windows!=='undefined')
+            ?ui3Windows.find(x=>x.id===o.windowId):null;
+          if(!w||!w.data)return null;
+          visited.add(o.windowId);
+          return w.data.items||[];
+        }
+        if(o.scroll&&!o.windowBody
+            &&typeof ui3ScrollMembers==='function')
+          return ui3ScrollMembers(o,arr);
+        return null;
+      };
+      const hasMatch=(arr,depth,visited)=>{
+        for(const o of arr||[]){
+          if(!o)continue;
+          if(norm167(o.name||'').includes(nq))return true;
+          if(depth<2){
+            const inner=innerOf(o,arr,new Set(visited));
+            if(inner&&hasMatch(inner,depth+1,visited))return true;
+          }
+        }
+        return false;
+      };
+      for(const row of [...list.children]){
+        if(!row.dataset||row.dataset.itemIndex===undefined)continue;
+        const item=items[Number(row.dataset.itemIndex)];
+        if(!item)continue;
+        const toggle=row.querySelector(':scope>.ui3-layer-toggle');
+        if(!toggle||toggle.textContent.indexOf('▸')!==0)continue;
+        const inner=innerOf(item,items,new Set());
+        if(inner&&hasMatch(inner,0,new Set(
+            item.windowBody?[item.windowId]:[]))){
+          toggle.click();
+          return; // one expansion per search; recollect after
+        }
+      }
+    };
+    const paint167=()=>{
+      if(!query){paintMarks167(list,[],null);return;}
+      matches=rankMatches167(candidates167(),query);
+      if(idx>=matches.length)idx=0;
+      paintMarks167(list,matches,matches.length?matches[idx].el:null);
+      row._setCount(matches.length
+        ?(idx+1)+'/'+matches.length+'件':'0件');
+    };
+    const goTo167=()=>{
+      paint167();
+      if(matches.length)scrollTo167(matches[idx].el);
+    };
+    const row=makeSearchRow167('ui3LayerSearch167',
+      q=>{
+        query=q;idx=0;
+        if(!norm167(q)){matches=[];paint167();row._setCount('');return;}
+        expandFor167(q);
+        goTo167();
+      },
+      shift=>{
+        if(!query)return;
+        if(!matches.length){expandFor167(query);idx=0;goTo167();return;}
+        idx=(idx+(shift?-1:1)+matches.length)%matches.length;
+        goTo167();
+      });
+    panel.insertBefore(row,list);
+    // Re-renders (selection, reorder, toggle) keep the marks but
+    // never re-scroll; the list itself is never filtered.
+    const origRefresh167=refreshLayerList;
+    refreshLayerList=function(){
+      const r=origRefresh167.apply(this,arguments);
+      try{if(query)paint167();}catch(_){}
+      return r;
+    };
+    // Closing the panel (any path) clears the search.
+    new MutationObserver(()=>{
+      if(panel.style.display==='none'&&query){
+        query='';matches=[];idx=0;
+        row._input.value='';
+        row._setCount('');
+        paintMarks167(list,[],null);
+      }
+    }).observe(panel,{attributes:true,attributeFilter:['style']});
+  })();
+
+  // ---------- (6) My List strip: tabs + search ----------
+  let myTab167='global'; // existing entries live in global
+  let myQuery167='';
+  let myMatches167=[];   // [{scope,entry}] active scope first
+  let myIdx167=0;
+  function myEntryName167(en){
+    return (typeof ui3MyListDisplayName==='function')
+      ?ui3MyListDisplayName(en):((en&&en.name)||'');
+  }
+  function collectMyMatches167(q){
+    const nq=norm167(q);
+    if(!nq)return [];
+    syncProjectMyList167();
+    const scopes=myTab167==='project'
+      ?['project','global']:['global','project'];
+    const out=[];
+    for(const scope of scopes){
+      const arr=scope==='project'?list167:ui3MyList;
+      for(const entry of arr||[]){
+        if(norm167(myEntryName167(entry)).includes(nq)
+            ||norm167(entry.cat||'').includes(nq))
+          out.push({scope,entry});
+      }
+    }
+    return out;
+  }
+  function paintMyMatches167(scroll){
+    const strip=document.getElementById('ui3MyListStrip');
+    if(!strip)return;
+    const cells=[...strip.querySelectorAll('[data-ui3-mylist-scope]')];
+    for(const cell of cells)
+      cell.classList.remove('u167-search-hit','u167-search-match');
+    const countEl=document.getElementById('ui3MyListSearchCount167');
+    if(!myQuery167||!myMatches167.length){
+      if(countEl)countEl.textContent=myQuery167?'0件':'';
+      return;
+    }
+    const current=myMatches167[myIdx167];
+    let currentCell=null;
+    for(const cell of cells){
+      const scope=cell.getAttribute('data-ui3-mylist-scope');
+      const id=cell.getAttribute('data-ui3-mylist-id');
+      const hit=myMatches167.some(m=>m.scope===scope
+        &&String(m.entry.id||'')===id);
+      if(!hit)continue;
+      if(current&&current.scope===scope
+          &&String(current.entry.id||'')===id)currentCell=cell;
+      else cell.classList.add('u167-search-match');
+    }
+    if(currentCell){
+      currentCell.classList.add('u167-search-hit');
+      if(scroll){
+        const cellsRow=document.getElementById('ui3MyListCells167');
+        if(cellsRow){
+          cellsRow.scrollLeft=currentCell.offsetLeft
+            -cellsRow.clientWidth/2+currentCell.offsetWidth/2;
+        }
+      }
+    }
+    if(countEl)
+      countEl.textContent=(myIdx167+1)+'/'+myMatches167.length+'件';
+  }
+  function goToMyMatch167(){
+    if(!myMatches167.length){paintMyMatches167(false);return;}
+    const m=myMatches167[myIdx167];
+    if(m.scope!==myTab167){
+      myTab167=m.scope;
+      ui3MyListRender(); // rebuilds header; focus is restored there
+    }
+    paintMyMatches167(true);
+  }
+  function runMySearch167(q){
+    myQuery167=q;
+    myIdx167=0;
+    myMatches167=collectMyMatches167(q);
+    if(!norm167(q)){paintMyMatches167(false);return;}
+    goToMyMatch167();
+  }
+
+  if(typeof ui3MyListRender==='function'){
+    const origMyRender167=ui3MyListRender;
+    ui3MyListRender=function(){
+      const strip=document.getElementById('ui3MyListStrip');
+      if(!strip)return origMyRender167();
+      syncProjectMyList167();
+      const activeList=myTab167==='project'?list167:ui3MyList;
+      const prevInput=document.getElementById('ui3MyListSearch167');
+      const wasFocused=!!prevInput&&document.activeElement===prevInput;
+      const selStart=wasFocused?prevInput.selectionStart:null;
+      // Render the active scope with the core renderer (cell tap /
+      // drag / long-press behaviour unchanged), then restructure:
+      // header (tabs + search) above a horizontally scrolling row.
+      const savedGlobal=ui3MyList;
+      ui3MyList=activeList;
+      try{origMyRender167();}
+      finally{ui3MyList=savedGlobal;}
+      const cells=[...strip.children];
+      strip.innerHTML='';
+      strip.style.flexDirection='column';
+      strip.style.overflowX='hidden';
+      strip.style.overflowY='hidden';
+      strip.style.gap='6px';
+      strip.style.alignItems='stretch';
+      const head=document.createElement('div');
+      head.className='u167-mylist-head';
+      const tabs=document.createElement('div');
+      tabs.className='u167-mylist-tabs';
+      const mkTab=(scope,label,count)=>{
+        const b=document.createElement('button');
+        b.type='button';
+        b.textContent=label+'（'+count+'）';
+        b.setAttribute('data-ui3-mylist-tab',scope);
+        b.setAttribute('aria-selected',myTab167===scope?'true':'false');
+        b.addEventListener('click',()=>{
+          if(myTab167===scope)return;
+          myTab167=scope;
+          myIdx167=0;
+          myMatches167=collectMyMatches167(myQuery167);
+          ui3MyListRender();
+          paintMyMatches167(true);
+        });
+        return b;
+      };
+      tabs.append(
+        mkTab('project','プロジェクト毎',list167.length),
+        mkTab('global','全体',ui3MyList.length));
+      const searchRow=makeSearchRow167('ui3MyListSearch167',
+        q=>runMySearch167(q),
+        shift=>{
+          if(!myQuery167)return;
+          if(!myMatches167.length){runMySearch167(myQuery167);return;}
+          myIdx167=(myIdx167+(shift?-1:1)+myMatches167.length)
+            %myMatches167.length;
+          goToMyMatch167();
+        });
+      searchRow._input.value=myQuery167;
+      const countSpan=searchRow.querySelector('.u167-search-count');
+      if(countSpan)countSpan.id='ui3MyListSearchCount167';
+      head.append(tabs,searchRow);
+      const cellsRow=document.createElement('div');
+      cellsRow.id='ui3MyListCells167';
+      cells.forEach((cell,i)=>{
+        const entry=activeList[i];
+        if(entry){
+          cell.setAttribute('data-ui3-mylist-scope',myTab167);
+          cell.setAttribute('data-ui3-mylist-id',entry.id||'');
+        }else if(myTab167==='project'){
+          cell.textContent='（このプロジェクトにはまだ保存されていません。パーツを長押し→「保存」）';
+        }
+        cellsRow.appendChild(cell);
+      });
+      strip.append(head,cellsRow);
+      paintMyMatches167(false);
+      if(wasFocused){
+        const input=document.getElementById('ui3MyListSearch167');
+        if(input){
+          input.focus();
+          try{
+            const at=selStart==null?input.value.length:selStart;
+            input.setSelectionRange(at,at);
+          }catch(_){}
+        }
+      }
+    };
+  }
+  // Closing the strip clears its search (marks + query).
+  if(typeof ui3MyListShow==='function'){
+    const origMyShow167=ui3MyListShow;
+    ui3MyListShow=function(open){
+      if(!open){myQuery167='';myMatches167=[];myIdx167=0;}
+      return origMyShow167(open);
+    };
+  }
+  // Long-press menu: project entries copy/delete within the
+  // project list; global entries keep the core menu untouched.
+  if(typeof ui3MyListOpenMenu==='function'){
+    const origMyMenu167=ui3MyListOpenMenu;
+    ui3MyListOpenMenu=function(entry,idx,anchorRect){
+      syncProjectMyList167();
+      if(!list167.includes(entry)||ui3MyList.includes(entry))
+        return origMyMenu167(entry,idx,anchorRect);
+      ui3MyListCloseMenu();
+      const m=document.createElement('div');
+      m.id='ui3MyListMenu167';
+      m.style.cssText='position:fixed;z-index:49000;background:#303134;border:1px solid #666;border-radius:10px;padding:6px;display:flex;gap:6px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.5)';
+      const lab=document.createElement('span');
+      lab.textContent='プロジェクト毎';
+      lab.style.cssText='font-size:12px;color:#bbb;padding:0 4px';
+      const cp=document.createElement('button');
+      cp.type='button';cp.textContent='コピー';
+      const del=document.createElement('button');
+      del.type='button';del.textContent='削除';
+      del.style.cssText='background:#a33;border-color:#d66;color:#fff';
+      cp.onclick=()=>{
+        const at=list167.indexOf(entry);
+        if(at<0)return;
+        const clone=deepCopy167(entry);
+        clone.id=newMlId167();
+        clone.name=myEntryName167(entry)+'のコピー';
+        list167.splice(at+1,0,clone);
+        persistProjectMyList167();
+        ui3MyListRender();
+        ui3MyListCloseMenu();
+      };
+      del.onclick=()=>{
+        const at=list167.indexOf(entry);
+        if(at<0)return;
+        list167.splice(at,1);
+        persistProjectMyList167();
+        ui3MyListRender();
+        ui3MyListCloseMenu();
+      };
+      m.append(lab,cp,del);
+      document.body.appendChild(m);
+      m.style.left=Math.max(8,Math.min(anchorRect.left,
+        window.innerWidth-m.offsetWidth-8))+'px';
+      m.style.top=Math.max(8,anchorRect.top-m.offsetHeight-10)+'px';
+      ui3MyListMenuEl=m;
+      setTimeout(()=>{
+        document.addEventListener('pointerdown',function h(e){
+          if(ui3MyListMenuEl&&!ui3MyListMenuEl.contains(e.target)){
+            ui3MyListCloseMenu();
+            document.removeEventListener('pointerdown',h);
+          }
+        });
+      },0);
+    };
+  }
+  // Saving asks the scope. The core/fix155 saver builds the entry
+  // (shape / window / scroll) and pushes it to ui3MyList; capture
+  // that push with persist/render stubbed, then place the entry
+  // into the chosen scope(s) - 両方 gets two independent copies.
+  if(typeof ui3MyListSaveFromSelection==='function'){
+    const origMySave167=ui3MyListSaveFromSelection;
+    ui3MyListSaveFromSelection=function(){
+      syncProjectMyList167();
+      const capture=[];
+      const savedList=ui3MyList;
+      const savedPersist=ui3MyListPersist;
+      const savedRender=ui3MyListRender;
+      ui3MyList=capture;
+      ui3MyListPersist=function(){};
+      ui3MyListRender=function(){};
+      try{origMySave167();}
+      finally{
+        ui3MyList=savedList;
+        ui3MyListPersist=savedPersist;
+        ui3MyListRender=savedRender;
+      }
+      if(!capture.length)return;
+      showScopeDialog167(capture[0]);
+    };
+  }
+  function showScopeDialog167(entry){
+    const old=document.getElementById('ui3MyListScope167');
+    if(old)old.remove();
+    const overlay=document.createElement('div');
+    overlay.id='ui3MyListScope167';
+    overlay.style.cssText='position:fixed;inset:0;z-index:999991;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
+    const panel=document.createElement('div');
+    panel.style.cssText='width:min(420px,100%);background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
+    const title=document.createElement('strong');
+    title.textContent='マイリストに保存';
+    const sub=document.createElement('div');
+    sub.textContent='「'+myEntryName167(entry)+'」の保存先を選んでください';
+    sub.style.cssText='font-size:13px;color:#bbb';
+    panel.append(title,sub);
+    const choose=scope=>{
+      overlay.remove();
+      syncProjectMyList167();
+      if(scope==='project'||scope==='both'){
+        const clone=deepCopy167(entry);
+        clone.id=newMlId167();
+        list167.push(clone);
+        persistProjectMyList167();
+      }
+      if(scope==='global'||scope==='both'){
+        const clone=deepCopy167(entry);
+        clone.id=newMlId167();
+        ui3MyList.push(clone);
+        ui3MyListPersist();
+      }
+      myTab167=scope==='global'?'global':'project';
+      myQuery167='';myMatches167=[];myIdx167=0;
+      ui3MyListRender();
+    };
+    const mkChoice=(scope,label)=>{
+      const b=document.createElement('button');
+      b.type='button';b.textContent=label;
+      b.setAttribute('data-ui3-mylist-scope-choice',scope);
+      b.style.cssText='padding:12px;border-radius:8px;font-size:15px;text-align:left';
+      b.onclick=()=>choose(scope);
+      return b;
+    };
+    const cancel=document.createElement('button');
+    cancel.type='button';cancel.textContent='キャンセル';
+    cancel.style.cssText='padding:10px;border-radius:8px;font-size:14px';
+    cancel.onclick=()=>overlay.remove();
+    panel.append(
+      mkChoice('project','プロジェクト毎に保存'),
+      mkChoice('global','全体に保存'),
+      mkChoice('both','両方に保存'),
+      cancel);
+    overlay.appendChild(panel);
+    overlay.addEventListener('pointerdown',e=>{
+      if(e.target===overlay)overlay.remove();
+    });
+    // Inside the strip while it is open, so fix161's outside-tap
+    // close does not fire under the dialog.
+    const strip=document.getElementById('ui3MyListStrip');
+    const stripOpen=strip&&typeof ui3MyListOpen!=='undefined'
+      &&ui3MyListOpen;
+    (stripOpen?strip:document.body).appendChild(overlay);
+    const first=panel.querySelector('[data-ui3-mylist-scope-choice]');
+    if(first)first.focus();
+  }
+
+  window.__ui3Fix167b={
+    projectMyList:()=>deepCopy167(syncProjectMyList167()),
+    myListTab:()=>myTab167
+  };
+})();
+
+// ---- fixed168 (v2.1, no new patch note): Shion 2026-12-31 ----
+// (1) Test mode: windows opened together from a multi-linked
+//     window-gui close together. Core outside-tap pops ONE stack
+//     level; when the top level is the last of a fixed167 sibling
+//     group, intercept (capture, before the canvas handler) and
+//     truncate the whole group segment at once. A nested window
+//     opened from inside a sibling sits above the group, so its
+//     outside tap still pops only itself first.
+// (2) Bottom-bar active highlight follows actual open state.
+//     fixed166 synced マイリスト only on its own button click, so
+//     closing via outside tap left the blue pill. Sync from the
+//     real state on every mutation of the relevant elements plus
+//     after any pointer/click settles; siblings （ページ編集/≡
+//     sheets, 動作テスト) audited and synced the same way.
+(function(){
+  const $=id=>document.getElementById(id);
+
+  // ---- item 1: close sibling group at once ----
+  document.addEventListener('pointerdown',e=>{
+    try{
+      if(typeof ui3TestMode==='undefined'||!ui3TestMode)return;
+      if(e.target!==canvas)return;
+      if(e.button!==0&&e.pointerType==='mouse')return;
+      if(!ui3TestWindowStack.length)return;
+      const hook=window.__ui3Fix167a;
+      if(!hook||!hook.siblingGroups)return;
+      const groups=hook.siblingGroups();
+      const topIdx=ui3TestWindowStack.length-1;
+      const g=groups.find(gr=>gr.base+gr.ids.length-1===topIdx
+        &&gr.ids.every((id,k)=>ui3TestWindowStack[gr.base+k]===id));
+      if(!g||g.ids.length<2)return;
+      // only intercept the core's close gesture: tap outside the
+      // top window's rect (inside taps open inner gui / do nothing)
+      const chain=ui3TestChain();
+      const top=chain[chain.length-1];
+      if(!top)return;
+      const p=point(e),w=top.rect.w,h=top.rect.h;
+      const p2=Number(top.body.angle)
+        ?ui3RotAround(top.rect.x+w/2,top.rect.y+h/2,p,
+          -Number(top.body.angle)):p;
+      if(p2.x>top.rect.x&&p2.x<top.rect.x+w
+          &&p2.y>top.rect.y&&p2.y<top.rect.y+h)return;
+      ui3TestWindowStack=ui3TestWindowStack.slice(0,g.base);
+      ui3TestWindowOpen=ui3TestWindowStack.length>0;
+      ui3TestWindowId=ui3TestWindowStack[
+        ui3TestWindowStack.length-1]||null;
+      redraw();
+      e.preventDefault();e.stopPropagation();
+      e.stopImmediatePropagation();
+    }catch(_){}
+  },true);
+
+  // ---- item 2: highlight = actual open state ----
+  function shown(el){
+    if(!el||el.hidden)return false;
+    try{
+      const cs=getComputedStyle(el);
+      if(cs.display==='none'||cs.visibility==='hidden')return false;
+    }catch(_){
+      if(el.style&&el.style.display==='none')return false;
+    }
+    return true;
+  }
+  function syncBar168(){
+    const myBtn=$('ui3MyListBtn');
+    if(myBtn)myBtn.classList.toggle('u166-on',
+      shown($('ui3MyListStrip')));
+    const peBtn=$('ui3PageEditBtn166');
+    if(peBtn){
+      const on=shown($('ui3PageEditSheet166'));
+      peBtn.classList.toggle('u166-on',on);
+      peBtn.setAttribute('aria-expanded',on?'true':'false');
+    }
+    const menuBtn=$('ui3MenuBtn166');
+    if(menuBtn){
+      const on=shown($('ui3MenuSheet166'));
+      menuBtn.classList.toggle('u166-on',on);
+      menuBtn.setAttribute('aria-expanded',on?'true':'false');
+    }
+    const testBtn=$('ui3TestBtn');
+    if(testBtn&&typeof ui3TestMode!=='undefined'){
+      const on=!!ui3TestMode;
+      testBtn.classList.toggle('u166-on',on);
+      const lab=testBtn.querySelector('.u166-lab');
+      if(lab)lab.textContent=on?'編集に戻る':'動作テスト';
+    }
+  }
+  // observe the elements whose visibility drives the pills, plus
+  // body class (chrome-hide CSS can hide a sheet/strip whose own
+  // style still says open)
+  const mo=new MutationObserver(()=>syncBar168());
+  const watch=el=>{if(el)mo.observe(el,
+    {attributes:true,attributeFilter:['style','hidden','class']});};
+  watch($('ui3MyListStrip'));
+  watch($('ui3PageEditSheet166'));
+  watch($('ui3MenuSheet166'));
+  if(document.body)mo.observe(document.body,
+    {attributes:true,attributeFilter:['class']});
+  // strip/sheets may be created after this module runs; re-watch
+  // and sync after gestures settle (outside-tap close handlers run
+  // on pointerdown/click in various orders)
+  const settle=()=>{watch($('ui3MyListStrip'));
+    watch($('ui3PageEditSheet166'));watch($('ui3MenuSheet166'));
+    setTimeout(syncBar168,0);setTimeout(syncBar168,60);};
+  document.addEventListener('pointerdown',settle,true);
+  document.addEventListener('click',settle,true);
+  syncBar168();
+
+  window.__ui3Fix168={syncBar:syncBar168};
+})();
+
+// ---------- fixed169 (v2.2): canvas drawing resolution ----------
+// Display size and drawing resolution are separate (Shion
+// 2026-12-31): the CSS size stays zoom-driven exactly as before,
+// while the bitmap resolution follows the zoom rate. Zoomed in,
+// text/lines were upscaled from a bitmap capped at
+// min(DPR,1.5) and looked blurry (his 範囲 screenshot).
+//
+//   desired = displayScale * devicePixelRatio
+//     displayScale = zoom * ui3WindowDisplayScale
+//     (CSS px per logical px; times DPR = screen px per logical
+//     px, i.e. the bitmap density that matches the screen)
+//   floor   = the old base scale (never below current behaviour)
+//   ceiling = an 8.4M-pixel bitmap budget, so a huge canvas or
+//     extreme zoom cannot allocate an unbounded bitmap
+//     (1280x720 -> scale cap ~3.02, bitmap 3866x2175)
+//
+// The switch happens after the zoom settles (180ms debounce), so
+// pinching does not reallocate/redraw at every step. Layout and
+// hit-testing are untouched: point() and every handle/guide use
+// the CSS rect, redraw() only reads ui3BitmapScale as its
+// transform, colour sampling divides by it, and PNG/ZIP export
+// already renders at logical size and restores the bitmap.
+(function(){
+  if(window.__ui3Fix169)return;
+  const BUDGET=8400000,SETTLE_MS=180;
+  let timer=null;
+  function baseScale(){
+    return Math.min(UI3_DPR,
+      Math.sqrt(4200000/Math.max(1,ui3LW*ui3LH)));
+  }
+  function targetScale(){
+    const dpr=window.devicePixelRatio||1;
+    const desired=zoom*ui3WindowDisplayScale*dpr;
+    const ceiling=Math.sqrt(BUDGET/Math.max(1,ui3LW*ui3LH));
+    return Math.max(baseScale(),Math.min(desired,ceiling));
+  }
+  function setDims(scale){
+    ui3BitmapScale=scale;
+    canvas.width=Math.max(1,Math.round(ui3LW*scale));
+    canvas.height=Math.max(1,Math.round(ui3LH*scale));
+  }
+  function apply(force){
+    const t=targetScale();
+    if(!force&&ui3BitmapScale>0
+      &&Math.abs(t-ui3BitmapScale)/ui3BitmapScale<0.05)
+      return false;
+    if(Math.round(ui3LW*t)===canvas.width
+      &&Math.round(ui3LH*t)===canvas.height){
+      ui3BitmapScale=t;return false;
+    }
+    setDims(t);
+    redraw();
+    return true;
+  }
+  function schedule(){
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(()=>{timer=null;apply(false);},SETTLE_MS);
+  }
+  const origSetZoom=setZoom;
+  setZoom=function(v){
+    const r=origSetZoom(v);
+    schedule();
+    return r;
+  };
+  const origSetCanvasSize=ui3SetCanvasSize;
+  ui3SetCanvasSize=function(w,h){
+    const r=origSetCanvasSize(w,h);
+    // size the bitmap for the current zoom right away (no redraw
+    // here: the caller redraws with the new page data), so a page
+    // switch does not flash at base resolution then sharpen
+    const t=targetScale();
+    if(Math.round(ui3LW*t)!==canvas.width
+      ||Math.round(ui3LH*t)!==canvas.height)setDims(t);
+    else ui3BitmapScale=t;
+    return r;
+  };
+  window.addEventListener('resize',schedule);
+  window.__ui3Fix169={
+    targetScale,baseScale,
+    apply:()=>apply(true),
+    state:()=>({
+      bitmapScale:ui3BitmapScale,
+      canvasW:canvas.width,canvasH:canvas.height,
+      cssW:canvas.style.width,cssH:canvas.style.height,
+      zoom,windowDisplayScale:ui3WindowDisplayScale,
+      displayScale:zoom*ui3WindowDisplayScale,
+      dpr:window.devicePixelRatio||1,
+      base:baseScale(),target:targetScale(),
+      logicalW:ui3LW,logicalH:ui3LH
+    }),
+    // redraw timing for perf checks (flush forces raster work)
+    measure:(n)=>{
+      const times=[];
+      const reps=Math.max(1,Math.min(200,Number(n)||30));
+      for(let i=0;i<reps;i++){
+        const t0=performance.now();
+        redraw();
+        try{ctx.getImageData(0,0,1,1);}catch(_){}
+        times.push(performance.now()-t0);
+      }
+      times.sort((a,b)=>a-b);
+      return {
+        n:reps,
+        median:times[Math.floor(times.length/2)],
+        p95:times[Math.min(times.length-1,
+          Math.floor(times.length*0.95))],
+        bitmapScale:ui3BitmapScale,
+        canvasW:canvas.width,canvasH:canvas.height
+      };
+    }
+  };
+  schedule();
 })();
 
 })();
