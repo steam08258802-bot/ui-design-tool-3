@@ -3936,7 +3936,7 @@ async function ui3ZipExport(){
     const pd=getProjectData();
     const projName=(typeof projects!=='undefined'&&typeof activeProjectId!=='undefined')?((projects.find(x=>x.id===activeProjectId)||{}).name||''):'';
     const envelope={version:4,app:'ui-design-tool-3',name:projName,desc:pd.desc||'',descs:pd.descs||[],descFolders:pd.descFolders||[],pages:pd.pages,windows:pd.windows,currentPageId:pd.currentPageId,canvas:pd.canvas,bgColor:pd.bgColor,bgGrad:pd.bgGrad||null,bgImages:pd.bgImages,bgImage:pd.bgImage,items:pd.items};
-    const base=ui3ZipSafe(projName||'layer');
+    const base=((typeof ui3ExportBaseName172==='function')?ui3ExportBaseName172():'')||ui3ZipSafe(projName||'layer'); // fixed172: editable filename (fix172b), project name otherwise
     const assets=ui3ZipCollectAssets(pd);
     ui3ZipRefRewrite(envelope,assets);
     const assetEntries=assets.map(a=>({name:a.file,data:ui3ZipDataUrlBytes(a._key)}));
@@ -3973,7 +3973,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v2.3 (fixed171) is replaced by the build script.
+// v2.4 (fixed173) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4046,7 +4046,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[LAYER]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nLAYER (v2.3 (fixed171))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nLAYER (v2.4 (fixed173))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4107,6 +4107,13 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v2.4',[
+      '上のバーもデザインを刷新しました。画像・図形・元に戻す・やり直しや、よく使う編集ボタンにアイコンが付き、色は下のバーと同じ3色に絞りました。',
+      'つながりのウィンドウタブで、ウィンドウGUIを普通の図形やスクロールにも繋げるようになりました。繋いだ相手はウィンドウ化され、切り離すと元に戻ります。遷移GUIや通常の図形をウィンドウに繋いで切り離した場合も、元の状態に戻ります。',
+      'つながりの切り離し確認に、切り離す相手の画像が表示されるようになりました。ウィンドウ表示設定で文字がはみ出す問題も直しました。',
+      '動作テスト中は、ウィンドウ一覧とスクロール一覧も隠れるようになりました。',
+      'プロジェクト保存とZIP保存で、JSONのファイル名を変更できるようになりました。'
+    ]],
     ['v2.3',[
       '名前が「LAYER」に変わり、アイコンも新しくなりました。作品データはそのまま引き継がれます。',
       'バグ・要望の報告メールの件名も「[LAYER]」になりました。'
@@ -8867,6 +8874,28 @@ window.__ui3Fix162={
 //   card content hash carries the image load state, so a
 //   finished load re-renders exactly the affected cards and
 //   the fixed164 card/line caches stay intact.
+//
+// fixed172 items 1-4 (Shion feedback):
+// - ウィンドウ tab: dropping a line on ANY part (plain shape,
+//   scroll frame, group member, a window's inner part) windowizes
+//   that part (ui3WindowizeCandidate, the ウィンドウ選択 picker
+//   path incl. group/scroll/text-carry) and links the source to
+//   the new window. Dropping on a body card's frame/header still
+//   connects to that existing window. The created window carries
+//   an origin mark (ui3TsuOrigin172 on the body item and on
+//   window.data, so it survives save/reload and internal-edit
+//   capture); disconnecting its LAST trigger un-windowizes it
+//   (contents return at the body, body back to the original
+//   part incl. its prior role). Pre-existing windows never
+//   un-windowize on disconnect.
+// - A 遷移gui / plain part connected to a window becomes a
+//   ウィンドウgui; its prior role is remembered on the part
+//   (ui3TsuPrior172, survives save/reload) and restored when
+//   its last window link is disconnected.
+// - Disconnect dialogs show a thumbnail of the disconnect
+//   target (window / page / source part).
+// - Dialog labels wrap inside the panel (no spill past the
+//   edges); the option list scrolls vertically only.
 var ui3TsunagariLayout=null;
 (function(){
   const CARD_W=360,CARD_H=248,HEAD_H=30;
@@ -10067,23 +10096,402 @@ var ui3TsunagariLayout=null;
     updatePreview(); // fixed167 item 5
   }
 
+  // ---- fixed172 items 1+2: prior role / origin windowize ----
+  // Prior role of a part before it becomes a ウィンドウgui.
+  // Stored on the part itself (ui3TsuPrior172) so it survives
+  // save/reload (items serialise whole) and undo snapshots.
+  function priorRoleOf172(o){
+    if(!o)return {kind:'plain'};
+    if(o.targetPageId)
+      return {kind:'trans',targetPageId:o.targetPageId};
+    if(o.gui&&(o.windowGui||linkedWinIds(o).length))
+      return {kind:'window',windowIds:linkedWinIds(o)};
+    if(o.gui)return {kind:'gui'};
+    return {kind:'plain'};
+  }
+  function rememberPriorRole172(o){
+    if(!o||o.windowBody||o.ui3TsuPrior172)return;
+    const prior=priorRoleOf172(o);
+    // already a window-gui: disconnect keeps it an unlinked
+    // window-gui, as before fixed172 — nothing to restore
+    if(prior.kind!=='window')o.ui3TsuPrior172=prior;
+  }
+  function applyPriorRole172(o,prior){
+    if(!o||!prior)return;
+    if(prior.kind==='trans'&&prior.targetPageId
+        &&ui3Pages.some(p=>p.id===prior.targetPageId)){
+      o.gui=true;o.targetPageId=prior.targetPageId;
+      delete o.windowGui;delete o.windowId;delete o.windowIds;
+    }else if(prior.kind==='window'){
+      const ids=(prior.windowIds||[])
+        .filter(id=>ui3Windows.some(w=>w.id===id));
+      delete o.targetPageId;
+      if(ids.length)ui3SetWindowIds(o,ids);
+      else{
+        o.gui=true;o.windowGui=true;
+        delete o.windowId;delete o.windowIds;
+      }
+    }else if(prior.kind==='gui'){
+      o.gui=true;
+      delete o.windowGui;delete o.targetPageId;
+      delete o.windowId;delete o.windowIds;
+    }else{ // plain (or a transition whose page is gone)
+      o.gui=false;
+      delete o.windowGui;delete o.targetPageId;
+      delete o.windowId;delete o.windowIds;
+    }
+  }
+  // Restore the remembered role once the LAST window link is
+  // gone; while other windows stay linked it stays a window-gui.
+  function restorePriorRole172(o){
+    if(!o||o.windowBody||linkedWinIds(o).length)return false;
+    const prior=o.ui3TsuPrior172;
+    if(!prior)return false;
+    delete o.ui3TsuPrior172;
+    applyPriorRole172(o,prior);
+    return true;
+  }
+  // Every item array exactly once (live items stand in for the
+  // current page/window), optionally skipping one window's own
+  // contents.
+  function hosts172(excludeWid){
+    const hosts=[];
+    for(const pg of ui3Pages)
+      hosts.push({arr:pageItems(pg),page:pg,win:null});
+    for(const w of ui3Windows){
+      if(excludeWid&&w.id===excludeWid)continue;
+      hosts.push({arr:winItems(w),page:null,win:w});
+    }
+    return hosts;
+  }
+  function triggerCount172(wid){
+    let n=0;
+    for(const host of hosts172(wid))
+      for(const o of host.arr||[])
+        if(o&&o.gui&&!o.windowBody
+            &&linkedWinIds(o).includes(wid))n++;
+    return n;
+  }
+  function origin172(wid){
+    const w=winMap().get(wid);
+    if(w&&w.data&&w.data.ui3TsuOrigin172)
+      return w.data.ui3TsuOrigin172;
+    for(const host of hosts172(wid))
+      for(const o of host.arr||[])
+        if(o&&o.windowBody&&o.windowId===wid
+            &&o.ui3TsuOrigin172)return o.ui3TsuOrigin172;
+    return null;
+  }
+  function unlinkFromWindow172(o,wid){
+    if(!o||o.windowBody)return;
+    const ids=linkedWinIds(o);
+    if(!ids.includes(wid))return;
+    const rest=ids.filter(id=>id!==wid);
+    if(rest.length)ui3SetWindowIds(o,rest);
+    else{
+      delete o.windowId;delete o.windowIds;
+      if(o.gui)o.windowGui=true;
+    }
+  }
+  // fixed172 item 1: un-windowize a window THIS screen created
+  // by connecting to a part. Same restore as ウィンドウ化解除
+  // (fixed157 plain / fix156 group / scroll_module scroll),
+  // generalised to a body living on any page or inside any
+  // window — the established wrappers only restore a body in
+  // the editor's live items (scroll also a page slot), so a
+  // body elsewhere would lose its contents through them.
+  // Contents return at the body; the body becomes the original
+  // part again, prior role included. Extra body copies of the
+  // same window become plain shapes (contents land once, at
+  // the origin body). No body anywhere: keep the window rather
+  // than drop its contents.
+  function unwindowize172(wid){
+    const w=winMap().get(wid);
+    const origin=w?origin172(wid):null;
+    if(!w||!origin)return false;
+    const hosts=hosts172(wid),bodies=[];
+    for(const host of hosts)
+      for(const o of host.arr||[])
+        if(o&&o.windowBody&&o.windowId===wid)
+          bodies.push({body:o,arr:host.arr,host});
+    if(!bodies.length)return false;
+    const primary=bodies.find(b=>b.body.ui3TsuOrigin172)
+      ||bodies.find(b=>w.sourceItemId
+        &&b.body.id===w.sourceItemId)
+      ||bodies[0];
+    const body=primary.body;
+    const scrollData=(w.data&&w.data.scroll)
+      ?JSON.parse(JSON.stringify(w.data.scroll)):null;
+    const savedText=body.ui3SavedText;
+    let carryEdited=false;
+    let inner=((w.data&&w.data.items)||[]).map(o=>
+      typeof ui3DeepCopyItem==='function'
+        ?ui3DeepCopyItem(o):JSON.parse(JSON.stringify(o)));
+    inner=inner.filter(o=>{
+      if(o.ui3TextCarry){
+        if(o.text===(savedText||''))return false;
+        carryEdited=true;delete o.ui3TextCarry;
+      }
+      return true;
+    });
+    for(const o of inner){
+      if(o.windowBody&&o.windowId===wid){
+        delete o.windowBody;delete o.windowId;
+        delete o.ui3TsuOrigin172;
+      }else unlinkFromWindow172(o,wid);
+    }
+    // contents back through the body's current geometry
+    // (plain/group scale like fixed157/fix156; scroll contents
+    // keep their size like scroll_module's restore)
+    const cv=(w.data&&w.data.canvas)||{};
+    const sx=scrollData?1
+      :(Number(body.w)||1)
+        /Math.max(1,Number(cv.width)||Number(body.w)||1);
+    const sy=scrollData?1
+      :(Number(body.h)||1)
+        /Math.max(1,Number(cv.height)||Number(body.h)||1);
+    const geom={x:body.x,y:body.y,w:body.w,h:body.h,
+      angle:Number(body.angle)||0};
+    const restored=inner.map(o=>{
+      const cx=(Number(o.x)||0)*sx+(Number(o.w)||0)*sx/2;
+      const cy=(Number(o.y)||0)*sy+(Number(o.h)||0)*sy/2;
+      const cW=ui3ToWorld(geom,{x:cx+geom.x,y:cy+geom.y});
+      o.w=(Number(o.w)||0)*sx;o.h=(Number(o.h)||0)*sy;
+      if(o.fontSize)o.fontSize=o.fontSize*sy;
+      if(o.points)
+        o.points=o.points.map(q=>({x:q.x*sx,y:q.y*sy}));
+      o.x=cW.x-o.w/2;o.y=cW.y-o.h/2;
+      o.angle=ui3NormAngle((Number(o.angle)||0)+geom.angle);
+      return o;
+    });
+    // registration goes; every other trigger unlinks (the
+    // disconnecting source was already unlinked by the caller)
+    ui3Windows=ui3Windows.filter(x=>x.id!==wid);
+    for(const host of hosts)
+      for(const o of host.arr||[])unlinkFromWindow172(o,wid);
+    for(const b of bodies){
+      const bd=b.body,at=b.arr.indexOf(bd);
+      if(at<0)continue;
+      if(bd.ui3GroupWindowBody){
+        // synthetic group body: members return in its place
+        b.arr.splice(at,1,...(b===primary?restored:[]));
+        continue;
+      }
+      if(bd.winAppliedFill&&bd.fill===bd.winAppliedFill){
+        bd.fill=bd.winPrevFill;
+        if(Array.isArray(bd.winPrevDash)){
+          bd.dashPx=bd.winPrevDash[0];
+          bd.dashColor=bd.winPrevDash[1];
+          bd.dashType=bd.winPrevDash[2];
+        }
+      }
+      delete bd.winAppliedFill;delete bd.winPrevFill;
+      delete bd.winPrevDash;
+      delete bd.windowBody;delete bd.windowId;
+      delete bd.ui3TsuOrigin172;
+      if(b===primary){
+        if(scrollData){
+          if(typeof ui3ScrollEnsureIds==='function')
+            ui3ScrollEnsureIds([bd,...restored]);
+          for(const o of restored)if(!o.id)o.id=ui3NewId('it');
+          if(!bd.id)bd.id=ui3NewId('it');
+          bd.scroll={...scrollData,
+            members:restored.map(o=>o.id)};
+        }
+        if(carryEdited){
+          bd.text='';delete bd.ui3SavedText;
+        }else if(!scrollData&&bd.ui3SavedText&&!bd.text){
+          bd.text=bd.ui3SavedText;delete bd.ui3SavedText;
+        }
+        // a scroll frame's text stays stashed while it is a
+        // scroll again (fixed148 convention)
+        applyPriorRole172(bd,origin.targetPrior);
+        b.arr.splice(at+1,0,...restored);
+      }else if(bd.ui3SavedText&&!bd.text&&!bd.scroll){
+        bd.text=bd.ui3SavedText;delete bd.ui3SavedText;
+      }
+    }
+    if(ui3EditorWindowBodyEditingId===wid)
+      ui3EditorWindowBodyEditingId=null;
+    try{ui3UnhideWindowBody(wid);}catch(_){}
+    if(selected&&bodies.some(b=>b.body===selected)
+        &&body.ui3GroupWindowBody){
+      selected=restored[0]||null;
+      selectedItems=restored.filter(o=>o.groupId);
+    }
+    if(!scrollData){
+      // contents of a part that sat inside a scroll frame
+      // rejoin that frame (the synthetic group body id the
+      // windowize added to its members goes away)
+      const frame=(primary.arr||[]).find(o=>o&&o.scroll
+        &&!o.windowBody&&o!==body
+        &&Array.isArray(o.scroll.members)
+        &&body.id&&o.scroll.members.includes(body.id));
+      if(frame){
+        const mem=frame.scroll.members
+          .filter(id=>!(body.ui3GroupWindowBody
+            &&id===body.id));
+        for(const o of restored){
+          if(!o.id)o.id=ui3NewId('it');
+          if(!mem.includes(o.id))mem.push(o.id);
+        }
+        frame.scroll.members=mem;
+      }
+    }
+    if(scrollData&&items.includes(body)
+        &&typeof ui3ScrollFixZ==='function')
+      try{ui3ScrollFixZ(body);}catch(_){}
+    return true;
+  }
+  // One window-link disconnect, shared by the line/part dialog
+  // and the incoming (target-side) dialog: unlink, restore the
+  // source's prior role on its last link, and un-windowize an
+  // origin window whose last trigger just left.
+  function disconnectWindowLink172(item,wid){
+    pushUndo();
+    ui3SetWindowIds(item,
+      linkedWinIds(item).filter(id=>id!==wid));
+    restorePriorRole172(item);
+    const w=winMap().get(wid);
+    const insideOwn=w&&winItems(w).includes(item);
+    if(!insideOwn&&triggerCount172(wid)===0)
+      unwindowize172(wid);
+    commit();
+  }
+  function disconnectTransitionLink172(item){
+    pushUndo();
+    delete item.targetPageId;item.gui=false;
+    delete item.ui3TsuPrior172;
+    commit();
+  }
+  // ---- fixed172 item 3: disconnect-dialog thumbnails ----
+  function drawPartInto172(gg,o,x,y,w,h){
+    const im=imageInfo(o);
+    if(im&&im.img){
+      gg.fillStyle='#bbb';gg.fillRect(x,y,w,h);
+      try{gg.drawImage(im.img,x,y,w,h);}catch(_){}
+    }else{
+      let fill=(typeof o.fill==='string'&&o.fill
+        &&o.fill!=='transparent')?o.fill:null;
+      if(!fill&&o.grad&&Array.isArray(o.grad.stops)
+          &&o.grad.stops.length)fill=o.grad.stops[0].color;
+      gg.fillStyle=fill||'#d9d9d9';
+      if(o.type==='shape'&&o.shape==='circle'){
+        gg.beginPath();
+        gg.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,7);gg.fill();
+      }else if(o.type==='shape'&&o.shape==='tri'){
+        gg.beginPath();gg.moveTo(x+w/2,y);
+        gg.lineTo(x+w,y+h);gg.lineTo(x,y+h);
+        gg.closePath();gg.fill();
+      }else gg.fillRect(x,y,w,h);
+    }
+    if(o.text){
+      gg.fillStyle=o.textColor||'#222';
+      gg.font='bold '+Math.max(10,Math.min(48,
+        Number(o.fontSize)||24))+'px sans-serif';
+      gg.save();gg.beginPath();gg.rect(x,y,w,h);gg.clip();
+      gg.fillText(String(o.text).split('\n')[0],
+        x+4,y+Math.min(h-4,34));
+      gg.restore();
+    }
+  }
+  function partThumb172(o){
+    const cv2=document.createElement('canvas');
+    cv2.width=168;cv2.height=104;
+    const gg=cv2.getContext('2d');
+    if(!gg)return cv2;
+    gg.fillStyle='#ffffff';gg.fillRect(0,0,168,104);
+    const bw=Math.max(1,Number(o.w)||10);
+    const bh=Math.max(1,Number(o.h)||10);
+    const sc=Math.min(160/bw,96/bh);
+    const ox=(168-bw*sc)/2,oy=(104-bh*sc)/2;
+    gg.setTransform(sc,0,0,sc,
+      ox-(Number(o.x)||0)*sc,oy-(Number(o.y)||0)*sc);
+    drawPartInto172(gg,o,Number(o.x)||0,Number(o.y)||0,bw,bh);
+    if(o.scroll&&Array.isArray(o.scroll.members)){
+      // members at their drawn (scroll-shifted) position,
+      // clipped to the frame, like the cards
+      let members=[];
+      for(const host of hosts172(null)){
+        if(!host.arr||!host.arr.includes(o))continue;
+        const byId=new Map(host.arr.filter(Boolean)
+          .map(m=>[m.id,m]));
+        members=o.scroll.members
+          .map(id=>byId.get(id)).filter(Boolean);
+        break;
+      }
+      gg.save();
+      gg.beginPath();
+      gg.rect(Number(o.x)||0,Number(o.y)||0,bw,bh);gg.clip();
+      const shx=(o.scroll.dx||0)+(o.scroll.ox||0);
+      const shy=(o.scroll.dy||0)+(o.scroll.oy||0);
+      for(const m of members)
+        drawPartInto172(gg,m,(Number(m.x)||0)-shx,
+          (Number(m.y)||0)-shy,
+          Math.max(1,Number(m.w)||10),
+          Math.max(1,Number(m.h)||10));
+      gg.restore();
+      gg.strokeStyle='#e08a00';
+      gg.lineWidth=Math.max(2,3/sc);
+      gg.setLineDash([8/sc,6/sc]);
+      gg.strokeRect(Number(o.x)||0,Number(o.y)||0,bw,bh);
+      gg.setLineDash([]);
+    }
+    gg.setTransform(1,0,0,1,0,0);
+    return cv2;
+  }
+  function windowThumb172(w){
+    return previewThumb({...(w.data||{}),
+      items:winItems(w)});
+  }
+  function pageThumb172(pg){
+    return previewThumb({...(pg.data||{}),
+      items:pageItems(pg)});
+  }
+
   // ---- dialogs ----
-  function dialog(title,buttons){
+  function dialog(title,buttons,opts){
     const wrap=document.createElement('div');
+    wrap.setAttribute('data-ui3-tsu-dialog','1');
     wrap.style.cssText='position:fixed;inset:0;z-index:1000005;background:#000a;'
-      +'display:flex;align-items:center;justify-content:center;padding:14px';
+      +'display:flex;align-items:center;justify-content:center;padding:14px;'
+      +'box-sizing:border-box';
     const panel=document.createElement('div');
-    panel.style.cssText='width:min(440px,100%);max-height:82dvh;overflow:auto;'
+    // fixed172 item 4: long labels (window/page names) spilled
+    // past the panel edges — the label was a bare text node in a
+    // flex row, whose min-content width cannot shrink. The
+    // panel now clips horizontally and scrolls vertically, and
+    // every label lives in a shrinkable wrapping span.
+    panel.style.cssText='width:min(440px,100%);max-width:100%;'
+      +'max-height:82dvh;overflow-x:hidden;overflow-y:auto;'
       +'background:#2b2b2e;color:#eee;border:1px solid #777;border-radius:12px;'
       +'padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box';
     const h=document.createElement('strong');h.textContent=title;
+    h.style.cssText='flex:none;min-width:0;white-space:normal;'
+      +'overflow-wrap:anywhere;'
+      +'word-break:break-word';
     panel.appendChild(h);
+    if(opts&&opts.headerThumb){
+      const ht=opts.headerThumb;
+      ht.setAttribute('data-ui3-tsu-thumb','header');
+      ht.style.cssText='flex:none;align-self:center;width:168px;'
+        +'max-width:100%;height:104px;border-radius:6px;'
+        +'background:#fff;pointer-events:none';
+      panel.appendChild(ht);
+    }
     for(const b of buttons){
       const btn=document.createElement('button');btn.type='button';
-      btn.textContent=b.label;
       btn.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;'
-        +'padding:8px;border-radius:8px;font-size:15px';
+        +'padding:8px;border-radius:8px;font-size:15px;flex:none;'
+        +'min-width:0;max-width:100%;box-sizing:border-box;'
+        +'white-space:normal';
+      const lab=document.createElement('span');
+      lab.textContent=b.label;
+      lab.style.cssText='flex:1 1 auto;min-width:0;white-space:normal;'
+        +'overflow-wrap:anywhere;word-break:break-word';
+      btn.appendChild(lab);
       if(b.thumb){
+        b.thumb.setAttribute('data-ui3-tsu-thumb','1');
         b.thumb.style.cssText='flex:0 0 auto;width:96px;height:54px;'
           +'border-radius:6px;background:#fff;pointer-events:none';
         btn.prepend(b.thumb);
@@ -10112,11 +10520,9 @@ var ui3TsunagariLayout=null;
     const btns=[];
     if(item.targetPageId&&(!only||only.kind==='trans')){
       const pg=ui3Pages.find(p=>p.id===item.targetPageId);
-      btns.push({label:'遷移先「'+(pg?pg.name:'?')+'」を切り離す',fn:()=>{
-        pushUndo();
-        delete item.targetPageId;item.gui=false;
-        commit();
-      }});
+      btns.push({label:'遷移先「'+(pg?pg.name:'?')+'」を切り離す',
+        thumb:pg?pageThumb172(pg):null,
+        fn:()=>disconnectTransitionLink172(item)});
     }
     for(const wid of ui3WindowIdsOf(item)){
       // only={kind} (no targetId) = every connection of that
@@ -10124,11 +10530,9 @@ var ui3TsunagariLayout=null;
       if(only&&(only.kind!=='win'
           ||(only.targetId&&only.targetId!==wid)))continue;
       const w=winMap().get(wid);
-      btns.push({label:'ウィンドウ「'+(w?w.name:'?')+'」を切り離す',fn:()=>{
-        pushUndo();
-        ui3SetWindowIds(item,ui3WindowIdsOf(item).filter(id=>id!==wid));
-        commit();
-      }});
+      btns.push({label:'ウィンドウ「'+(w?w.name:'?')+'」を切り離す',
+        thumb:w?windowThumb172(w):null,
+        fn:()=>disconnectWindowLink172(item,wid)});
     }
     if(!btns.length)return;
     btns.push({label:'キャンセル',fn:null});
@@ -10159,14 +10563,11 @@ var ui3TsunagariLayout=null;
     const btns=srcs.map(({item,place})=>({
       label:'「'+(item.name||item.text||'パーツ')+'」（'+place
         +'）との接続を切り離す',
-      fn:()=>{
-        pushUndo();
-        ui3SetWindowIds(item,
-          ui3WindowIdsOf(item).filter(id=>id!==wid));
-        commit();
-      }}));
+      thumb:partThumb172(item),
+      fn:()=>disconnectWindowLink172(item,wid)}));
     btns.push({label:'キャンセル',fn:null});
-    dialog('ウィンドウ「'+(w?w.name:'?')+'」を切り離しますか？',btns);
+    dialog('ウィンドウ「'+(w?w.name:'?')+'」を切り離しますか？',btns,
+      {headerThumb:w?windowThumb172(w):null});
     return true;
   }
   // connections a part-tap disconnect would offer in this tab
@@ -10186,7 +10587,7 @@ var ui3TsunagariLayout=null;
     if(!w)return;
     const btns=[{
       label:'ページ内に表示'+(hostPage?'（'+hostPage.name+'）':''),
-      thumb:hostPage?ui3ThumbCanvas(hostPage.data):null,
+      thumb:hostPage?pageThumb172(hostPage):null,
       fn:()=>{
         if(hostPage){
           pushUndo();
@@ -10200,7 +10601,7 @@ var ui3TsunagariLayout=null;
       if(other.id===wid)continue;
       btns.push({
         label:'ウィンドウ「'+(other.name||'ウィンドウ')+'」の内部に表示',
-        thumb:ui3ThumbCanvas(other.data),
+        thumb:windowThumb172(other),
         fn:()=>{
           pushUndo();
           removeBodies(wid);
@@ -10252,19 +10653,104 @@ var ui3TsunagariLayout=null;
   function connectTransition(item,fromPageId,targetPage){
     if(targetPage.id===fromPageId)return false; // self forbidden
     pushUndo();
+    const oldWinIds=linkedWinIds(item);
     item.gui=true;item.targetPageId=targetPage.id;
     delete item.windowId;delete item.windowIds;delete item.windowGui;
+    // an explicit new role replaces the remembered one
+    // (fixed172 item 2); an origin window orphaned by the
+    // overwrite un-windowizes like a disconnect (item 1)
+    delete item.ui3TsuPrior172;
+    for(const wid of oldWinIds)
+      if(triggerCount172(wid)===0)unwindowize172(wid);
     commit();
     return true;
   }
   function connectWindow(item,wid,hostPage,fromWinId){
     if(fromWinId&&fromWinId===wid)return false; // self forbidden
     pushUndo();
+    rememberPriorRole172(item); // fixed172 item 2
     ui3MultiLinkAdd161=true;
     try{ui3LinkWindowTrigger(item,wid,null);}
     finally{ui3MultiLinkAdd161=false;}
     commit();
     displaySettingDialog(wid,hostPage);
+    return true;
+  }
+  // fixed172 item 1: locate a drop-target part's containing
+  // array / host / scroll frame / group, in the shape
+  // ui3WindowizeCandidate (ウィンドウ選択 picker, fix157)
+  // expects. The hinted host (body-card window, else the
+  // ウィンドウ tab's page) is searched first.
+  function candidateFor172(target,hintWinId){
+    const hosts=hosts172(null);
+    hosts.sort((a,b)=>{
+      const rank=h=>hintWinId
+        ?(h.win&&h.win.id===hintWinId?0:1)
+        :(h.page&&h.page.id===winPageId?0:1);
+      return rank(a)-rank(b);
+    });
+    for(const host of hosts){
+      const arr=host.arr||[];
+      if(!arr.includes(target))continue;
+      const members=target.groupId
+        ?arr.filter(m=>m.groupId===target.groupId):[target];
+      let frame=null;
+      for(const o of arr)
+        if(o&&o.scroll&&!o.windowBody&&o!==target
+            &&(o.scroll.members||[]).includes(target.id)){
+          frame=o;break;
+        }
+      return {obj:target,members,arr,frame,
+        isGroup:!!(target.groupId&&members.length>=2),
+        host:host.win
+          ?{kind:'window',id:host.win.id,win:host.win}
+          :{kind:'page',id:host.page.id,page:host.page}};
+    }
+    return null;
+  }
+  // fixed172 item 1: connect to ANY part — the target part
+  // (plain shape / scroll frame / group / inner part) is
+  // windowized in place and the source links to the new
+  // window. No display-setting dialog: the body already sits
+  // where the part was. Disconnecting the last trigger
+  // un-windowizes it (origin mark, see unwindowize172).
+  function connectWindowToPart172(item,target,hintWinId){
+    if(!item||!target||item===target||item.windowBody
+        ||target.windowBody||target.locked)return false;
+    if(typeof ui3WindowizeCandidate!=='function')return false;
+    const c=candidateFor172(target,hintWinId);
+    if(!c)return false;
+    if(c.members.includes(item))return false; // own group
+    if(c.isGroup&&c.members.filter(o=>!o.locked
+        &&!o.windowBody).length<2)return false;
+    // windowizing the scroll frame that contains the source
+    // would move the source inside its own target window
+    if(target.scroll&&Array.isArray(target.scroll.members)
+        &&item.id&&target.scroll.members.includes(item.id))
+      return false;
+    const targetPrior=priorRoleOf172(target);
+    pushUndo();
+    const wid=ui3WindowizeCandidate(c);
+    if(!wid){undoStack.pop();paintHead();return false;}
+    rememberPriorRole172(item); // fixed172 item 2
+    const origin={v:1,by:'tsunagari172',
+      sourceItemId:item.id||null,
+      targetItemId:target.id||null,
+      targetPrior,group:!!c.isGroup,
+      scroll:!!target.scroll};
+    const w=winMap().get(wid);
+    if(w){
+      w.data=w.data||{items:[]};
+      w.data.ui3TsuOrigin172=origin;
+    }
+    for(const host of hosts172(wid))
+      for(const o of host.arr||[])
+        if(o&&o.windowBody&&o.windowId===wid)
+          o.ui3TsuOrigin172=JSON.parse(JSON.stringify(origin));
+    ui3MultiLinkAdd161=true;
+    try{ui3LinkWindowTrigger(item,wid,null);}
+    finally{ui3MultiLinkAdd161=false;}
+    commit();
     return true;
   }
 
@@ -10725,11 +11211,30 @@ var ui3TsunagariLayout=null;
               ?d.card.page.id:null;
             if(fromPageId)
               done=connectTransition(d.item,fromPageId,target.page);
-          }else if(tab==='win'&&target&&target.kind==='body'){
+          }else if(tab==='win'){
             const fromWinId=(d.hit&&d.hit.shape.hostWinId)
               ||(d.card.kind==='body'?d.card.win.id:null);
-            done=connectWindow(d.item,target.win.id,
-              ui3Pages.find(pg=>pg.id===winPageId),fromWinId);
+            const hostPage=ui3Pages.find(pg=>pg.id===winPageId);
+            // fixed172 item 1: dropping on a PART windowizes
+            // that part and connects to the new window;
+            // dropping on a body card's frame/header (no part
+            // under the finger) connects to that window, and
+            // dropping on a gui card's frame targets its part.
+            const hitT=hitShape(cs,p);
+            if(hitT&&hitT.shape.item.windowBody){
+              done=connectWindow(d.item,
+                hitT.shape.item.windowId,hostPage,fromWinId);
+            }else if(hitT&&hitT.shape.item!==d.item){
+              done=connectWindowToPart172(d.item,
+                hitT.shape.item,hitT.shape.hostWinId||null);
+            }else if(target&&target.kind==='gui'
+                &&target.item!==d.item){
+              done=connectWindowToPart172(d.item,
+                target.item,null);
+            }else if(target&&target.kind==='body'){
+              done=connectWindow(d.item,target.win.id,
+                hostPage,fromWinId);
+            }
           }
           if(!done)draw();
         }
@@ -10822,7 +11327,11 @@ var ui3TsunagariLayout=null;
     get selItem(){return sel?sel.item:null;},
     cards:()=>cards(),view:()=>view[tab],
     relationLines:()=>relationLines(cards()),
-    connectTransition,connectWindow};
+    connectTransition,connectWindow,
+    connectWindowToPart:connectWindowToPart172,
+    disconnectWindow:disconnectWindowLink172,
+    disconnectTransition:disconnectTransitionLink172,
+    unwindowize172,origin172,triggerCount172};
   // minimal assertable state (fixed162): ids, not live objects
   window.__ui3TsunagariState={
     get tab(){return tab;},
@@ -13277,6 +13786,541 @@ window.__ui3Fix163={
     iconSize:(w,h)=>11*iconScale170({w,h}),
     currentIconSize:(w,h)=>11*currentScale170({w,h})
   };
+})();
+
+// ---------- fixed172 items 5+6 (fix172b) ----------
+// Item 5: test mode （動作テスト) hides the window list and the
+// scroll list too, not only the page list.
+//   The strip siblings are exactly three panels, cycled by flick /
+//   wheel (page -> window -> scroll): #ui3PagePanel (core HTML),
+//   #ui3WindowPanel (core HTML), #ui3ScrollPanel (scroll_module).
+//   The core test toggle only did
+//     ui3PagePanel.hidden = ui3TestMode
+//   so entering test with the window / scroll strip showing left
+//   that strip on screen, and leaving test then showed the page
+//   panel ON TOP of it (two strips at once).
+//   Hide/show paths for the trio (fixed171 audit): core test toggle
+//   (page only), ui3SwitchPage (window=ui3TestMode||!bodyEditing,
+//   page=ui3TestMode||!!bodyEditing), ui3SwitchWindow
+//   (window=ui3TestMode, page=true), body-edit start/stop paths
+//   (window=false/page=true and the reverse, page=ui3TestMode on
+//   stop), flick showWindows/showPages, ui3ScrollShowStrip(which)
+//   (flick, PC wheel in help_module, scroll-card activate, scroll
+//   inner-editor sync, window-delete strip restore), the scroll
+//   top-button sync (scroll steps back if page/window is forward),
+//   and chrome-hide CSS (body.ui3-chrome-hidden etc. hide all
+//   three visually; the hidden attribute is untouched there).
+//   ui3TestMode is assigned in exactly one place (the core
+//   #ui3TestBtn onclick), so: a capture-phase click listener
+//   records which strip is showing BEFORE the core toggles, and
+//   a click listener on the button itself (registered after the
+//   core onclick and fix166's wrapper around it) runs AFTER it
+//   and hides all three on entering / restores the recorded
+//   strip on leaving. The post listener must sit on the button,
+//   not document bubble: the core handler sets the button's
+//   textContent, detaching the tapped icon/label, so by bubble
+//   time e.target.closest('#ui3TestBtn') is already false
+//   (measured in Chromium, fixed172). A
+//   MutationObserver on the three hidden attributes re-hides any
+//   strip some other path un-hides while test mode is on (and
+//   remembers it as the strip to restore), so the invariant
+//   "test mode => no strip" holds for every path above, not only
+//   the toggle. Observer callbacks run as microtasks, before
+//   paint, so a re-shown strip never flashes.
+//   Restore rule: the strip that was showing when test started
+//   (window body editing keeps its window strip, scroll keeps
+//   scroll); if none was showing, the old core behaviour stands
+//   (page panel, or window panel while body-editing).
+//
+// Item 6: editable save filename.
+//   The プロジェクトJSON dialog gains [name____].json at its top
+//   (input + literal ".json" suffix, sharing the top row with
+//   閉じる). Default is the project name, sanitised the same way
+//   the ZIP export already sanitised it (ui3ZipSafe rules), or
+//   "layer" when the project has no usable name — the JSON
+//   download used to be a fixed "layer.json" while the ZIP
+//   already used the project name; now both follow the field.
+//   The edited name is remembered for the current project (so
+//   reopening the dialog shows it, and a later ZIP書き出し uses
+//   it too) and resets to the new project's name on project
+//   switch. It applies to: JSON保存 download name, the JSON
+//   entry inside the ZIP, and the ZIP file itself (same base +
+//   ".zip", as before). コードをコピー is unchanged, and the
+//   project name stored INSIDE the JSON envelope is unchanged —
+//   this is a filename only.
+//   ZIP side: zip_module.js consults ui3ExportBaseName172()
+//   (one line, guarded by typeof so the ZIP module still works
+//   without this module). Sanitising: [\\/:*?"<>|#] -> "_",
+//   whitespace collapsed, a typed trailing ".json"/".zip" is
+//   stripped (the suffix is shown separately), leading/trailing
+//   dots trimmed, Windows reserved names (CON, PRN, ...) get a
+//   trailing "_", capped at 100 chars; empty falls back to the
+//   sanitised project name, then "layer".
+//
+// Append this module last (after scroll_module for #ui3ScrollPanel
+// and after the modules that wire #ui3TestBtn / the JSON dialog).
+const ui3Fix172bState={stripBeforeTest:null,stripRestore:null,
+  nameTouchedProjectId:null};
+function ui3SanitizeFileBase172(raw){
+  let s=String(raw==null?'':raw);
+  s=s.replace(/\.(json|zip)$/i,'');
+  s=s.replace(/[\\/:*?"<>|#]/g,'_').replace(/\s+/g,' ').trim();
+  s=s.replace(/^\.+|\.+$/g,'').trim();
+  if(s.length>100)s=s.slice(0,100).replace(/\.+$/,'').trim();
+  if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(s))s+='_';
+  return s;
+}
+function ui3ProjectFileBase172(){
+  try{
+    const p=(typeof projects!=='undefined'&&
+      typeof activeProjectId!=='undefined')
+      ?projects.find(x=>x.id===activeProjectId):null;
+    return ui3SanitizeFileBase172(p&&p.name)||'layer';
+  }catch(_){return 'layer';}
+}
+// Base name (no extension) for JSON保存 / ZIP internal JSON / ZIP.
+function ui3ExportBaseName172(){
+  try{
+    const input=document.getElementById('ui3JsonFileNameInput');
+    const touched=input&&
+      ui3Fix172bState.nameTouchedProjectId!=null&&
+      typeof activeProjectId!=='undefined'&&
+      ui3Fix172bState.nameTouchedProjectId===activeProjectId;
+    if(touched){
+      const v=ui3SanitizeFileBase172(input.value);
+      if(v)return v;
+    }
+  }catch(_){}
+  return ui3ProjectFileBase172();
+}
+(function(){
+  if(window.__ui3Fix172b)return;
+
+  // ----- item 5: strip panels vs test mode -----
+  const STRIPS=[['page','ui3PagePanel'],['window','ui3WindowPanel'],
+    ['scroll','ui3ScrollPanel']];
+  const stripEl=id=>document.getElementById(id);
+  function visibleStrip(){
+    for(const [which,id] of STRIPS){
+      const el=stripEl(id);
+      if(el&&!el.hidden)return which;
+    }
+    return null;
+  }
+  function showOnlyStrip(which){
+    for(const [w,id] of STRIPS){
+      const el=stripEl(id);
+      if(el)el.hidden=w!==which;
+    }
+    // render the restored strip so its cards are current, the
+    // same renders ui3ScrollShowStrip does on a strip switch
+    try{
+      if(which==='page'&&typeof ui3RenderPageList==='function')
+        ui3RenderPageList();
+      if(which==='window'&&typeof ui3RenderWindowList==='function')
+        ui3RenderWindowList();
+      if(which==='scroll'&&typeof ui3ScrollRenderList==='function')
+        ui3ScrollRenderList();
+    }catch(_){}
+  }
+  function hideAllStrips(){
+    for(const [,id] of STRIPS){
+      const el=stripEl(id);
+      if(el)el.hidden=true;
+    }
+  }
+  const isTestBtnEvent=e=>!!(e.target&&e.target.closest&&
+    e.target.closest('#ui3TestBtn'));
+  // before the core onclick toggles ui3TestMode: remember the strip
+  document.addEventListener('click',e=>{
+    if(!isTestBtnEvent(e))return;
+    if(typeof ui3TestMode!=='undefined'&&!ui3TestMode){
+      ui3Fix172bState.stripBeforeTest=visibleStrip();
+      ui3Fix172bState.stripRestore=
+        ui3Fix172bState.stripBeforeTest;
+    }
+  },true);
+  // after the core onclick: enforce hide-all / restore
+  const testBtn172=document.getElementById('ui3TestBtn');
+  if(testBtn172)testBtn172.addEventListener('click',()=>{
+    if(typeof ui3TestMode==='undefined')return;
+    if(ui3TestMode){
+      hideAllStrips();
+    }else{
+      let which=ui3Fix172bState.stripRestore;
+      if(!which){
+        // nothing was showing before test (or test was entered
+        // without this listener): keep the old core behaviour
+        which=(typeof ui3EditorWindowBodyEditingId!=='undefined'&&
+          ui3EditorWindowBodyEditingId)?'window':'page';
+      }
+      ui3Fix172bState.stripBeforeTest=null;
+      ui3Fix172bState.stripRestore=null;
+      showOnlyStrip(which);
+    }
+  });
+  // any other path un-hiding a strip during test mode: re-hide it
+  // (microtask, before paint) and restore that strip on exit
+  const mo=new MutationObserver(()=>{
+    if(typeof ui3TestMode==='undefined'||!ui3TestMode)return;
+    const shown=visibleStrip();
+    if(shown){
+      ui3Fix172bState.stripRestore=shown;
+      hideAllStrips();
+    }
+  });
+  for(const [,id] of STRIPS){
+    const el=stripEl(id);
+    if(el)mo.observe(el,{attributes:true,
+      attributeFilter:['hidden']});
+  }
+  if(typeof ui3TestMode!=='undefined'&&ui3TestMode)hideAllStrips();
+
+  // ----- item 6: editable filename in the JSON dialog -----
+  const panel=document.getElementById('jsonPanel');
+  const downloadBtn=document.getElementById('jsonDownloadBtn');
+  let nameInput=null;
+  function syncNameInput(){
+    if(!nameInput)return;
+    const touched=ui3Fix172bState.nameTouchedProjectId!=null&&
+      typeof activeProjectId!=='undefined'&&
+      ui3Fix172bState.nameTouchedProjectId===activeProjectId;
+    if(!touched){
+      ui3Fix172bState.nameTouchedProjectId=null;
+      nameInput.value=ui3ProjectFileBase172();
+    }
+  }
+  if(panel&&!document.getElementById('ui3JsonFileNameInput')){
+    const topRow=panel.firstElementChild;
+    nameInput=document.createElement('input');
+    nameInput.id='ui3JsonFileNameInput';
+    nameInput.type='text';
+    nameInput.setAttribute('aria-label','ファイル名');
+    nameInput.autocomplete='off';
+    nameInput.spellcheck=false;
+    nameInput.style.cssText='flex:1;min-width:0;padding:8px;'+
+      'background:#111;color:#eee;border:1px solid #555;'+
+      'border-radius:8px;font-size:14px';
+    const suffix=document.createElement('span');
+    suffix.id='ui3JsonFileNameSuffix';
+    suffix.textContent='.json';
+    suffix.style.cssText='color:#ccc;font-size:14px;flex-shrink:0';
+    if(topRow){
+      topRow.style.alignItems='center';
+      const closeBtn=document.getElementById('jsonCloseBtn');
+      if(closeBtn&&closeBtn.parentNode===topRow){
+        topRow.insertBefore(suffix,closeBtn);
+        topRow.insertBefore(nameInput,suffix);
+      }else{
+        topRow.append(nameInput,suffix);
+      }
+    }else{
+      panel.prepend(nameInput,suffix);
+    }
+    nameInput.addEventListener('input',()=>{
+      ui3Fix172bState.nameTouchedProjectId=
+        (typeof activeProjectId!=='undefined')
+          ?activeProjectId:null;
+    });
+    // normalise what is shown once editing settles; an emptied
+    // field falls back to the project-name default
+    nameInput.addEventListener('blur',()=>{
+      const v=ui3SanitizeFileBase172(nameInput.value);
+      if(v)nameInput.value=v;
+      else{
+        ui3Fix172bState.nameTouchedProjectId=null;
+        nameInput.value=ui3ProjectFileBase172();
+      }
+    });
+    syncNameInput();
+    // the dialog opens through the section picker (async), so
+    // sync the default when it becomes visible, not on jsonBtn
+    new MutationObserver(()=>{
+      if(panel.style.display&&panel.style.display!=='none')
+        syncNameInput();
+    }).observe(panel,{attributes:true,attributeFilter:['style']});
+  }else{
+    nameInput=document.getElementById('ui3JsonFileNameInput');
+  }
+  if(downloadBtn){
+    // same payload as the core handler (the textarea mirrors
+    // currentProjectJson in both open paths), editable name
+    downloadBtn.onclick=()=>{
+      const area=document.getElementById('jsonCodeArea');
+      const text=(typeof currentProjectJson!=='undefined'&&
+        currentProjectJson)||(area?area.value:'');
+      const blob=new Blob([text],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.download=ui3ExportBaseName172()+'.json';
+      a.href=url;a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+  }
+
+  window.__ui3Fix172b={
+    state:()=>({
+      stripBeforeTest:ui3Fix172bState.stripBeforeTest,
+      stripRestore:ui3Fix172bState.stripRestore,
+      nameTouchedProjectId:
+        ui3Fix172bState.nameTouchedProjectId,
+      exportBase:ui3ExportBaseName172(),
+      visibleStrip:visibleStrip(),
+    }),
+    sanitize:ui3SanitizeFileBase172,
+    exportBaseName:ui3ExportBaseName172,
+  };
+})();
+
+// ---- fixed172 item 7: top bars design renewal (like fixed166 bottom bar) ----
+// Icons are hand-drawn inline SVG, one system: 24 viewBox shown at 20px,
+// stroke 1.8, round caps/joins, currentColor (same as fix166 icons).
+// 3 colours only: blue #54b8ff = movement/link/selected,
+// green #43b581 = test (bottom bar, untouched here),
+// red #e06666 = return/delete. Everything else neutral.
+// Scales: spacing 4/8/12/16, type 12/14, radius 8 buttons / 12 panels,
+// tap targets >= 40px (44 on the two main bars).
+// Existing buttons are decorated in place: ids, handlers, order and
+// scroll behaviour are preserved, nothing is recreated or moved.
+// Decorated label text stays EXACTLY the old textContent (icon span has
+// no text, no whitespace between spans) because core code compares
+// e.g. ui3TransitionEditBtn.textContent === 'ウィンドウ選択'.
+// Buttons whose label core rewrites via textContent (遷移先/ウィンドウ編集,
+// ロック/ロック解除, グループ化/解除, ウィンドウ化) get a MutationObserver
+// that re-decorates after the wipe, keeping the new label.
+(function(){
+  const header=document.querySelector('header');
+  if(!header||document.getElementById('ui3-fixed172c-style'))return;
+  const $=id=>document.getElementById(id);
+  const st=document.createElement('style');st.id='ui3-fixed172c-style';
+  st.textContent=[
+  // hidden must keep winning over our inline-flex button display
+  'header button[hidden],#objectMenu button[hidden],#guiSubMenu button[hidden]{display:none!important}',
+  // ---- top bar frame ----
+  'header{gap:4px;padding:8px;background:var(--u166-surface,#2b2c2e)}',
+  '.toolbar-main{gap:4px;padding:0}',
+  '.toolbar-main>.tool-group{border:0;background:transparent;padding:0;gap:4px}',
+  'header button{min-height:40px;border-radius:8px;font-size:14px}',
+  'header button:disabled{opacity:.35}',
+  'header button:focus-visible,#objectMenu button:focus-visible,#guiSubMenu button:focus-visible{outline:2px solid var(--u166-blue,#54b8ff);outline-offset:1px}',
+  // icon + label buttons
+  '.u172-btn{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;line-height:1.25;text-align:left}',
+  '.u172-ico{width:20px;height:20px;flex:0 0 20px;line-height:0;color:var(--u166-muted,#a8a8a8)}',
+  '.u172-ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+  '.u172-lab{font-size:14px;line-height:1.25}',
+  '.u172-blue{color:var(--u166-blue,#54b8ff)}',
+  '.u172-red{color:var(--u166-red,#e06666)}',
+  '.u172-blue .u172-ico,.u172-red .u172-ico{color:inherit}',
+  'header button.tool-active,#objectMenu button.tool-active{background:#174c82!important;border-color:var(--u166-blue,#54b8ff)!important;color:#fff!important;box-shadow:none}',
+  'header button.tool-active .u172-ico{color:#fff}',
+  // top row: 44px tall, >=40 wide; must fit one line at 412px
+  // (fixed55 wraps this row instead of scrolling, bg panel overflows
+  // visibly) so horizontal padding is 8, not 12.
+  // 種類：四角形 stays text (Shion), just restyled; its font-size is
+  // left to core (16px, 10px two-line for long kind names).
+  '.toolbar-main button{min-height:44px}',
+  '.toolbar-main>.tool-group>button{padding:8px}',
+  '#imageBtn,#rectBtn{font-size:14px}',
+  '#ui3ShapeKindBtn{font-size:14px;color:var(--u166-text,#eee)}',
+  '.u172-icononly{justify-content:center;min-width:40px;padding:8px!important}',
+  '.toolbar-main>.tool-group #undoBtn,.toolbar-main>.tool-group #redoBtn{min-width:40px;min-height:44px;padding:8px}',
+  '#bgMenuToggle{min-width:40px}',
+  // page name: quiet centred chip, still one tap target
+  'header>#ui3CurrentPageLabel{align-self:center;width:auto;min-height:40px;padding:8px 16px;border:1px solid var(--u166-border,#4b4b4b);border-radius:12px;background:#262728;color:var(--u166-muted,#a8a8a8);font-size:12px}',
+  // ---- edit bar (selection scroller) ----
+  '#selectionToolbarScroller{gap:4px;padding:2px 0}',
+  '#selectionToolbarScroller>button{min-height:44px}',
+  // ---- opened sub-panel rows: text stays, targets/scale unified ----
+  '#selectionUiPanel{gap:4px}',
+  '#selectionUiPanel .toolbar-row{min-height:44px;gap:4px;padding:0}',
+  '#selectionUiPanel .toolbar-label,header .toolbar-label{font-size:12px;color:var(--u166-muted,#a8a8a8)}',
+  '#selectionUiPanel input[type="text"],#selectionUiPanel input[type="number"],header .toolbar-row input[type="text"],header .toolbar-row input[type="number"]{min-height:40px;padding:8px;border-radius:8px}',
+  '#selectionUiPanel button{min-width:40px}',
+  '#selectionUiPanelTitle,#selectionUiPanel strong{font-size:14px}',
+  // ---- ⋮ settings panel: text stays, delete red, targets up ----
+  '#bgMenuPanel{gap:8px;padding:12px;border-radius:12px}',
+  '#bgMenuPanel .tool-group{gap:4px;padding:4px 8px;border-radius:8px}',
+  '#bgMenuPanel button{min-height:40px;padding:8px 12px}',
+  '#bgMenuPanel .zoom-btn{min-width:40px;padding:8px}',
+  '#bgImageRemoveBtn{color:var(--u166-red,#e06666)}',
+  // ---- long-press object menu + gui submenu ----
+  '#objectMenu{background:#2b2c2e!important;border:1px solid var(--u166-border,#4b4b4b)!important;border-radius:12px!important;padding:8px!important;width:min(396px,calc(100vw - 16px))!important}',
+  // 4 columns, icon over label like the bottom bar: icon+label in a
+  // row overflowed the viewport once icons were added
+  '#objectMenuActions{gap:4px!important;grid-template-columns:repeat(4,1fr)!important;width:100%!important}',
+  '#objectMenu button{min-height:56px;padding:8px 4px;font-size:14px}',
+  '#objectMenu .u172-btn{flex-direction:column;gap:2px;justify-content:center;text-align:center}',
+  '#objectMenu .u172-lab{font-size:12px}',
+  '#deleteItemBtn{background:var(--u166-surface2,#343536)!important;border-color:var(--u166-border,#4b4b4b)!important}',
+  '#guiSubMenu{background:#2b2c2e!important;border-color:var(--u166-border,#4b4b4b)!important;border-radius:12px!important;padding:8px!important;gap:4px!important}',
+  '#guiSubMenu button{min-height:40px;padding:8px 12px;text-align:left}',
+  '#guiWindowSelectAction,#guiPageAction{color:var(--u166-blue,#54b8ff)}'
+  ].join('\n');
+  document.head.appendChild(st);
+
+  const ICONS={
+    dots:'<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
+    shapes:'<rect x="3" y="3" width="11" height="11" rx="2"/><circle cx="16.5" cy="16.5" r="4.5"/>',
+    undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    scroll:'<path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7"/><path d="M7 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2"/><path d="M12 8v8M9.5 13.5L12 16l2.5-2.5"/>',
+    back:'<path d="M15 5l-7 7 7 7"/>',
+    go:'<path d="M4 12h14M13 6l6 6-6 6"/>',
+    window:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/><circle cx="7" cy="6.5" r="0.9" fill="currentColor" stroke="none"/>',
+    rounding:'<rect x="5" y="5" width="14" height="14" stroke-dasharray="3 3"/><path d="M5 12a7 7 0 0 1 7-7"/>',
+    opacity:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>',
+    text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    tag:'<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>',
+    move:'<path d="M12 3v18M3 12h18"/><path d="M8.5 6.5L12 3l3.5 3.5M8.5 17.5L12 21l3.5-3.5M6.5 8.5L3 12l3.5 3.5M17.5 8.5L21 12l-3.5 3.5"/>',
+    size:'<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+    imagePos:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M12 5v3M12 16v3M3 12h3M18 12h3"/>',
+    imageSize:'<rect x="3" y="5" width="14" height="11" rx="2"/><path d="M14 14l7 7M21 16v5h-5"/>',
+    angle:'<path d="M4 20h16M4 20L17 7"/><path d="M13 20A9 9 0 0 0 10.4 13.6"/>',
+    dash:'<rect x="4" y="7" width="16" height="10" rx="2" stroke-dasharray="4 3"/>',
+    vertex:'<path d="M12 5l7 13H5z"/><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="18" r="1.7" fill="currentColor" stroke="none"/><circle cx="5" cy="18" r="1.7" fill="currentColor" stroke="none"/>',
+    desc:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6"/>',
+    array:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    group:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="6" height="6"/><circle cx="16" cy="16" r="3"/>',
+    lock:'<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    gui:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5l5 2.5-5 2.5z"/>',
+    unlink:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6L12.5 17.5"/><path d="M4 20L20 4"/>',
+    bookmark:'<path d="M7 4h10v16l-5-4-5 4z"/>',
+    drop:'<path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z"/>',
+    textColor:'<path d="M6 7V5h12v2M12 5v11"/><path d="M5 20h14"/>',
+    unwindow:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 20L20 4"/>'
+  };
+  function decorate(btn,icon,opts){
+    if(!btn||btn.dataset.u172)return btn;
+    opts=opts||{};
+    const label=opts.label!=null?opts.label:(btn.textContent||'').trim();
+    btn.dataset.u172=icon;
+    if(opts.iconOnly)btn.dataset.u172only='1';
+    btn.classList.add('u172-btn');
+    if(opts.iconOnly)btn.classList.add('u172-icononly');
+    if(opts.color)btn.classList.add('u172-'+opts.color);
+    const ico='<span class="u172-ico" aria-hidden="true"><svg viewBox="0 0 24 24">'
+      +(ICONS[icon]||'')+'</svg></span>';
+    if(opts.iconOnly){
+      btn.innerHTML=ico;
+      btn.setAttribute('aria-label',label);
+      if(!btn.title)btn.title=label;
+    }else{
+      btn.innerHTML=ico+'<span class="u172-lab"></span>';
+      btn.querySelector('.u172-lab').textContent=label;
+      if(!btn.getAttribute('aria-label'))btn.setAttribute('aria-label',label);
+    }
+    // core may rewrite textContent (wiping the icon) when the label
+    // flips; re-decorate with whatever label it just set.
+    const mo=new MutationObserver(()=>{
+      if(btn.querySelector('.u172-ico'))return;
+      const cur=(btn.textContent||'').trim();
+      mo.disconnect();
+      delete btn.dataset.u172;
+      decorate(btn,icon,{iconOnly:!!opts.iconOnly,color:opts.color,
+        label:opts.iconOnly?label:(cur||label)});
+    });
+    mo.observe(btn,{childList:true});
+    return btn;
+  }
+
+  // ---- top row ----
+  // drop stale inline sizing on the top-row buttons so the scale
+  // above applies (ids/handlers untouched)
+  ['rectBtn','ui3ShapeKindBtn','undoBtn','redoBtn'].forEach(id=>{
+    const b=$(id);if(!b)return;
+    b.style.fontSize='';b.style.padding='';
+    b.style.minWidth='';b.style.minHeight='';
+  });
+  decorate($('bgMenuToggle'),'dots',{iconOnly:true,label:'設定'});
+  decorate($('imageBtn'),'image');
+  decorate($('rectBtn'),'shapes');
+  // ui3ShapeKindBtn （種類：四角形） stays text by design
+  decorate($('undoBtn'),'undo',{iconOnly:true,label:'元に戻す'});
+  decorate($('redoBtn'),'redo',{iconOnly:true,label:'やり直す'});
+
+  // ---- edit bar: id buttons ----
+  decorate($('ui3ScrollExpandBtn'),'scroll');
+  decorate($('ui3WindowStopEditBtn'),'back',{color:'red'});
+  decorate($('ui3TransitionEditBtn'),'go',{color:'blue'});
+  decorate($('ui3WindowSelectBtn161'),'window',{color:'blue'});
+  decorate($('ui3DescTopBtn'),'desc');
+  // edit bar: panel-open buttons have no id; match by exact label
+  const byLabel={'角丸':'rounding','透過度':'opacity','文字':'text',
+    'パーツ名':'tag','位置':'move','サイズ':'size','画像位置':'imagePos',
+    '画像サイズ':'imageSize','角度':'angle','破線':'dash',
+    '図形編集':'vertex','配列':'array'};
+  const scroller=$('selectionToolbarScroller');
+  if(scroller)[...scroller.children].forEach(b=>{
+    if(b.tagName!=='BUTTON'||b.dataset.u172)return;
+    const icon=byLabel[(b.textContent||'').trim()];
+    if(icon)decorate(b,icon);
+  });
+
+  // ---- long-press object menu ----
+  decorate($('copyItemBtn'),'copy');
+  decorate($('groupItemBtn'),'group');
+  decorate($('lockItemBtn'),'lock');
+  decorate($('deleteItemBtn'),'trash',{color:'red'});
+  decorate($('guiizeBtn'),'gui');
+  decorate($('guiUnlinkBtn'),'unlink');
+  decorate($('windowizeBtn'),'window');
+  decorate($('descItemBtn'),'desc');
+  decorate($('mylistSaveBtn'),'bookmark');
+  decorate($('colorBtn'),'drop');
+  decorate($('textColorBtn'),'textColor');
+  decorate($('unwindowizeBtn'),'unwindow');
+  window.__ui3TopBar172c={decorate,ICONS};
+})();
+
+// ---- fixed173: top bar one-row fix (Shion device screenshot 2026-12-31) ----
+// fixed172 icons widened the top row past the device width; the fixed55
+// flex-wrap then left the ⋮ settings button alone on the upper row and
+// wrapped 画像/図形/種類/undo/redo below it. Invariant: ⋮・画像・図形・
+// 種類・undo・redo always share one row, at any width / font scale.
+// Mechanism: no wrap on .toolbar-main; the tool-group flexes and the
+// 種類 button absorbs the shrink (clipping with ellipsis), 画像/図形
+// shrink next, ⋮/undo/redo keep their 40px tap targets. Narrow widths
+// tighten padding/gaps/font first so clipping is the last resort, and
+// at <=340px 画像/図形 go icon-only. The edit bar
+// (#selectionToolbarScroller) is a separate scroller, untouched.
+(function(){
+  if(document.getElementById('ui3-fixed173-style'))return;
+  const st=document.createElement('style');st.id='ui3-fixed173-style';
+  st.textContent=[
+  '.toolbar-main{flex-wrap:nowrap!important;overflow:visible!important}',
+  '.toolbar-main>.settings-dropdown{flex:0 0 auto}',
+  '.toolbar-main>.tool-group{flex:1 1 auto;min-width:0}',
+  '.toolbar-main>.tool-group>button{min-width:0}',
+  '#bgMenuToggle,#undoBtn,#redoBtn{flex:0 0 auto}',
+  '#imageBtn,#rectBtn{flex:0 1 auto;overflow:hidden}',
+  '#imageBtn .u172-lab,#rectBtn .u172-lab{white-space:nowrap}',
+  // white-space:pre keeps the intentional newline of long kind names
+  // （頂点追加式四角形 at 10px) but forbids soft wrapping to two lines
+  '#ui3ShapeKindBtn{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:pre!important;text-align:center}',
+  '@media (max-width:430px){',
+  ' .toolbar-main{gap:3px}',
+  ' .toolbar-main>.tool-group{gap:3px}',
+  ' .toolbar-main>.tool-group>button{padding:8px 5px}',
+  ' #imageBtn,#rectBtn{gap:3px}',
+  '}',
+  '@media (max-width:380px){',
+  ' .toolbar-main{gap:2px}',
+  ' .toolbar-main>.tool-group{gap:2px}',
+  ' .toolbar-main .u172-ico{width:18px;height:18px;flex-basis:18px}',
+  ' .toolbar-main .u172-ico svg{width:18px;height:18px}',
+  ' #imageBtn,#rectBtn{font-size:13px}',
+  ' #imageBtn .u172-lab,#rectBtn .u172-lab{font-size:13px}',
+  ' #ui3ShapeKindBtn{font-size:13px}',
+  '}',
+  '@media (max-width:340px){',
+  ' #imageBtn .u172-lab,#rectBtn .u172-lab{display:none}',
+  ' #imageBtn,#rectBtn{min-width:40px;justify-content:center}',
+  '}'
+  ].join('\n');
+  document.head.appendChild(st);
 })();
 
 })();
