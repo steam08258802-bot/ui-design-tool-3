@@ -1196,7 +1196,7 @@ function ui3FitView(){const r=mainArea.getBoundingClientRect();setZoom(ui3FitZoo
   let guides={x:[],y:[]};
   let layerDrag=null;
   const ui3WindowImageCache=new Map();
-function ui3DrawWindowInsideBody(body){if(!body||!body.windowId)return;const win=ui3Windows.find(w=>w.id===body.windowId);if(!win?.data)return;const d=win.data,cv=d.canvas||{},ww=Math.max(1,Number(cv.width)||1280),wh=Math.max(1,Number(cv.height)||720),bw=Math.max(1,Number(body.w)||ww),bh=Math.max(1,Number(body.h)||wh);const _sc=d.scroll||{};const _key=[body.windowId,bw,bh,ww,wh,ui3WinCacheEpoch,_sc.dx||0,_sc.dy||0,_sc.w||0,_sc.h||0,_sc.ox||0,_sc.oy||0,body.type,body.shape||'',body.fill||'',d.bgColor||'',Number(body.rounding)||0,ui3TestMode?1:0,(d.items||[]).filter(o=>o.scroll).map(o=>[o.id||'',o.scroll.dx||0,o.scroll.dy||0,o.scroll.w||0,o.scroll.h||0,o.scroll.ox||0,o.scroll.oy||0,(o.scroll.members||[]).join(',')].join(':')).join(';')].join('|');let _cent=ui3WinBodyCache.get(body);const hi=(_cent&&_cent.canvas)||document.createElement('canvas');if(hi.width!==1920)hi.width=1920;if(hi.height!==1080)hi.height=1080;const mainCtx=ctx;if(!_cent||_cent.key!==_key){const hiCtx=hi.getContext('2d');if(!hiCtx)return;ctx=hiCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1920,1080);ctx.globalAlpha=1;ctx.setLineDash([]);ctx.scale(1920/bw,1080/bh);if(!(body.type==='shape'&&body.shape==='edge')){if(ui3GradNorm(d.bgGrad)){ctx.fillStyle=ui3FillPaint(ctx,{x:0,y:0,w:bw,h:bh,fill:d.bgColor||'#fff',grad:d.bgGrad});}else{ctx.fillStyle=d.bgColor||body.fill||'#fff';}ctx.fillRect(0,0,bw,bh);}ctx.save();ctx.scale(bw/ww,bh/wh);for(const bgi of (d.bgImages||[])){if(!bgi.src)continue;let img=ui3WindowImageCache.get(bgi.src);if(!img){img=new Image();ui3WindowImageCache.set(bgi.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=bgi.src;}if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(100,Number(bgi.opacity??100)))/100;ctx.drawImage(img,bgi.x||0,bgi.y||0,bgi.w||ww,bgi.h||wh);ctx.restore();}}ui3DrawNestedScrollItems(d.items||[],raw=>{let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=raw.src;}if(!img.complete||!img.naturalWidth)return;item={...raw,image:img};}drawItem(item);if(!ui3TestMode&&item.gui)drawGuiIcon(item,item.scroll?1:0,item.scroll?2:1);if(!ui3TestMode&&item.scroll&&!item.windowBody&&typeof ui3DrawScrollIconAt==='function')ui3DrawScrollIconAt(item);});ctx.restore();ctx=mainCtx;ui3WinBodyCache.set(body,{canvas:hi,key:_key});}ctx.save();if(Number(body.angle)){const _rc=ui3RotCenter(body),rcx=_rc.x,rcy=_rc.y;ctx.translate(rcx,rcy);ctx.rotate(Number(body.angle)*Math.PI/180);ctx.translate(-rcx,-rcy);}if(body.type==='shape'&&body.shape==='edge'){}else if(body.type==='shape'){ui3ShapePath(body);ctx.clip();}else{ctx.beginPath();ctx.roundRect(body.x,body.y,bw,bh,Math.min(bw,bh)*Math.max(0,Math.min(100,Number(body.rounding)||0))/200);ctx.clip();}ctx.drawImage(hi,body.x,body.y,bw,bh);ctx.restore();}
+function ui3DrawWindowInsideBody(body){if(!body||!body.windowId)return;const win=ui3Windows.find(w=>w.id===body.windowId);if(!win?.data)return;const d=win.data,cv=d.canvas||{},ww=Math.max(1,Number(cv.width)||1280),wh=Math.max(1,Number(cv.height)||720),bw=Math.max(1,Number(body.w)||ww),bh=Math.max(1,Number(body.h)||wh);const _sc=d.scroll||{};const _key=[body.windowId,bw,bh,ww,wh,ui3WinCacheEpoch,_sc.dx||0,_sc.dy||0,_sc.w||0,_sc.h||0,_sc.ox||0,_sc.oy||0,body.type,body.shape||'',body.fill||'',d.bgColor||'',Number(body.rounding)||0,ui3TestMode?1:0,ui3EditorWindowBodyEditingId||'',(d.items||[]).filter(o=>o.scroll).map(o=>[o.id||'',o.scroll.dx||0,o.scroll.dy||0,o.scroll.w||0,o.scroll.h||0,o.scroll.ox||0,o.scroll.oy||0,(o.scroll.members||[]).join(',')].join(':')).join(';')].join('|');let _cent=ui3WinBodyCache.get(body);const hi=(_cent&&_cent.canvas)||document.createElement('canvas');if(hi.width!==1920)hi.width=1920;if(hi.height!==1080)hi.height=1080;const mainCtx=ctx;if(!_cent||_cent.key!==_key){const hiCtx=hi.getContext('2d');if(!hiCtx)return;ctx=hiCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1920,1080);ctx.globalAlpha=1;ctx.setLineDash([]);ctx.scale(1920/bw,1080/bh);if(!(body.type==='shape'&&body.shape==='edge')){if(ui3GradNorm(d.bgGrad)){ctx.fillStyle=ui3FillPaint(ctx,{x:0,y:0,w:bw,h:bh,fill:d.bgColor||'#fff',grad:d.bgGrad});}else{ctx.fillStyle=d.bgColor||body.fill||'#fff';}ctx.fillRect(0,0,bw,bh);}ctx.save();ctx.scale(bw/ww,bh/wh);for(const bgi of (d.bgImages||[])){if(!bgi.src)continue;let img=ui3WindowImageCache.get(bgi.src);if(!img){img=new Image();ui3WindowImageCache.set(bgi.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=bgi.src;}if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(100,Number(bgi.opacity??100)))/100;ctx.drawImage(img,bgi.x||0,bgi.y||0,bgi.w||ww,bgi.h||wh);ctx.restore();}}ui3DrawNestedScrollItems((d.items||[]).filter(raw=>!(raw.windowBody&&raw.windowId!==ui3EditorWindowBodyEditingId)),raw=>{let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>{ui3WinCacheEpoch++;redraw();};img.src=raw.src;}if(!img.complete||!img.naturalWidth)return;item={...raw,image:img};}drawItem(item);if(!ui3TestMode&&item.gui)drawGuiIcon(item,item.scroll?1:0,item.scroll?2:1);if(!ui3TestMode&&item.scroll&&!item.windowBody&&typeof ui3DrawScrollIconAt==='function')ui3DrawScrollIconAt(item);});ctx.restore();ctx=mainCtx;ui3WinBodyCache.set(body,{canvas:hi,key:_key});}ctx.save();if(Number(body.angle)){const _rc=ui3RotCenter(body),rcx=_rc.x,rcy=_rc.y;ctx.translate(rcx,rcy);ctx.rotate(Number(body.angle)*Math.PI/180);ctx.translate(-rcx,-rcy);}if(body.type==='shape'&&body.shape==='edge'){}else if(body.type==='shape'){ui3ShapePath(body);ctx.clip();}else{ctx.beginPath();ctx.roundRect(body.x,body.y,bw,bh,Math.min(bw,bh)*Math.max(0,Math.min(100,Number(body.rounding)||0))/200);ctx.clip();}ctx.drawImage(hi,body.x,body.y,bw,bh);ctx.restore();}
 let ui3RafPending=false;function ui3RedrawSoon(){if(ui3RafPending)return;ui3RafPending=true;requestAnimationFrame(()=>{ui3RafPending=false;redraw();});}
   function ui3BgDrawSource(bgi){const bw=Math.max(1,Math.round((bgi.w??ui3LW)*ui3BitmapScale)),bh=Math.max(1,Math.round((bgi.h??ui3LH)*ui3BitmapScale));if(bgi._bgCache&&(bgi._bgCacheW!==bw||bgi._bgCacheH!==bh)&&drag&&(drag.mode==='bgMove'||drag.mode==='bgResize'))return bgi._bgCache;if(!bgi._bgCache||bgi._bgCacheW!==bw||bgi._bgCacheH!==bh){const c=document.createElement('canvas');c.width=bw;c.height=bh;const g=c.getContext('2d');if(g)g.drawImage(bgi.image,0,0,bw,bh);bgi._bgCache=c;bgi._bgCacheW=bw;bgi._bgCacheH=bh;}return bgi._bgCache;}
   function ui3ItemOffCanvas(item){if(item.text)return false;const x=Number(item.x),y=Number(item.y),w=Number(item.w),h=Number(item.h);if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(w)||!Number.isFinite(h))return false;const m=80+Math.max(Number(item.dashPx)||0,Number(item.strokeWidth)||0);let x0=x,y0=y,x1=x+w,y1=y+h;if(Number(item.angle)){const cs=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(q=>ui3ToWorld(item,{x:q[0],y:q[1]}));x0=Math.min(...cs.map(p=>p.x));x1=Math.max(...cs.map(p=>p.x));y0=Math.min(...cs.map(p=>p.y));y1=Math.max(...cs.map(p=>p.y));}return x1<-m||y1<-m||x0>ui3LW+m||y0>ui3LH+m;}
@@ -2234,7 +2234,8 @@ function ui3ScrollDrawWindowExpanded(body,win){
   ctx.save();
   if(Number(body.angle)){const rc=ui3RotCenter(body);ctx.translate(rc.x,rc.y);ctx.rotate(Number(body.angle)*Math.PI/180);ctx.translate(-rc.x,-rc.y);}
   if(!(body.type==='shape'&&body.shape==='edge')){ctx.fillStyle=d.bgColor||'#ffffff';ctx.fillRect(body.x+sc.dx*sx,body.y+sc.dy*sy,sc.w*sx,sc.h*sy);}
-  for(const raw of (d.items||[])){let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>redraw();img.src=raw.src;}if(!img.complete||!img.naturalWidth)continue;item={...raw,image:img};}
+  for(const raw of (d.items||[])){if(raw.windowBody&&raw.windowId!==ui3EditorWindowBodyEditingId)continue; // fixed176 item 2: nested body hidden in preview
+    let item=raw;if(raw.type==='image'&&raw.src){let img=ui3WindowImageCache.get(raw.src);if(!img){img=new Image();ui3WindowImageCache.set(raw.src,img);img.onload=()=>redraw();img.src=raw.src;}if(!img.complete||!img.naturalWidth)continue;item={...raw,image:img};}
     const m={...item,x:body.x+(Number(item.x)||0)*sx,y:body.y+(Number(item.y)||0)*sy,w:(Number(item.w)||0)*sx,h:(Number(item.h)||0)*sy};
     if(item.points)m.points=item.points.map(q=>({x:q.x*sx,y:q.y*sy}));
     if(item.initialW){m.initialW=item.initialW*sx;m.initialH=(item.initialH||0)*sy;}
@@ -3973,7 +3974,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v2.4 (fixed174) is replaced by the build script.
+// v2.5 (fixed176) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4046,7 +4047,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[LAYER]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nLAYER (v2.4 (fixed174))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nLAYER (v2.5 (fixed176))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4107,6 +4108,15 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v2.5',[
+      '動作テストでスクロールした時、スクロールの破線が内部のパーツより上に表示されるようになりました。',
+      'ページでウィンドウ本体を編集中、その本体が緑色に光るようになりました。選択中の色と違うので、どれを編集中か分かります。',
+      '動作テストで複数ウィンドウを開いた時、1つ目のウィンドウの中のウィンドウGUIを押すと全部閉じてしまう問題を直しました。',
+      'レイヤー一覧で、ウィンドウ本体やスクロールの下にあるパーツを、その上へドラッグで上げられなかった問題を直しました。',
+      'つながりでカードを動かす時の引っかかりを減らしました。指に付いてくるようになりました。',
+      'つながりで右端のリンク先画像をタップすると、リンク先のカードが光るようになりました。',
+      'つながりの初期配置を見直しました。リンクされているウィンドウは、繋がっているパーツの近くに置かれるので、線が短くなります。'
+    ]],
     ['v2.4',[
       '上のバーもデザインを刷新しました。画像・図形・元に戻す・やり直しや、よく使う編集ボタンにアイコンが付き、色は下のバーと同じ3色に絞りました。',
       'つながりのウィンドウタブで、ウィンドウGUIを普通の図形やスクロールにも繋げるようになりました。繋いだ相手はウィンドウ化され、切り離すと元に戻ります。遷移GUIや通常の図形をウィンドウに繋いで切り離した場合も、元の状態に戻ります。',
@@ -8896,6 +8906,36 @@ window.__ui3Fix162={
 //   target (window / page / source part).
 // - Dialog labels wrap inside the panel (no spill past the
 //   edges); the option list scrolls vertically only.
+//
+// fixed175 items 5-7 (Shion device feedback):
+// - Item 5 card-drag lag: the 600ms long-press timer used to
+//   suppress ALL card/line/pan movement inside a 24px slop and
+//   then rebase the drag, so a card started moving ~28px after
+//   the finger and lagged it by that offset for the whole drag
+//   (measured on fixed174, 37 cards: first move at 28px,
+//   permanent 26 screen-px lag, pointermove mean 9.1ms / max
+//   124ms). Now the drag follows the finger from a 6px
+//   threshold with no rebase; if the long-press still fires
+//   inside the 24px slop the in-progress movement is reverted
+//   and gui動作 / swallow proceeds exactly as before. The
+//   undo snapshot (whole-project JSON) is deferred from drag
+//   start to release, relation lines draw directly during a
+//   card drag instead of re-rasterising the cached line layer
+//   every move, and pointerdown no longer redraws when
+//   nothing changed.
+// - Item 6: tapping a destination preview thumbnail (a tap,
+//   not a panel drag) highlights that destination card with a
+//   cyan double outline and pans it into view if it is
+//   off-screen; a destination living in the other tab switches
+//   tabs (selection/preview kept). Any canvas touch elsewhere
+//   cancels the highlight.
+// - Item 7 initial layout (ウィンドウ tab, only when the page
+//   has NO saved layout): each part card clusters with the
+//   window bodies linked from it — gui left, bodies right at
+//   the same height, short lines — shelf-packed in rows;
+//   unlinked bodies stay below the parts area. Saved layouts
+//   are never moved; a newly added card with no saved slot is
+//   placed beside its linked card in the first free spot.
 var ui3TsunagariLayout=null;
 (function(){
   const CARD_W=360,CARD_H=248,HEAD_H=30;
@@ -8948,6 +8988,7 @@ var ui3TsunagariLayout=null;
   let pointers=new Map();
   let longTimer=null,longFired=false;
   let previewEl=null,previewKey=''; // fixed167 item 5
+  let destHi=null; // fixed175 item 6: {kind,id,cardKey}
 
   const esc=s=>String(s==null?'':s);
   function layout(){
@@ -8994,7 +9035,7 @@ var ui3TsunagariLayout=null;
       ?ui3Windows.find(w=>w.id===ui3CurrentWindowId)
       :ui3Pages.find(p=>p.id===ui3CurrentPageId);
     if(host)await loadUi3PageData(host.data||{});
-    sel=null;clearGuiMode();
+    sel=null;clearGuiMode();setDestHi175(null);
     try{persistProject();}catch(_){}
     ui3RenderPageList();ui3RenderWindowList();ui3UpdateCurrentPageLabel();
     redraw();draw();paintHead();
@@ -9116,6 +9157,145 @@ var ui3TsunagariLayout=null;
     });
     return cards;
   }
+  // ---- fixed175 item 7: initial ウィンドウ-tab layout ----
+  // Only when the page has no saved layout at all: part cards
+  // cluster with the bodies linked from them (gui left, bodies
+  // right, vertically centred on each other = same height-ish,
+  // short lines), shelf-packed into rows; bodies with no
+  // page-part link stay below the parts area (parts top /
+  // windows below overall). A body linked from several parts
+  // clusters with the first one. Shelf packing + disjoint
+  // cluster interiors guarantee zero card overlaps.
+  function initialWinLayout175(guis,bodyWinIds,lay){
+    const bodySet=new Set(bodyWinIds);
+    const assigned=new Set(),clusterOf=new Map();
+    for(const o of guis){
+      if(!o.gui)continue;
+      for(const wid of ui3WindowIdsOf(o)){
+        if(!bodySet.has(wid)||assigned.has(wid))continue;
+        assigned.add(wid);
+        if(!clusterOf.has(o.id))clusterOf.set(o.id,[]);
+        clusterOf.get(o.id).push(wid);
+      }
+    }
+    const clusters=guis.map(o=>{
+      const bs=clusterOf.get(o.id)||[];
+      const cols=bs.length<=2?1:2;
+      const rows=bs.length?Math.ceil(bs.length/cols):0;
+      const bw=bs.length?cols*BODY_W+(cols-1)*36:0;
+      const bh=bs.length?rows*BODY_H+(rows-1)*36:0;
+      return {o,bs,cols,bh,
+        w:GUI_W+(bs.length?28+bw:0),h:Math.max(GUI_H,bh)};
+    });
+    const leftover=bodyWinIds.filter(wid=>!assigned.has(wid));
+    const area=clusters.reduce((sum,c)=>
+        sum+(c.w+36)*(c.h+36),0)
+      +leftover.length*(BODY_W+36)*(BODY_H+44);
+    // row width from total area at a near-square aspect
+    // (portrait-first tool): wide rows would shrink every
+    // card at fitView on a portrait phone
+    // capped at the old initial grid's width (4 body columns)
+    // so the clustered layout is never wider than before
+    const targetW=Math.max(4*(GUI_W+30),
+      Math.min(4*(BODY_W+36),Math.sqrt(area*1.1)));
+    let x=24,y=24,rowH=0;
+    for(const c of clusters){
+      if(x>24&&x+c.w>24+targetW){x=24;y+=rowH+36;rowH=0;}
+      lay['gui:'+c.o.id]={x,y:y+(c.h-GUI_H)/2};
+      c.bs.forEach((wid,i)=>{
+        const col=i%c.cols,row=Math.floor(i/c.cols);
+        lay['body:'+wid]={x:x+GUI_W+28+col*(BODY_W+36),
+          y:y+(c.h-c.bh)/2+row*(BODY_H+36)};
+      });
+      x+=c.w+36;rowH=Math.max(rowH,c.h);
+    }
+    if(clusters.length)y+=rowH+44;
+    leftover.forEach((wid,i)=>{
+      lay['body:'+wid]={x:24+(i%4)*(BODY_W+36),
+        y:y+Math.floor(i/4)*(BODY_H+44)};
+    });
+  }
+  // Saved layout exists: never move a saved card. Only cards
+  // with no slot (newly added part/window) are placed — beside
+  // their linked card if that spot is free, else the first
+  // free grid spot searching outward, so nothing overlaps.
+  function placeMissingWin175(guis,bodyWinIds,lay,wm){
+    const valid=k=>lay[k]&&Number.isFinite(lay[k].x)
+      &&Number.isFinite(lay[k].y);
+    const placed=[];
+    const rectOf=(key,w,h)=>valid(key)
+      ?{key,x:lay[key].x,y:lay[key].y,w,h}:null;
+    for(const o of guis){
+      const r=rectOf('gui:'+o.id,GUI_W,GUI_H);if(r)placed.push(r);
+    }
+    for(const wid of bodyWinIds){
+      const r=rectOf('body:'+wid,BODY_W,BODY_H);if(r)placed.push(r);
+    }
+    const free=(x,y,w,h)=>!placed.some(r=>
+      x<r.x+r.w+12&&x+w+12>r.x&&y<r.y+r.h+12&&y+h+12>r.y);
+    const findSpot=(anchor,w,h,fallback)=>{
+      const cands=[];
+      if(anchor)cands.push(
+        [anchor.x+anchor.w+28,anchor.y+(anchor.h-h)/2],
+        [anchor.x+(anchor.w-w)/2,anchor.y+anchor.h+36],
+        [anchor.x-w-28,anchor.y+(anchor.h-h)/2],
+        [anchor.x+(anchor.w-w)/2,anchor.y-h-36]);
+      cands.push([fallback.x,fallback.y]);
+      for(const c of cands)
+        if(free(c[0],c[1],w,h))return {x:c[0],y:c[1]};
+      const base=anchor
+        ?{x:anchor.x,y:anchor.y+anchor.h+36}:fallback;
+      for(let ring=0;ring<40;ring++)
+        for(let dy=0;dy<=ring;dy++)
+          for(let dx=0;dx<=ring;dx++){
+            if(Math.max(dx,dy)!==ring)continue;
+            const x=base.x+dx*(w+36),y=base.y+dy*(h+36);
+            if(free(x,y,w,h))return {x,y};
+          }
+      return fallback;
+    };
+    guis.forEach((o,i)=>{
+      const key='gui:'+o.id;
+      if(valid(key))return;
+      let anchor=null;
+      if(o.gui)for(const wid of ui3WindowIdsOf(o)){
+        anchor=rectOf('body:'+wid,BODY_W,BODY_H);
+        if(anchor)break;
+      }
+      const pos=findSpot(anchor,GUI_W,GUI_H,
+        {x:24+(i%4)*(GUI_W+30),
+         y:24+Math.floor(i/4)*(GUI_H+36)});
+      lay[key]=pos;
+      placed.push({key,...pos,w:GUI_W,h:GUI_H});
+    });
+    const guiRows=Math.max(1,Math.ceil(guis.length/4));
+    const bodyY=24+guiRows*(GUI_H+36)+16;
+    bodyWinIds.forEach((wid,i)=>{
+      const key='body:'+wid;
+      if(valid(key))return;
+      let anchor=null;
+      for(const o of guis){
+        if(o.gui&&ui3WindowIdsOf(o).includes(wid)){
+          anchor=rectOf('gui:'+o.id,GUI_W,GUI_H);break;
+        }
+      }
+      if(!anchor&&wm)for(const srcId of bodyWinIds){
+        // linked only from inside another window: sit beside
+        // that body card instead
+        if(srcId===wid)continue;
+        const sw=wm.get(srcId);
+        if(sw&&winItems(sw).some(o=>o&&o.gui&&!o.windowBody
+            &&ui3WindowIdsOf(o).includes(wid))){
+          anchor=rectOf('body:'+srcId,BODY_W,BODY_H);break;
+        }
+      }
+      const pos=findSpot(anchor,BODY_W,BODY_H,
+        {x:24+(i%4)*(BODY_W+36),
+         y:bodyY+Math.floor(i/4)*(BODY_H+44)});
+      lay[key]=pos;
+      placed.push({key,...pos,w:BODY_W,h:BODY_H});
+    });
+  }
   function winCards(){
     const pg=ui3Pages.find(p=>p.id===winPageId)||ui3Pages[0];
     if(!pg)return {pg:null,cards:[]};
@@ -9151,14 +9331,16 @@ var ui3TsunagariLayout=null;
       }
     }
     const byId=new Map(arr.filter(Boolean).map(o=>[o.id,o]));
+    // fixed175 item 7: no saved layout -> clustered initial
+    // layout; saved layout -> untouched, missing slots only
+    const hasSaved=Object.keys(lay).some(k=>lay[k]
+      &&Number.isFinite(lay[k].x)&&Number.isFinite(lay[k].y));
+    if(!hasSaved)initialWinLayout175(guis,bodyWinIds,lay);
+    else placeMissingWin175(guis,bodyWinIds,lay,wm);
     const cards=[];
     guis.forEach((o,i)=>{
       const key='gui:'+o.id;
-      let pos=lay[key];
-      if(!pos){
-        pos={x:24+(i%4)*(GUI_W+30),y:24+Math.floor(i/4)*(GUI_H+36)};
-        lay[key]=pos;
-      }
+      const pos=lay[key];
       const fit=fitRect(Math.max(1,o.w||100),Math.max(1,o.h||60),
         {x:pos.x+10,y:pos.y+HEAD_H,w:GUI_W-20,h:GUI_H-HEAD_H-10});
       const shapes=[{item:o,frame:null,rect:fit}];
@@ -9179,28 +9361,21 @@ var ui3TsunagariLayout=null;
       cards.push({kind:'gui',key,item:o,page:pg,scale:fit.k,
         rect:{x:pos.x,y:pos.y,w:GUI_W,h:GUI_H},shapes});
     });
-    const guiRows=Math.max(1,Math.ceil(guis.length/4));
-    const bodyY=24+guiRows*(GUI_H+36)+16;
     bodyWinIds.forEach((wid,i)=>{
       const w=wm.get(wid);
       if(!w)return;
       const key='body:'+wid;
-      let pos=lay[key];
-      if(!pos){
-        pos={x:24+(i%4)*(BODY_W+36),
-          y:bodyY+Math.floor(i/4)*(BODY_H+44)};
-        lay[key]=pos;
-      }
+      const pos=lay[key];
       const cvd=(w.data&&w.data.canvas)||{width:640,height:360};
       const inner={x:pos.x+8,y:pos.y+HEAD_H,w:BODY_W-16,h:BODY_H-HEAD_H-8};
       const fit=fitRect(cvd.width||640,cvd.height||360,inner);
-      // nested body box stays (fixed162); its inner parts reveal
-      // by gui動作 inside this window (fixed163 item 3 parity).
-      // fixed164 item 1: reveal is scoped to the bodies linked
-      // from the gui part long-pressed inside the host window.
-      const showBody=(body,depth,hostWinId)=>depth===0
-        ?true
-        :chainLinksIn(hostWinId,body.windowId);
+      // fixed176 item 2: a nested body inside this window stays
+      // HIDDEN (it looked permanently open in the card, Shion
+      // 2026-12-31); it shows in place only while gui動作 chain
+      // reveals it, scoped to the bodies linked from the gui
+      // part long-pressed inside the host window (fixed164).
+      const showBody=(body,depth,hostWinId)=>
+        chainLinksIn(hostWinId,body.windowId);
       const revealInner=(body,depth,hostWinId)=>
         chainLinksIn(hostWinId,body.windowId);
       cards.push({kind:'body',key,win:w,page:pg,
@@ -9767,8 +9942,22 @@ var ui3TsunagariLayout=null;
     }
     return off;
   }
-  function drawLinesCached(lines,scale,vis){
+  function drawLinesCached(lines,scale,vis,direct175){
     if(!lines.length)return;
+    // fixed175 item 5: during a card drag every endpoint moves
+    // each frame, so the cached layer never hits and its full
+    // re-raster (plus canvas realloc on bbox change) was pure
+    // per-move cost. Draw the culled lines directly instead.
+    if(direct175){
+      for(const ln of lines){
+        if(Math.max(ln.a.x,ln.b.x)<vis.x
+            ||Math.min(ln.a.x,ln.b.x)>vis.x+vis.w
+            ||Math.max(ln.a.y,ln.b.y)<vis.y
+            ||Math.min(ln.a.y,ln.b.y)>vis.y+vis.h)continue;
+        line(ln.a,ln.b,ln.color);
+      }
+      return;
+    }
     let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9,h=2166136261;
     for(const ln of lines){
       x1=Math.min(x1,ln.a.x,ln.b.x);x2=Math.max(x2,ln.a.x,ln.b.x);
@@ -9938,18 +10127,79 @@ var ui3TsunagariLayout=null;
       previewEl.style.top='64px';
     }
   }
+  // fixed175 item 6: tapping a preview thumbnail highlights
+  // the destination card (cyan double outline in draw) and
+  // pans it into view when off-screen. A destination that
+  // lives in the other tab (window body in 遷移, page in
+  // ウィンドウ) switches tabs, keeping the selection so the
+  // preview stays. Any canvas touch elsewhere cancels.
+  function findDestCard175(cs,d){
+    return cs.find(c=>d.kind==='page'
+      ?(c.kind==='page'&&c.page.id===d.id)
+      :(c.kind==='body'&&c.win.id===d.id))||null;
+  }
+  function setDestHi175(hi){
+    destHi=hi;
+    if(ov)ov.dataset.destHighlight=hi?hi.kind+':'+hi.id:'';
+  }
+  function highlightDestination175(d){
+    if(!d||!cv)return false;
+    let cs=cards(),card=findDestCard175(cs,d);
+    if(!card){
+      const keepSel=sel;
+      if(d.kind==='win'){
+        const src=keepSel
+          ?cs.find(c=>c.key===keepSel.cardKey):null;
+        if(src&&src.kind==='page')winPageId=src.page.id;
+        setTab('win',true);
+      }else setTab('trans',true);
+      sel=keepSel;
+      cs=cards();card=findDestCard175(cs,d);
+      if(!card){setDestHi175(null);paintHead();draw();
+        return false;}
+    }
+    setDestHi175({kind:d.kind,id:d.id,cardKey:card.key});
+    // pan into view only when not fully visible (the preview
+    // panel owns the right ~110px, so keep clear of it)
+    const r=cv.getBoundingClientRect(),v=view[tab];
+    const availW=Math.max(80,r.width-110);
+    const sx=v.x+card.rect.x*v.k,sy=v.y+card.rect.y*v.k;
+    const sw=card.rect.w*v.k,sh=card.rect.h*v.k;
+    if(sx<12||sy<12||sx+sw>availW||sy+sh>r.height-12){
+      // zoom out only as much as needed for the whole card
+      // to fit beside the preview panel (never zoom in)
+      const k=Math.min(v.k,availW/(card.rect.w+24),
+        Math.max(80,r.height-24)/(card.rect.h+24));
+      view[tab]={k,
+        x:availW/2-(card.rect.x+card.rect.w/2)*k,
+        y:r.height/2-(card.rect.y+card.rect.h/2)*k};
+    }
+    paintHead();draw();
+    return true;
+  }
   function bindPreviewDrag(el){
     let pd=null;
     el.addEventListener('pointerdown',e=>{
       const r=el.getBoundingClientRect();
       const or=ov.getBoundingClientRect();
+      const box=e.target&&e.target.closest
+        ?e.target.closest('[data-ui3-tsu-dest]'):null;
+      const dest=box?box.getAttribute('data-ui3-tsu-dest'):'';
+      const sep=dest.indexOf(':');
       pd={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,
-        ox:or.left,oy:or.top,moved:false};
+        ox:or.left,oy:or.top,moved:false,
+        sx:e.clientX,sy:e.clientY,
+        dest:sep>0?{kind:dest.slice(0,sep),
+          id:dest.slice(sep+1)}:null};
       try{el.setPointerCapture(e.pointerId);}catch(_){}
       e.preventDefault();e.stopPropagation();
     });
     el.addEventListener('pointermove',e=>{
       if(!pd||e.pointerId!==pd.id)return;
+      // fixed175 item 6: a tap (<=6px) must not shift the
+      // panel; only a real drag moves it
+      if(!pd.moved&&Math.hypot(e.clientX-pd.sx,
+          e.clientY-pd.sy)<=6)return;
       const ow=ov.clientWidth||0,oh=ov.clientHeight||0;
       const pw=el.offsetWidth||88,ph=el.offsetHeight||120;
       let x=e.clientX-pd.ox-pd.dx,y=e.clientY-pd.oy-pd.dy;
@@ -9961,6 +10211,8 @@ var ui3TsunagariLayout=null;
     });
     const end=e=>{
       if(!pd||e.pointerId!==pd.id)return;
+      const wasTap=!pd.moved&&e.type==='pointerup';
+      const dest=pd.dest;
       if(pd.moved){
         layout().previewPos={
           x:parseFloat(el.style.left)||0,
@@ -9969,6 +10221,7 @@ var ui3TsunagariLayout=null;
       }
       pd=null;
       e.preventDefault();e.stopPropagation();
+      if(wasTap&&dest)highlightDestination175(dest);
     };
     el.addEventListener('pointerup',end);
     el.addEventListener('pointercancel',end);
@@ -10074,7 +10327,8 @@ var ui3TsunagariLayout=null;
       if(img)g.drawImage(img,rct.x,rct.y,rct.w,rct.h);
     }
     // fixed162 item 4: relation lines ON TOP of the cards
-    drawLinesCached(relationLines(cs),scale,vis);
+    drawLinesCached(relationLines(cs),scale,vis,
+      !!(drag&&drag.mode==='card'&&drag.moved));
     if(drag&&drag.mode==='line'&&drag.from&&drag.cur)
       line(drag.from,drag.cur,'#ffb02e');
     // part outlines are drawn at the part's z-layer inside
@@ -10087,6 +10341,29 @@ var ui3TsunagariLayout=null;
         g.save();g.strokeStyle='#ffb02e';g.lineWidth=3;
         g.strokeRect(bc.rect.x-2,bc.rect.y-2,
           bc.rect.w+4,bc.rect.h+4);g.restore();
+      }
+    }
+    // fixed175 item 6: destination highlight from a preview
+    // tap — cyan double outline on top of everything, sized in
+    // screen px so it stays visible at fit-view zoom
+    if(destHi){
+      const dc=cs.find(c=>c.key===destHi.cardKey);
+      if(dc){
+        const pad=Math.min(28,7/Math.max(0.1,v.k));
+        g.save();
+        g.strokeStyle='rgba(0,229,255,.45)';
+        g.lineWidth=Math.min(40,9/Math.max(0.1,v.k));
+        g.strokeRect(dc.rect.x-pad,dc.rect.y-pad,
+          dc.rect.w+pad*2,dc.rect.h+pad*2);
+        g.strokeStyle='#00e5ff';
+        g.lineWidth=Math.min(24,3.5/Math.max(0.1,v.k));
+        g.strokeRect(dc.rect.x-pad,dc.rect.y-pad,
+          dc.rect.w+pad*2,dc.rect.h+pad*2);
+        g.strokeStyle='#ffffff';
+        g.lineWidth=Math.min(12,1.5/Math.max(0.1,v.k));
+        g.strokeRect(dc.rect.x-pad/2,dc.rect.y-pad/2,
+          dc.rect.w+pad,dc.rect.h+pad);
+        g.restore();
       }
     }
     // fixed169 item 2: the gui動作 chip used to be painted on the
@@ -10811,8 +11088,9 @@ var ui3TsunagariLayout=null;
       ov.dataset.expanded=shownBodyIds().join(',');
     }
   }
-  function setTab(t){
-    tab=t;sel=null;clearGuiMode();drag=null;
+  function setTab(t,keepSel175){
+    tab=t;if(!keepSel175)sel=null;clearGuiMode();drag=null;
+    setDestHi175(null);
     // strip visibility first so the canvas height (and therefore
     // fitView + hit judgement) is final before measuring/drawing
     paintHead();fitView();draw();
@@ -10838,7 +11116,7 @@ var ui3TsunagariLayout=null;
       nm.textContent=pg.name||'ページ';nm.style.fontSize='12px';
       b.append(th,nm);
       b.onclick=()=>{winPageId=pg.id;sel=null;clearGuiMode();
-        paintHead();fitView();draw();};
+        setDestHi175(null);paintHead();fitView();draw();};
       strip.appendChild(b);
     }
   }
@@ -10868,13 +11146,18 @@ var ui3TsunagariLayout=null;
     ov.style.cssText='position:fixed;inset:0;z-index:999995;background:#202124;'
       +'display:flex;flex-direction:column;color:#eee;font-family:sans-serif';
     const head=document.createElement('div');
-    head.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;'
-      +'flex:none;background:#2b2b2e;border-bottom:1px solid #555';
+    // fixed176 item 1: header NEVER wraps to two rows (the ⋮
+    // lesson, fixed173) — nowrap, tabs absorb shrinkage
+    head.style.cssText='display:flex;flex-wrap:nowrap;align-items:center;'
+      +'gap:4px;padding:6px;flex:none;background:#2b2b2e;'
+      +'border-bottom:1px solid #555;overflow:hidden';
     const mkBtn=(label,id)=>{
       const b=document.createElement('button');b.type='button';
       b.textContent=label;if(id)b.id=id;
-      b.style.cssText='padding:9px 14px;border-radius:8px;font-size:15px;'
-        +'background:#38383c;color:#eee;border:1px solid #5a5a5e';
+      b.style.cssText='padding:9px 10px;border-radius:8px;font-size:15px;'
+        +'background:#38383c;color:#eee;border:1px solid #5a5a5e;'
+        +'min-width:0;white-space:nowrap;overflow:hidden;flex:none;'
+        +'height:40px;box-sizing:border-box';
       return b;
     };
     const back=mkBtn('戻る','ui3TsunagariBack');
@@ -10893,9 +11176,30 @@ var ui3TsunagariLayout=null;
     };
     const trans=mkBtn('遷移','ui3TsunagariTabTrans');
     const win=mkBtn('ウィンドウ','ui3TsunagariTabWin');
-    trans.style.flex='1';win.style.flex='1';
+    trans.style.flex='1 1 0';win.style.flex='1 1 0';
+    trans.style.padding='9px 2px';win.style.padding='9px 2px';
+    trans.style.fontSize='13px';win.style.fontSize='13px';
+    back.style.padding='9px 6px';
+    undo.style.width='32px';undo.style.padding='9px 0';
+    redo.style.width='32px';redo.style.padding='9px 0';
     trans.onclick=()=>setTab('trans');
     win.onclick=()=>setTab('win');
+    // fixed176 item 1: 配置リセット at the header right end
+    // (not top-left — the gui動作 chip lives there). Icon only
+    // so the header stays one row at narrow widths. Re-applies
+    // the initial layout to the current tab (win: current page
+    // only); undoable via the snapshot stack.
+    const reset=mkBtn('⟲','ui3TsunagariLayoutReset');
+    reset.title='配置リセット';
+    reset.setAttribute('aria-label','配置リセット');
+    reset.style.width='36px';reset.style.padding='9px 0';
+    reset.onclick=()=>{
+      pushUndo();
+      if(tab==='trans')layout().trans={};
+      else if(winPageId)layout().win[winPageId]={};
+      setDestHi175(null);
+      fitView();commit();
+    };
     const guiChip=document.createElement('span');
     guiChip.id='ui3TsunagariGuiMode';
     // fixed169 item 2: fixed at the top below the header (was in
@@ -10906,7 +11210,7 @@ var ui3TsunagariLayout=null;
       +'top:64px;z-index:6;pointer-events:none;padding:6px 10px;'
       +'border-radius:999px;background:#0d3b2cee;color:#2ee6a8;'
       +'border:1px solid #2ee6a8;font-size:13px;font-weight:bold';
-    head.append(back,undo,redo,trans,win);
+    head.append(back,undo,redo,trans,win,reset);
     // fixed162 item 2: ページ一覧 lives in a fixed-height strip
     // at the BOTTOM (ウィンドウ tab), outside the canvas, so
     // cards can never paint into it
@@ -10926,7 +11230,7 @@ var ui3TsunagariLayout=null;
     g=cv.getContext('2d');
     headEls={undo,redo,trans,win,pageStrip,guiChip,head};
     previewEl=null;previewKey='';
-    sel=null;clearGuiMode();drag=null;
+    sel=null;clearGuiMode();drag=null;setDestHi175(null);
     bindPointer();
     window.addEventListener('resize',onResize);
     paintHead();fitView();draw();
@@ -10938,7 +11242,7 @@ var ui3TsunagariLayout=null;
     if(longTimer){clearTimeout(longTimer);longTimer=null;}
     ov.remove();ov=null;cv=null;g=null;headEls=null;
     previewEl=null;previewKey='';
-    sel=null;drag=null;clearGuiMode();
+    sel=null;drag=null;clearGuiMode();destHi=null;
     pointers.clear();
     try{ui3SavePageSnapshot();persistProject();}catch(_){}
     redraw();
@@ -10996,6 +11300,35 @@ var ui3TsunagariLayout=null;
       hostWinId:hit.shape.hostWinId||null};
     paintHead();draw();
   }
+  // fixed175 item 5: undo an in-progress drag's visible
+  // movement (long-press fired inside the slop, or the touch
+  // was cancelled) so the card/view/scroll returns to where
+  // the finger found it.
+  function revertDrag175(d){
+    if(!d)return;
+    if(d.mode==='card'&&d.pos&&d.orig){
+      d.pos.x=d.orig.x;d.pos.y=d.orig.y;
+    }else if((d.mode==='pan'||d.mode==='guicancel')&&d.v0){
+      view[tab]={...d.v0};
+    }else if(d.mode==='guiop'&&d.scrollFrame){
+      const sc=d.scrollFrame.item.scroll;
+      if(sc){sc.ox=d.scrollFrame.ox;sc.oy=d.scrollFrame.oy;}
+    }
+  }
+  // fixed175 item 5: the undo snapshot is a whole-project JSON
+  // stringify; taking it at drag start hitched the first card
+  // movement (measured max 124ms pointermove on fixed174).
+  // It is deferred to release: restore the original position,
+  // snapshot, reapply the final position, then commit.
+  function finalizeCardDrag175(d){
+    if(d.pos&&d.orig){
+      const fx=d.pos.x,fy=d.pos.y;
+      d.pos.x=d.orig.x;d.pos.y=d.orig.y;
+      pushUndo();
+      d.pos.x=fx;d.pos.y=fy;
+    }
+    commit(); // layout saved
+  }
   function bindPointer(){
     // fixed163 item 4: a device long-press must not raise the
     // context menu / callout (which can pointercancel the press)
@@ -11005,8 +11338,16 @@ var ui3TsunagariLayout=null;
       catch(_){}
       pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
       longFired=false;
+      // fixed175 item 6: any canvas touch elsewhere cancels
+      // the preview-tap destination highlight
+      const clearedHi175=!!destHi;
+      if(clearedHi175)setDestHi175(null);
       if(pointers.size===2){
         if(longTimer){clearTimeout(longTimer);longTimer=null;}
+        // a second finger mid-card-drag commits that drag
+        // (with its deferred undo snapshot) before pinching
+        if(drag&&drag.mode==='card'&&drag.moved)
+          finalizeCardDrag175(drag);
         const pts=[...pointers.values()];
         drag={mode:'pinch',
           d0:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
@@ -11035,8 +11376,12 @@ var ui3TsunagariLayout=null;
           cardKey:hit.card.key};
         const nested=!!ctx.winId;
         longTimer=setTimeout(()=>{
-          longTimer=null;longFired=true;drag=null;
-          if(!guiOpEligible(target))return;
+          longTimer=null;longFired=true;
+          // fixed175 item 5: the drag already followed the
+          // finger inside the slop; a fired long-press takes
+          // it back before gui動作 / swallow, as before
+          revertDrag175(drag);drag=null;
+          if(!guiOpEligible(target)){draw();return;}
           // inside a shown body: push, keeping outer bodies
           // shown (fixed164 item 1); top level: replace
           setGuiMode({item:target,...ctx},nested);
@@ -11110,7 +11455,11 @@ var ui3TsunagariLayout=null;
           drag={mode:'guicancel',startClient,
             v0:{...view[tab]},moved:false};
         }
-        draw();return;
+        // fixed175 item 5: pointerdown changes nothing visible
+        // (selection happens on release), so skip the redraw
+        // unless the destination highlight was just cleared
+        if(clearedHi175)draw();
+        return;
       }
       if(hit&&sel&&hit.shape.item===sel.item
           &&!hit.shape.item.windowBody){
@@ -11121,7 +11470,7 @@ var ui3TsunagariLayout=null;
       }else{
         drag={mode:'pan',startClient,v0:{...view[tab]},moved:false};
       }
-      draw();
+      if(clearedHi175)draw(); // fixed175 item 5, see above
     });
     cv.addEventListener('pointermove',e=>{
       if(pointers.has(e.pointerId))
@@ -11142,43 +11491,36 @@ var ui3TsunagariLayout=null;
       const cdist=drag.startClient
         ?Math.hypot(e.clientX-drag.startClient.x,
           e.clientY-drag.startClient.y):0;
-      // fixed163 item 4: while a long-press is pending, finger
-      // jitter inside a 24px slop neither cancels the press nor
-      // starts the card/line/pan drag underneath it; crossing
-      // the slop cancels the press and rebases the drag so the
-      // suppressed movement does not jump. guiop scroll drags
-      // answer immediately (10px cancels the re-press instead),
-      // but only when a scroll frame is actually under the
-      // finger: long-pressing an inner window-gui inside a
-      // shown body (fixed164 nested gui動作) is not a scroll,
-      // so it keeps the full 24px slop.
+      // fixed163 item 4 + fixed175 item 5: while a long-press
+      // is pending, crossing the 24px slop cancels the press
+      // (guiop scroll drags cancel it at 10px, but only when a
+      // scroll frame is actually under the finger — an inner
+      // window-gui press inside a shown body is not a scroll
+      // and keeps the full slop). fixed174 also SUPPRESSED the
+      // drag inside the slop and rebased it at 24px, which is
+      // the reported lag: the card started ~28px behind the
+      // finger and never caught up. Now the drag follows the
+      // finger from its own small threshold with no rebase;
+      // if the press still fires inside the slop, the timer
+      // reverts the movement (revertDrag175) before gui動作.
       const guiopScroll=drag.mode==='guiop'&&!!drag.scrollFrame;
       if(longTimer&&guiopScroll&&cdist>10){
         clearTimeout(longTimer);longTimer=null;
       }
       if(longTimer&&cdist>24){
         clearTimeout(longTimer);longTimer=null;
-        if(drag.mode==='card'||drag.mode==='line'
-            ||drag.mode==='pan'||drag.mode==='guicancel'
-            ||drag.mode==='guiop'){
-          drag.start=p;
-          drag.startClient={x:e.clientX,y:e.clientY};
-          if(drag.mode==='pan'||drag.mode==='guicancel')
-            drag.v0={...view[tab]};
-        }
       }
-      if(longTimer&&(drag.mode==='card'||drag.mode==='line'
-          ||drag.mode==='pan'||drag.mode==='guicancel'
-          ||(drag.mode==='guiop'&&!guiopScroll)))return;
       if(drag.mode==='line'){
         drag.cur=p;
         if(cdist>8)drag.moved=true;
         draw();
       }else if(drag.mode==='card'){
         const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
-        if(!drag.moved&&cdist>8){
+        if(!drag.moved&&cdist>6){
           drag.moved=true;
-          pushUndo();
+          // fixed175 item 5: no pushUndo here (whole-project
+          // snapshot hitch); finalizeCardDrag175 takes it at
+          // release with the original position restored
           const lay=tab==='trans'?layout().trans
             :(layout().win[drag.card.page?drag.card.page.id:winPageId]
               ||(layout().win[winPageId]={}));
@@ -11211,7 +11553,7 @@ var ui3TsunagariLayout=null;
       }else if(drag.mode==='pan'||drag.mode==='guicancel'){
         const dx=e.clientX-drag.startClient.x;
         const dy=e.clientY-drag.startClient.y;
-        if(Math.hypot(dx,dy)>8)drag.moved=true;
+        if(Math.hypot(dx,dy)>6)drag.moved=true;
         if(drag.moved){
           view[tab]={k:drag.v0.k,x:drag.v0.x+dx,y:drag.v0.y+dy};
           draw();
@@ -11269,7 +11611,7 @@ var ui3TsunagariLayout=null;
           if(!done)draw();
         }
       }else if(d.mode==='card'){
-        if(d.moved)commit(); // layout saved
+        if(d.moved)finalizeCardDrag175(d);
         else tapAt(p,d.hit,d.card,cs);
       }else if(d.mode==='pan'){
         if(!d.moved)tapAt(p,null,null,cs);
@@ -11323,6 +11665,9 @@ var ui3TsunagariLayout=null;
     cv.addEventListener('pointercancel',e=>{
       pointers.delete(e.pointerId);
       if(longTimer){clearTimeout(longTimer);longTimer=null;}
+      // fixed175 item 5: a cancelled touch aborts the drag
+      // (the deferred undo snapshot was never taken)
+      revertDrag175(drag);
       longFired=false;drag=null;draw();
     });
     cv.addEventListener('wheel',e=>{
@@ -11380,6 +11725,8 @@ var ui3TsunagariLayout=null;
       a:ln.a,b:ln.b})),
     partKindLabel,
     get preview(){return ov?ov.dataset.preview||'':'';},
+    get destHighlight(){return destHi
+      ?destHi.kind+':'+destHi.id:'';},
     destinations:()=>selDestinations().map(d=>({
       kind:d.kind,id:d.id,name:d.name,label:d.label})),
   };
@@ -14414,6 +14761,524 @@ function ui3ExportBaseName172(){
       .observe(el,{attributes:true,attributeFilter:['hidden']});
   }
   syncRole();
+})();
+
+// ---- fixed175 items 1-4 (LAYER, Shion 2026-12-31) ----
+// Inserted last, after fix174. No core patches.
+//
+// Item 1: test-mode scroll frame dash was covered by scrolled
+// members. Root cause: items draw in array order, so a member
+// (stored after its frame) paints over the frame's dash border
+// where it overlaps it; the scroll erase passes repaint the dash
+// only clipped to OUTSIDE the frame interior, where the inset
+// dash stroke cannot show. Fix: after every redraw, re-stroke
+// each collapsed scroll frame's dash at its drawn position, on
+// top of its members (edit mode too — same draw order there).
+// Frames inside a window get the same re-stroke inside
+// ui3DrawNestedScrollItems, clipped to ancestor frames.
+//
+// Item 2: page window-body editing had no mark on the editing
+// body itself (only the fixed163 chip), so with 2+ bodies shown
+// the target was not identifiable. Fix: green ring (#22c55e,
+// distinct from selection blue) around the editing body — the
+// selected visible body, else ui3EditorWindowBodyEditingId —
+// drawn after redraw; gone when no body is shown / test mode.
+//
+// Item 3: test mode, multi-linked window-gui opens 2+ sibling
+// windows (fixed167/168), but tapping a window-gui INSIDE the
+// first (non-top) window closed everything. Root cause: the
+// core test tap handler only hit-tests the TOP chain level;
+// a tap inside a lower sibling is "outside the top window", so
+// fixed168's close-all fired. Fix: window-capture pointerdown
+// (before fixed168's document capture): if the tap is outside
+// the top window but hits a gui part in a lower open window,
+// open that gui's window (all of them when multi-linked, as a
+// new sibling group) and stop the event; siblings stay open.
+// Inside-top taps, non-gui inside-sibling taps and outside taps
+// keep the existing behaviour (pop one / close group). Our own
+// sibling groups get the same close-all on outside tap, and a
+// ui3TestChain wrap computes their rects from the host level
+// (fixed167a's group registry is closure-private).
+//
+// Item 4: layer list item below a container (window body /
+// scroll frame with expanded internal rows) could not be
+// drag-raised above it. Root cause: core finish maps the
+// placeholder's index among ALL list children (including the
+// hidden flat rows of scroll members) into
+// ui3LayerRepresentatives(), then inserts before that
+// representative in items — with hidden member rows counted,
+// the target lands on the container itself and the insert is a
+// no-op (same off-by-one made a plain raise-by-one a no-op).
+// Fix: intercept the drag's pointerup in window capture (the
+// placeholder position is the user's intended visible order),
+// rebuild items from the visible rows bottom-to-top, treating
+// a container row as a block (frame + its hidden members, or
+// group members), then save/redraw/refresh like the core.
+(function(){
+  if(window.__ui3Fix175a)return;
+  const GREEN175='#22c55e';
+  let highlightId175=null;
+  let groups175=[]; // sibling groups opened by item 3: {base,ids}
+  let layerLeftovers175=0;
+
+  // ---------- shared draw helpers ----------
+  function drawnRect175(o){
+    const sh=(typeof ui3ScrollShiftOf==='function')
+      ?ui3ScrollShiftOf(o):null;
+    return {x:(Number(o.x)||0)-(sh?sh.x:0),
+      y:(Number(o.y)||0)-(sh?sh.y:0),
+      w:Number(o.w)||0,h:Number(o.h)||0};
+  }
+  function strokeDashAt175(F,r){
+    if(!(Number(F.dashPx)>0))return;
+    ctx.save();
+    if(Number(F.angle)){
+      const cx=r.x+r.w/2,cy=r.y+r.h/2;
+      ctx.translate(cx,cy);
+      ctx.rotate(Number(F.angle)*Math.PI/180);
+      ctx.translate(-cx,-cy);
+    }
+    if(F.type==='shape'&&F.shape!=='edge'
+        &&typeof ui3ShapeDashStroke==='function'){
+      ctx.translate(r.x-(Number(F.x)||0),r.y-(Number(F.y)||0));
+      ui3ShapeDashStroke(F);
+    }else if(typeof drawItemDash==='function'){
+      drawItemDash(Object.assign({},F,{x:r.x,y:r.y}));
+    }
+    ctx.restore();
+  }
+
+  // ---------- item 1 (window-internal frames) ----------
+  if(typeof ui3DrawNestedScrollItems==='function'){
+    const origNested175=ui3DrawNestedScrollItems;
+    ui3DrawNestedScrollItems=function(list,drawOne){
+      const r=origNested175(list,drawOne);
+      try{
+        const frames=(list||[]).filter(o=>o&&o.scroll&&!o.windowBody
+          &&Number(o.dashPx)>0);
+        for(const F of frames){
+          // drawn position: shifted by every ancestor frame in
+          // this list that contains F; clip to those ancestors
+          const ancestors=(list||[]).filter(G=>G&&G!==F&&G.scroll
+            &&!G.windowBody&&typeof ui3ScrollMembers==='function'
+            &&ui3ScrollMembers(G,list).includes(F));
+          let shx=0,shy=0;
+          const clips=[];
+          for(const G of ancestors){
+            clips.push({x:(Number(G.x)||0)-shx,
+              y:(Number(G.y)||0)-shy,
+              w:Number(G.w)||0,h:Number(G.h)||0});
+            shx+=(G.scroll.dx||0)+(G.scroll.ox||0);
+            shy+=(G.scroll.dy||0)+(G.scroll.oy||0);
+          }
+          ctx.save();
+          for(const c of clips){
+            ctx.beginPath();ctx.rect(c.x,c.y,c.w,c.h);ctx.clip();
+          }
+          strokeDashAt175(F,{x:(Number(F.x)||0)-shx,
+            y:(Number(F.y)||0)-shy,
+            w:Number(F.w)||0,h:Number(F.h)||0});
+          ctx.restore();
+        }
+      }catch(_){}
+      return r;
+    };
+  }
+
+  // ---------- items 1 (page frames) + 2 (green ring) ----------
+  function postDraw175(){
+    highlightId175=null;
+    // item 1: frame dash above members
+    for(const F of items){
+      if(!F||!F.scroll||F.windowBody)continue;
+      if(!(Number(F.dashPx)>0))continue;
+      if(typeof ui3ScrollIsExpandedFor==='function'
+          &&ui3ScrollIsExpandedFor(F))continue;
+      if(typeof ui3ItemOffCanvas==='function'
+          &&ui3ItemOffCanvas(F))continue;
+      strokeDashAt175(F,drawnRect175(F));
+    }
+    // item 2: green ring on the editing body
+    if(ui3TestMode)return;
+    const bodies=(typeof ui3VisibleWindowBodies163==='function')
+      ?ui3VisibleWindowBodies163()
+      :items.filter(o=>o&&o.windowBody
+        &&!ui3EditorWindowBodyHiddenId.includes(o.windowId));
+    if(!bodies.length)return;
+    const target=(selected&&selected.windowBody
+        &&bodies.includes(selected))?selected
+      :bodies.find(b=>b.windowId===ui3EditorWindowBodyEditingId)
+        ||bodies[0];
+    if(!target)return;
+    highlightId175=target.windowId;
+    const r=drawnRect175(target);
+    // constant on-screen size, like the selection frame
+    const scale=canvas.getBoundingClientRect().width/ui3LW||1;
+    const pad=4/scale; // fixed176 item 3: thinner ring
+    ctx.save();
+    ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+    if(Number(target.angle)){
+      const cx=r.x+r.w/2,cy=r.y+r.h/2;
+      ctx.translate(cx,cy);
+      ctx.rotate(Number(target.angle)*Math.PI/180);
+      ctx.translate(-cx,-cy);
+    }
+    const rad=Math.min(r.w,r.h)
+      *Math.max(0,Math.min(100,Number(target.rounding)||0))/200;
+    ctx.strokeStyle=GREEN175;
+    ctx.lineWidth=1.5/scale; // fixed176: was 3.5 (Shion: half or less)
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(r.x-pad,r.y-pad,
+      r.w+pad*2,r.h+pad*2,rad+pad);
+    else ctx.rect(r.x-pad,r.y-pad,r.w+pad*2,r.h+pad*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if(typeof redraw==='function'){
+    const origRedraw175=redraw;
+    redraw=function(){
+      const r=origRedraw175();
+      try{
+        ctx.save();
+        ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+        postDraw175();
+        ctx.restore();
+      }catch(_){}
+      return r;
+    };
+  }
+
+  // ---------- item 3: gui inside a non-top open window ----------
+  function segMatches175(g){
+    return g.ids.every((id,k)=>ui3TestWindowStack[g.base+k]===id);
+  }
+  function groupAt175(index){
+    const all=groups175.slice();
+    try{
+      const h=window.__ui3Fix167a;
+      if(h&&h.siblingGroups)all.push.apply(all,h.siblingGroups());
+    }catch(_){}
+    for(const g of all){
+      if(index<g.base||index>=g.base+g.ids.length)continue;
+      if(segMatches175(g))return g;
+    }
+    return null;
+  }
+  if(typeof ui3TestChain==='function'){
+    const origChain175=ui3TestChain;
+    ui3TestChain=function(){
+      if(!groups175.length)return origChain175();
+      try{
+        const chain=[];
+        for(let i=0;i<ui3TestWindowStack.length;i++){
+          const wid=ui3TestWindowStack[i];
+          const win=ui3Windows.find(w=>w.id===wid);
+          if(!win)break;
+          const g=groupAt175(i);
+          const host=g?(g.base>0?chain[g.base-1]:null)
+            :(i>0?chain[i-1]:null);
+          let body=null,viaPage=false;
+          if(host)body=(host.win.data&&host.win.data.items||[])
+            .find(o=>o.windowBody&&o.windowId===wid)||null;
+          if(!body){
+            body=items.find(o=>o.windowBody
+              &&o.windowId===wid)||null;
+            viaPage=true;
+          }
+          if(!body)break;
+          const ww=Math.max(1,Number(
+            (win.data||{}).canvas&&win.data.canvas.width)||200);
+          const wh=Math.max(1,Number(
+            (win.data||{}).canvas&&win.data.canvas.height)||200);
+          let rect;
+          if(!host||viaPage){
+            rect={x:Number(body.x)||0,y:Number(body.y)||0,
+              w:Number(body.w)||200,h:Number(body.h)||200};
+          }else{
+            const sx=host.rect.w/host.ww,sy=host.rect.h/host.wh;
+            rect={x:host.rect.x+(Number(body.x)||0)*sx,
+              y:host.rect.y+(Number(body.y)||0)*sy,
+              w:(Number(body.w)||200)*sx,
+              h:(Number(body.h)||200)*sy};
+          }
+          chain.push({win,body,rect,ww,wh});
+        }
+        return chain;
+      }catch(_){return origChain175();}
+    };
+  }
+  function guiHit175(lv,p2){
+    const arr=(lv.win.data&&lv.win.data.items)||[];
+    const lx=(p2.x-lv.rect.x)*(lv.ww/lv.rect.w);
+    const ly=(p2.y-lv.rect.y)*(lv.wh/lv.rect.h);
+    const wsc=lv.win.data&&lv.win.data.scroll;
+    const wmem=(wsc&&typeof ui3ScrollDataMembers==='function')
+      ?ui3ScrollDataMembers(arr,wsc):[];
+    for(let i=arr.length-1;i>=0;i--){
+      const o=arr[i];
+      if(!o||!o.gui||o.windowBody)continue;
+      // drawn position is shifted by window scroll / frame scroll;
+      // judge the tap in the part's stored coordinates
+      let shx=0,shy=0;
+      if(wmem.includes(o)){
+        shx+=(wsc.dx||0)+(wsc.ox||0);
+        shy+=(wsc.dy||0)+(wsc.oy||0);
+      }
+      for(const G of arr){
+        if(G&&G!==o&&G.scroll&&!G.windowBody
+            &&typeof ui3ScrollMembers==='function'
+            &&ui3ScrollMembers(G,arr).includes(o)){
+          shx+=(G.scroll.dx||0)+(G.scroll.ox||0);
+          shy+=(G.scroll.dy||0)+(G.scroll.oy||0);
+        }
+      }
+      const q=ui3ToItemSpace(o,{x:lx+shx,y:ly+shy});
+      if(q.x>=Number(o.x)&&q.x<Number(o.x)+(Number(o.w)||0)
+          &&q.y>=Number(o.y)
+          &&q.y<Number(o.y)+(Number(o.h)||0))return o;
+    }
+    return null;
+  }
+  window.addEventListener('pointerdown',e=>{
+    try{
+      if(typeof ui3TestMode==='undefined'||!ui3TestMode)return;
+      if(e.target!==canvas)return;
+      if(e.button!==0&&e.pointerType==='mouse')return;
+      if(!ui3TestWindowStack.length)return;
+      if(typeof ui3TestPointers!=='undefined'
+          &&ui3TestPointers.size>=1)return; // pinch: core's job
+      const chain=ui3TestChain();
+      if(!chain.length)return;
+      const p=point(e);
+      const insideLv=lv=>{
+        const w=lv.rect.w,h=lv.rect.h;
+        const p2=Number(lv.body.angle)
+          ?ui3RotAround(lv.rect.x+w/2,lv.rect.y+h/2,p,
+            -Number(lv.body.angle)):p;
+        return {inside:p2.x>lv.rect.x&&p2.x<lv.rect.x+w
+          &&p2.y>lv.rect.y&&p2.y<lv.rect.y+h,p2};
+      };
+      const top=chain[chain.length-1];
+      if(insideLv(top).inside)return; // core handles the top window
+      // outside the top window: a gui in a lower open window wins
+      // over the close gesture
+      for(let li=chain.length-2;li>=0;li--){
+        const lv=chain[li];
+        const t=insideLv(lv);
+        if(!t.inside)continue;
+        const hit=guiHit175(lv,t.p2);
+        if(!hit)break; // inside a sibling, not on a gui: close
+        const hostArr=(lv.win.data&&lv.win.data.items)||[];
+        const ids=(typeof ui3WindowIdsOf==='function')
+          ?ui3WindowIdsOf(hit)
+          :(hit.windowId?[hit.windowId]:[]);
+        const openable=ids.filter(id=>
+          ui3Windows.some(w=>w.id===id)
+          &&(hostArr.some(o=>o.windowBody&&o.windowId===id)
+            ||items.some(o=>o.windowBody&&o.windowId===id)));
+        // mirror the core inside-top behaviour: register the
+        // pointer (pinch can still start), pulse, act after 180ms
+        if(typeof ui3TestPointers!=='undefined')
+          ui3TestPointers.set(e.pointerId,
+            {x:e.clientX,y:e.clientY});
+        e.preventDefault();e.stopPropagation();
+        e.stopImmediatePropagation();
+        if(!openable.length&&!hit.targetPageId)return;
+        const r=canvas.getBoundingClientRect();
+        const pulse=document.createElement('div');
+        pulse.className='ui3-gui-tap-pulse';
+        pulse.style.left=(r.left+(lv.rect.x
+          +Number(hit.x)*(lv.rect.w/lv.ww))/ui3LW*r.width)+'px';
+        pulse.style.top=(r.top+(lv.rect.y
+          +Number(hit.y)*(lv.rect.h/lv.wh))/ui3LH*r.height)+'px';
+        pulse.style.width=((Number(hit.w)||0)
+          *(lv.rect.w/lv.ww)/ui3LW*r.width)+'px';
+        pulse.style.height=((Number(hit.h)||0)
+          *(lv.rect.h/lv.wh)/ui3LH*r.height)+'px';
+        document.body.appendChild(pulse);
+        const base=ui3TestWindowStack.slice();
+        const later=(typeof ui3TestLater==='function')
+          ?ui3TestLater:fn=>setTimeout(fn,180);
+        later(()=>{
+          pulse.remove();
+          if(!ui3TestMode)return;
+          if(ui3TestWindowStack.length!==base.length
+              ||!base.every((id,k)=>ui3TestWindowStack[k]===id))
+            return; // stack moved on (pinch / close): do nothing
+          if(hit.targetPageId){
+            ui3TestWindowStack=[];
+            ui3TestWindowOpen=false;
+            ui3TestWindowId=null;
+            ui3SwitchPage(hit.targetPageId);
+            return;
+          }
+          if(openable.length>=2){
+            groups175=groups175.filter(g=>g.base<base.length);
+            groups175.push({base:base.length,
+              ids:openable.slice()});
+          }
+          ui3TestWindowStack=base.concat(openable);
+          ui3TestWindowOpen=true;
+          ui3TestWindowId=openable[openable.length-1];
+          redraw();
+        });
+        return;
+      }
+      // outside every gui: our own sibling group closes together
+      // (fixed168 does the same for fixed167a groups)
+      const g=groups175.find(gr=>
+        gr.base+gr.ids.length-1===ui3TestWindowStack.length-1
+        &&segMatches175(gr));
+      if(g&&g.ids.length>=2){
+        ui3TestWindowStack=ui3TestWindowStack.slice(0,g.base);
+        ui3TestWindowOpen=ui3TestWindowStack.length>0;
+        ui3TestWindowId=ui3TestWindowStack[
+          ui3TestWindowStack.length-1]||null;
+        redraw();
+        e.preventDefault();e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }catch(_){}
+  },true);
+
+  // ---------- item 4: layer drag reorder across containers ----------
+  let layerDrag175=null;
+  window.addEventListener('pointerdown',e=>{
+    try{
+      const list=document.getElementById('layerList');
+      if(!list||!e.target||!e.target.closest)return;
+      const row=e.target.closest('#layerList > [data-item-index]');
+      if(!row)return;
+      layerDrag175={row,pointerId:e.pointerId,
+        x:e.clientX,y:e.clientY};
+    }catch(_){}
+  },true);
+  // The core keeps both the dragged row and a same-height
+  // placeholder in the list flow, so every row below them is
+  // pushed down by twice the dragged height and the placeholder
+  // only crosses a tall container after a very long drag.
+  // Reposition the placeholder after the core move handler
+  // (window bubble) using each candidate's natural position
+  // (its rect minus the dragged row / placeholder heights when
+  // they sit above it).
+  window.addEventListener('pointermove',e=>{
+    try{
+      const rec=layerDrag175;
+      if(!rec||rec.pointerId!==e.pointerId)return;
+      if(Math.abs(e.clientY-rec.y)<=5)return;
+      const dx=e.clientX-rec.x,dy=e.clientY-rec.y;
+      if(dx>28&&dx>Math.abs(dy))return; // swipe: core's job
+      const list=document.getElementById('layerList');
+      if(!list||!list.contains(rec.row))return;
+      const placeholder=[...list.children].find(el=>
+        !(el.dataset&&el.dataset.itemIndex!==undefined));
+      if(!placeholder)return;
+      const kids=[...list.children];
+      const dragH=rec.row.getBoundingClientRect().height||0;
+      const phH=placeholder.getBoundingClientRect().height||0;
+      const dragIdx=kids.indexOf(rec.row);
+      const phIdx=kids.indexOf(placeholder);
+      let insertBefore=null;
+      for(const el of kids){
+        if(el===rec.row||el===placeholder)continue;
+        if(!(el.dataset&&el.dataset.itemIndex!==undefined))continue;
+        if(el.style.display==='none')continue;
+        const r=el.getBoundingClientRect();
+        if(!r.height)continue;
+        let top=r.top;
+        if(dragIdx<kids.indexOf(el))top-=dragH;
+        if(phIdx<kids.indexOf(el))top-=phH;
+        if(e.clientY<top+r.height/2){insertBefore=el;break;}
+      }
+      if(insertBefore){
+        if(placeholder.nextSibling!==insertBefore)
+          list.insertBefore(placeholder,insertBefore);
+      }else if(list.lastElementChild!==placeholder){
+        list.appendChild(placeholder);
+      }
+    }catch(_){}
+  });
+  function finishLayerDrag175(e){
+    const rec=layerDrag175;
+    if(!rec||rec.pointerId!==e.pointerId)return;
+    layerDrag175=null;
+    try{
+      const list=document.getElementById('layerList');
+      if(!list||!list.contains(rec.row))return;
+      const placeholder=[...list.children].find(el=>
+        !(el.dataset&&el.dataset.itemIndex!==undefined));
+      if(!placeholder)return; // no drag (tap / swipe): core's job
+      if(Math.abs(e.clientY-rec.y)<=5)return; // not moved: core
+      const rows=[...list.children].filter(el=>el.dataset
+        &&el.dataset.itemIndex!==undefined);
+      const visible=rows.filter(el=>el.style.display!=='none');
+      if(!visible.includes(rec.row))return;
+      const seq=[];
+      for(const el of list.children){
+        if(el===placeholder)seq.push(null);
+        else if(el!==rec.row&&visible.includes(el))seq.push(el);
+      }
+      const at=seq.indexOf(null);
+      seq.splice(at,1);
+      seq.splice(at,0,rec.row);
+      const hiddenItems=rows
+        .filter(el=>el.style.display==='none')
+        .map(el=>items[Number(el.dataset.itemIndex)])
+        .filter(Boolean);
+      const blockOf=row=>{
+        const item=items[Number(row.dataset.itemIndex)];
+        if(!item)return [];
+        const base=item.groupId?groupMembers(item):[item];
+        const extra=hiddenItems.filter(h=>!base.includes(h)
+          &&base.some(b=>b.scroll&&!b.windowBody
+            &&typeof ui3ScrollTransitiveMembers==='function'
+            &&ui3ScrollTransitiveMembers(b).includes(h)));
+        return base.concat(extra)
+          .sort((a,b)=>items.indexOf(a)-items.indexOf(b));
+      };
+      const next=[];
+      for(const row of seq.slice().reverse()){
+        for(const o of blockOf(row))
+          if(!next.includes(o))next.push(o);
+      }
+      const leftovers=items.filter(o=>!next.includes(o));
+      layerLeftovers175=leftovers.length;
+      const ordered=leftovers.concat(next);
+      const item=items[Number(rec.row.dataset.itemIndex)];
+      // take the gesture away from the core finish (its index
+      // mapping is the bug); clean its ghost up ourselves
+      e.preventDefault();e.stopPropagation();
+      e.stopImmediatePropagation();
+      for(const el of [...document.body.children])
+        if(el.style&&el.style.zIndex==='30000')el.remove();
+      placeholder.remove();
+      rec.row.style.opacity='';
+      const changed=ordered.length!==items.length
+        ||ordered.some((o,i)=>o!==items[i]);
+      if(changed){
+        items=ordered;
+        selected=item;
+        selectedItems=item&&item.groupId
+          ?groupMembers(item).filter(o=>!o.locked):[];
+        saveHistory();
+        redraw();
+      }
+      if(typeof refreshLayerList==='function')refreshLayerList();
+    }catch(_){}
+  }
+  window.addEventListener('pointerup',finishLayerDrag175,true);
+  window.addEventListener('pointercancel',finishLayerDrag175,true);
+
+  window.__ui3Fix175a={
+    state:()=>({
+      highlightId:highlightId175,
+      groups:groups175.map(g=>({base:g.base,ids:g.ids.slice()})),
+      layerLeftovers:layerLeftovers175,
+      testStack:(typeof ui3TestWindowStack!=='undefined')
+        ?ui3TestWindowStack.slice():[]
+    })
+  };
 })();
 
 })();
