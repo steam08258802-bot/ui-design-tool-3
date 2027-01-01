@@ -3974,7 +3974,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v2.5 (fixed176) is replaced by the build script.
+// v2.6 (fixed177) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4047,7 +4047,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[LAYER]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nLAYER (v2.5 (fixed176))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nLAYER (v2.6 (fixed177))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -4108,6 +4108,15 @@ async function ui3ZipExport(){
     ]]
   ];
   const NOTES=[
+    ['v2.6',[
+      'ページで複数のウィンドウ本体を編集中、緑色の編集中枠が全部の本体に表示されるようになりました。本体の中のウィンドウGUIをタップすると、そのリンク先ウィンドウも開けます。',
+      'ページでウィンドウ本体を編集中も、表示中の本体の中のパーツだけ複数選択できるようになりました。',
+      'つながりで、ウィンドウを選んだ時の右端表示がトリガーのGUIボタンになり、タップでそのボタンのカードが光るようになりました。gui動作中の本体名表示は本体の大きさに合わせて縮みます。',
+      'つながりの初期配置で、ウィンドウの中のGUIに繋がれたウィンドウも、関係するカードの近くに置かれるようになりました。',
+      'ウィンドウGUIとスクロールの両方を設定したパーツのGUI化解除で、どちらを解除するか選べるようになりました。',
+      'トリガー選択で、既にリンクされているウィンドウGUIのリンクが切れてしまう問題を直しました。',
+      '遷移先設定の閉じるボタンが右上に移り、ページ複製などにアイコンが付きました。ウィンドウ選択のウィンドウ一覧も入れ子表示になりました。'
+    ]],
     ['v2.5',[
       '動作テストでスクロールした時、スクロールの破線が内部のパーツより上に表示されるようになりました。',
       'ページでウィンドウ本体を編集中、その本体が緑色に光るようになりました。選択中の色と違うので、どれを編集中か分かります。',
@@ -8936,6 +8945,25 @@ window.__ui3Fix162={
 //   unlinked bodies stay below the parts area. Saved layouts
 //   are never moved; a newly added card with no saved slot is
 //   placed beside its linked card in the first free spot.
+//
+// fixed177 items 3-5 (Shion device feedback):
+// - Item 3: the gui動作 shown-body name pill follows the
+//   fixed170 gui-icon rule: pill height =
+//   min(current 12, body short side / 2), font shrinks with
+//   it, so a small/flat body is no longer covered by its own
+//   name label. Bodies with short side >= 24 are unchanged.
+// - Item 4: selecting a window body (target side) previews
+//   its TRIGGER gui parts instead of the window itself;
+//   tapping a preview highlights that trigger's gui button
+//   card (switching tab / ウィンドウ-tab page to reach it),
+//   never the window body card.
+// - Item 5: initial layout clusters TRANSITIVE windows too:
+//   a window inside a directly-linked body, or linked from
+//   that body's inner gui, joins the direct gui+body cluster
+//   (BFS, first assignment wins) instead of the lone-window
+//   area below. A descendant of an unlinked body clusters
+//   beside that body. Saved layouts are untouched, and
+//   配置リセット re-applies this same initial layout.
 var ui3TsunagariLayout=null;
 (function(){
   const CARD_W=360,CARD_H=248,HEAD_H=30;
@@ -9166,7 +9194,7 @@ var ui3TsunagariLayout=null;
   // windows below overall). A body linked from several parts
   // clusters with the first one. Shelf packing + disjoint
   // cluster interiors guarantee zero card overlaps.
-  function initialWinLayout175(guis,bodyWinIds,lay){
+  function initialWinLayout175(guis,bodyWinIds,lay,wm){
     const bodySet=new Set(bodyWinIds);
     const assigned=new Set(),clusterOf=new Map();
     for(const o of guis){
@@ -9178,15 +9206,63 @@ var ui3TsunagariLayout=null;
         clusterOf.get(o.id).push(wid);
       }
     }
-    const clusters=guis.map(o=>{
-      const bs=clusterOf.get(o.id)||[];
+    // fixed177 item 5: windows reachable from inside a body —
+    // a nested body item, or a window linked from an inner
+    // gui — belong to that body's cluster, transitively.
+    // Direct assignments above win; BFS from the direct
+    // bodies (cluster order, then body order) so a shared
+    // descendant joins the first cluster that reaches it and
+    // cycles cannot loop.
+    const childWinIds177=wid=>{
+      const w=wm&&wm.get(wid),out=[],seen=new Set();
+      if(!w)return out;
+      for(const o of winItems(w)){
+        if(!o)continue;
+        const ids=o.windowBody?[o.windowId]
+          :(o.gui?ui3WindowIdsOf(o):[]);
+        for(const id of ids)
+          if(id&&id!==wid&&bodySet.has(id)&&!seen.has(id)){
+            seen.add(id);out.push(id);
+          }
+      }
+      return out;
+    };
+    const adopt177=(bs,queue)=>{
+      for(let qi=0;qi<queue.length;qi++)
+        for(const cid of childWinIds177(queue[qi])){
+          if(assigned.has(cid))continue;
+          assigned.add(cid);bs.push(cid);queue.push(cid);
+        }
+    };
+    for(const o of guis){
+      const bs=clusterOf.get(o.id);
+      if(bs&&bs.length)adopt177(bs,bs.slice());
+    }
+    const mkCluster177=(anchorKey,anchorW,anchorH,bs)=>{
       const cols=bs.length<=2?1:2;
       const rows=bs.length?Math.ceil(bs.length/cols):0;
       const bw=bs.length?cols*BODY_W+(cols-1)*36:0;
       const bh=bs.length?rows*BODY_H+(rows-1)*36:0;
-      return {o,bs,cols,bh,
-        w:GUI_W+(bs.length?28+bw:0),h:Math.max(GUI_H,bh)};
-    });
+      return {anchorKey,anchorW,anchorH,bs,cols,bh,
+        w:anchorW+(bs.length?28+bw:0),
+        h:Math.max(anchorH,bh)};
+    };
+    const clusters=guis.map(o=>mkCluster177(
+      'gui:'+o.id,GUI_W,GUI_H,clusterOf.get(o.id)||[]));
+    // an unlinked body with descendants anchors its own
+    // cluster (body left, descendants right) instead of
+    // scattering them into the lone-window area; a body
+    // with no unassigned descendants stays a lone leftover
+    for(const wid of bodyWinIds){
+      if(assigned.has(wid))continue;
+      const bs=[];
+      assigned.add(wid);
+      adopt177(bs,[wid]);
+      if(bs.length)
+        clusters.push(mkCluster177(
+          'body:'+wid,BODY_W,BODY_H,bs));
+      else assigned.delete(wid);
+    }
     const leftover=bodyWinIds.filter(wid=>!assigned.has(wid));
     const area=clusters.reduce((sum,c)=>
         sum+(c.w+36)*(c.h+36),0)
@@ -9201,10 +9277,10 @@ var ui3TsunagariLayout=null;
     let x=24,y=24,rowH=0;
     for(const c of clusters){
       if(x>24&&x+c.w>24+targetW){x=24;y+=rowH+36;rowH=0;}
-      lay['gui:'+c.o.id]={x,y:y+(c.h-GUI_H)/2};
+      lay[c.anchorKey]={x,y:y+(c.h-c.anchorH)/2};
       c.bs.forEach((wid,i)=>{
         const col=i%c.cols,row=Math.floor(i/c.cols);
-        lay['body:'+wid]={x:x+GUI_W+28+col*(BODY_W+36),
+        lay['body:'+wid]={x:x+c.anchorW+28+col*(BODY_W+36),
           y:y+(c.h-c.bh)/2+row*(BODY_H+36)};
       });
       x+=c.w+36;rowH=Math.max(rowH,c.h);
@@ -9335,7 +9411,7 @@ var ui3TsunagariLayout=null;
     // layout; saved layout -> untouched, missing slots only
     const hasSaved=Object.keys(lay).some(k=>lay[k]
       &&Number.isFinite(lay[k].x)&&Number.isFinite(lay[k].y));
-    if(!hasSaved)initialWinLayout175(guis,bodyWinIds,lay);
+    if(!hasSaved)initialWinLayout175(guis,bodyWinIds,lay,wm);
     else placeMissingWin175(guis,bodyWinIds,lay,wm);
     const cards=[];
     guis.forEach((o,i)=>{
@@ -9568,18 +9644,24 @@ var ui3TsunagariLayout=null;
       g.strokeStyle='#8ab6e8';g.setLineDash([5,4]);
       g.strokeRect(r.x,r.y,r.w,r.h);g.setLineDash([]);
       if(s.innerShown){
-        // pill label scales down with a small body, ellipsised
-        const fs=Math.min(8,r.h*0.45,r.w*0.35);
+        // fixed177 item 3: pill scales with the body shape
+        // like the fixed170 gui icon — pill height =
+        // min(current 12, short side / 2), font = height - 4
+        // (current 8 at full size). A small/flat body is no
+        // longer covered by its own name label; short side
+        // >= 24 renders exactly as before. Ellipsised.
+        const pillH=Math.min(12,Math.min(r.w,r.h)/2);
+        const fs=pillH-4;
         if(fs>=4){
           g.font=fs+'px sans-serif';
           const text=ellipsize(label,r.w-10);
           if(text){
             const tw=Math.min(r.w-4,g.measureText(text).width+6);
             g.fillStyle='rgba(24,38,54,.42)';
-            g.fillRect(r.x+2,r.y+2,Math.max(4,tw),fs+4);
+            g.fillRect(r.x+2,r.y+2,Math.max(4,tw),pillH);
             g.fillStyle='rgba(230,240,250,.88)';g.textAlign='left';
             g.textBaseline='middle';
-            g.fillText(text,r.x+5,r.y+2+(fs+4)/2);
+            g.fillText(text,r.x+5,r.y+2+pillH/2);
           }
         }
       }else{
@@ -10020,17 +10102,48 @@ var ui3TsunagariLayout=null;
   }
   // ---- fixed167 item 5: destination preview at right edge ----
   // Destinations of the selected part, tab-relevant kind first:
-  // 遷移先 page and/or リンク先 windows (both tabs). A selected
-  // window body (target side) previews that window itself.
+  // 遷移先 page and/or リンク先 windows (both tabs). fixed177
+  // item 4: a selected window body (target side) previews its
+  // TRIGGER gui parts instead of the window itself, so a
+  // preview tap highlights the trigger's gui button card.
+  // Triggers are scanned on every page and inside every
+  // window; a grouped trigger lists once (first member).
+  function triggerParts177(wid){
+    const out=[],seenGroup=new Set();
+    const scan=(arr,pageId,hostWinId)=>{
+      for(const o of arr||[]){
+        if(!o||o.windowBody||!o.gui)continue;
+        if(!linkedWinIds(o).includes(wid))continue;
+        if(o.groupId){
+          if(seenGroup.has(o.groupId))continue;
+          seenGroup.add(o.groupId);
+        }
+        out.push({item:o,pageId:pageId||null,
+          hostWinId:hostWinId||null});
+      }
+    };
+    for(const pg of ui3Pages)scan(pageItems(pg),pg.id,null);
+    for(const w of ui3Windows)
+      if(w.id!==wid)scan(winItems(w),null,w.id);
+    return out;
+  }
   function selDestinations(){
     if(!sel||!sel.item)return [];
     const o=sel.item,trans=[],win=[];
     if(o.windowBody){
-      const w=winMap().get(o.windowId);
-      if(w)win.push({kind:'win',id:w.id,label:'リンク先',
-        name:w.name||'ウィンドウ',
-        data:{...(w.data||{}),items:winItems(w)}});
-      return win;
+      return triggerParts177(o.windowId).map(t=>{
+        const p=t.item;
+        const pw=Math.max(1,Number(p.w)||100);
+        const ph=Math.max(1,Number(p.h)||60);
+        const pad=Math.max(8,Math.max(pw,ph)*0.12);
+        return {kind:'gui',id:p.id,label:'トリガー',
+          name:p.name||p.text||'ウィンドウgui',
+          pageId:t.pageId,hostWinId:t.hostWinId,
+          // thumbnail is the trigger button itself
+          data:{canvas:{width:pw+pad*2,height:ph+pad*2},
+            bgColor:'#ffffff',
+            items:[{...p,x:pad,y:pad,w:pw,h:ph}]}};
+      });
     }
     if(o.targetPageId){
       const pg=ui3Pages.find(p=>p.id===o.targetPageId);
@@ -10134,9 +10247,33 @@ var ui3TsunagariLayout=null;
   // ウィンドウ) switches tabs, keeping the selection so the
   // preview stays. Any canvas touch elsewhere cancels.
   function findDestCard175(cs,d){
+    if(d.kind==='gui'){
+      // fixed177 item 4: the trigger's own gui button card;
+      // a trigger riding another card (scroll member, inner
+      // part of a body card) highlights that containing card
+      return cs.find(c=>c.kind==='gui'
+          &&c.key==='gui:'+d.id)
+        // containing-card fallback is ウィンドウ-tab only:
+        // in 遷移 the trigger sits in a page card, and the
+        // tap must switch to its gui button card instead
+        ||(tab==='win'?cs.find(c=>c.shapes.some(s=>s.item
+          &&s.item.id===d.id&&!s.item.windowBody)):null)
+        ||null;
+    }
     return cs.find(c=>d.kind==='page'
       ?(c.kind==='page'&&c.page.id===d.id)
       :(c.kind==='body'&&c.win.id===d.id))||null;
+  }
+  // fixed177 item 4: where a trigger part lives, re-derived
+  // from its id (a preview tap carries only kind + id)
+  function triggerHome177(itemId){
+    for(const pg of ui3Pages)
+      if(pageItems(pg).some(o=>o&&o.id===itemId))
+        return {pageId:pg.id,hostWinId:null};
+    for(const w of ui3Windows)
+      if(winItems(w).some(o=>o&&o.id===itemId))
+        return {pageId:null,hostWinId:w.id};
+    return null;
   }
   function setDestHi175(hi){
     destHi=hi;
@@ -10147,7 +10284,13 @@ var ui3TsunagariLayout=null;
     let cs=cards(),card=findDestCard175(cs,d);
     if(!card){
       const keepSel=sel;
-      if(d.kind==='win'){
+      if(d.kind==='gui'){
+        // fixed177 item 4: gui button cards live in the
+        // ウィンドウ tab, on the page holding the trigger
+        const home=triggerHome177(d.id);
+        if(home&&home.pageId)winPageId=home.pageId;
+        setTab('win',true);
+      }else if(d.kind==='win'){
         const src=keepSel
           ?cs.find(c=>c.key===keepSel.cardKey):null;
         if(src&&src.kind==='page')winPageId=src.page.id;
@@ -10155,6 +10298,21 @@ var ui3TsunagariLayout=null;
       }else setTab('trans',true);
       sel=keepSel;
       cs=cards();card=findDestCard175(cs,d);
+      if(!card&&d.kind==='gui'){
+        // trigger inside a window whose body card is not on
+        // this page: try the page holding that window's body
+        const home=triggerHome177(d.id);
+        if(home&&home.hostWinId){
+          const hostPg=ui3Pages.find(pg=>
+            pageItems(pg).some(o=>o&&o.windowBody
+              &&o.windowId===home.hostWinId));
+          if(hostPg&&hostPg.id!==winPageId){
+            winPageId=hostPg.id;
+            sel=keepSel;
+            cs=cards();card=findDestCard175(cs,d);
+          }
+        }
+      }
       if(!card){setDestHi175(null);paintHead();draw();
         return false;}
     }
@@ -15278,6 +15436,1175 @@ function ui3ExportBaseName172(){
       testStack:(typeof ui3TestWindowStack!=='undefined')
         ?ui3TestWindowStack.slice():[]
     })
+  };
+})();
+
+// ---- fixed177 subsystem A: page window editing (items 1,2,6,8) ----
+// Inserted last, after fix175a. No core patches.
+//
+// Page window editing = window bodies displayed on a page
+// (ui3VisibleWindowBodies163, the fixed163 lock: only bodies are
+// selectable, everything else on the page is locked out).
+//
+// Item 1: the fixed175a green editing ring marked only ONE body
+// (selected / editing id), so with 2+ bodies displayed the other
+// editing bodies had no mark. Now every displayed body gets the
+// same green ring (#22c55e, 1.5/scale, pad 4/scale), drawn after
+// redraw on top of fix175a's single ring.
+//
+// Item 2: tapping a window-gui INSIDE a displayed body did
+// nothing but select the host body. Now it expands/opens the
+// gui's linked window body/bodies on this page: a body already
+// on the page is unhidden, a body living elsewhere is copied
+// here and a bodyless window is materialised, both via
+// ui3EnsureWindowBodyOnPage (original left where it is; a newly
+// added body landing on another body is cascaded by 36px steps,
+// as in fixed162). The opened body becomes the selection /
+// editing target, the previously displayed bodies stay displayed,
+// so the fixed163 lock is maintained throughout. Transition guis
+// and unlinked window-guis keep the old behaviour (host body
+// selection). The tap is acted on after the core pointerup, and
+// lastTap is reset so the opening tap cannot pair with a second
+// tap into the core double-tap-enter-window gesture.
+//
+// Item 6: multi-select during page window editing works on the
+// parts INSIDE the displayed bodies only; parts outside the
+// bodies (plain page parts, parts of hidden bodies) are never
+// selected. Band drag (the core band gesture, which the lock
+// used to empty) selects every interior part whose drawn rect
+// intersects the band, across all displayed bodies. Long-press
+// on an interior part toggles it in the multi-selection instead
+// of opening the object menu -- except when the host body is
+// already the selection: then the long-press is the body's own
+// menu gesture (トリガー選択 / ウィンドウ化解除 / 保存 live
+// there, and interior parts cover most of a body, so toggling
+// would make that menu unreachable in single-body editing, the
+// fixed155/fixed157 flow). Tapping empty interior clears the
+// body selection first, after which interior long-press toggles
+// as usual. The selection is drawn as blue
+// outlines inside the bodies, mirrored into
+// selected/selectedItems (protected from the fixed163 heal,
+// which would strip non-body selections), and dragging a
+// selected interior part moves the whole multi-selection inside
+// its window(s). Tapping a body / empty canvas, switching page
+// or window, hiding a body, or entering test mode clears or
+// prunes it. Dragging a selected BODY still moves the body
+// (that gesture is not a band), and single-tap interior parts
+// still select the host body, as before.
+//
+// Item 8: trigger selection from a windowized window
+// (ui3OpenShapeTriggerPicker) to an already-linked window-gui
+// severed its existing link: ui3LinkWindowTrigger replaced the
+// link list (fixed161 replace-by-default). Linking is now
+// additive everywhere: ui3LinkWindowTrigger unions the new
+// window into the existing list, keeping the old primary. The
+// shape trigger picker is reimplemented with multi-link-aware
+// selected/count/toggle (toggle-off removes only that window;
+// closing no longer cancels the windowize when the only trigger
+// holds the new window as a secondary link), and
+// ui3RenderWindowTriggers lists secondary-link triggers too,
+// with long-press unlink removing only that window's link.
+(function(){
+  if(window.__ui3Fix177a)return;
+  const GREEN177='#22c55e';
+  const BLUE177='#54b8ff';
+  let highlightIds177=[];
+  let innerSel177=[]; // [{wid,item}] parts inside displayed bodies
+  let suppressMenuUntil177=0;
+  let lastOpen177=null;
+  let lastPress177=null;
+  let lastPrune177=null;
+
+  // ---------- shared helpers ----------
+  function pageContext177(){
+    return !ui3TestMode&&!ui3CurrentWindowId
+      &&!(typeof ui3ScrollInner!=='undefined'&&ui3ScrollInner);
+  }
+  function bodies177(){
+    if(!pageContext177())return [];
+    if(typeof ui3VisibleWindowBodies163==='function')
+      return ui3VisibleWindowBodies163();
+    return items.filter(o=>o&&o.windowBody
+      &&!ui3EditorWindowBodyHiddenId.includes(o.windowId));
+  }
+  function drawnRect177(o){
+    const sh=(typeof ui3ScrollShiftOf==='function')
+      ?ui3ScrollShiftOf(o):null;
+    return {x:(Number(o.x)||0)-(sh?sh.x:0),
+      y:(Number(o.y)||0)-(sh?sh.y:0),
+      w:Number(o.w)||0,h:Number(o.h)||0};
+  }
+  function winOf177(wid){
+    return ui3Windows.find(w=>w.id===wid)||null;
+  }
+  function winCanvas177(win){
+    const cv=(win&&win.data&&win.data.canvas)||{};
+    return {w:Math.max(1,Number(cv.width)||1280),
+      h:Math.max(1,Number(cv.height)||720)};
+  }
+  // shift applied when drawing an interior part: window scroll
+  // members and scroll frames inside the window (as fixed175a)
+  function interiorShift177(win,o){
+    const arr=(win.data&&win.data.items)||[];
+    let shx=0,shy=0;
+    const wsc=win.data&&win.data.scroll;
+    if(wsc&&typeof ui3ScrollDataMembers==='function'
+        &&ui3ScrollDataMembers(arr,wsc).includes(o)){
+      shx+=(wsc.dx||0)+(wsc.ox||0);
+      shy+=(wsc.dy||0)+(wsc.oy||0);
+    }
+    for(const G of arr){
+      if(G&&G!==o&&G.scroll&&!G.windowBody
+          &&typeof ui3ScrollMembers==='function'
+          &&ui3ScrollMembers(G,arr).includes(o)){
+        shx+=(G.scroll.dx||0)+(G.scroll.ox||0);
+        shy+=(G.scroll.dy||0)+(G.scroll.oy||0);
+      }
+    }
+    return {x:shx,y:shy};
+  }
+  // page logical point -> interior coords of body, or null when
+  // the point is outside the drawn body
+  function bodyLocal177(body,p){
+    const r=drawnRect177(body);
+    const fake={x:r.x,y:r.y,w:r.w,h:r.h,angle:body.angle};
+    const q=ui3ToItemSpace(fake,p);
+    if(q.x<r.x||q.x>r.x+r.w||q.y<r.y||q.y>r.y+r.h)return null;
+    const win=winOf177(body.windowId);
+    if(!win)return null;
+    const cv=winCanvas177(win);
+    return {win,
+      x:(q.x-r.x)/Math.max(1,r.w)*cv.w,
+      y:(q.y-r.y)/Math.max(1,r.h)*cv.h};
+  }
+  // interior part -> drawn rect in page logical coords
+  function innerPageRect177(body,o){
+    const r=drawnRect177(body);
+    const win=winOf177(body.windowId);
+    if(!win)return null;
+    const cv=winCanvas177(win);
+    const sh=interiorShift177(win,o);
+    const sx=r.w/cv.w,sy=r.h/cv.h;
+    return {x:r.x+((Number(o.x)||0)-sh.x)*sx,
+      y:r.y+((Number(o.y)||0)-sh.y)*sy,
+      w:(Number(o.w)||0)*sx,h:(Number(o.h)||0)*sy};
+  }
+  function bodyAt177(p){
+    const bs=bodies177();
+    for(let i=items.length-1;i>=0;i--){
+      const o=items[i];
+      if(bs.includes(o)&&bodyLocal177(o,p))return o;
+    }
+    return null;
+  }
+  // topmost interior part at page point p (hidden nested bodies
+  // are not drawn, so they are not hit either)
+  function innerHit177(p){
+    const bs=bodies177();
+    for(let i=items.length-1;i>=0;i--){
+      const body=items[i];
+      if(!bs.includes(body))continue;
+      const loc=bodyLocal177(body,p);
+      if(!loc)continue;
+      const arr=(loc.win.data&&loc.win.data.items)||[];
+      for(let j=arr.length-1;j>=0;j--){
+        const o=arr[j];
+        if(!o||o.windowBody)continue;
+        const sh=interiorShift177(loc.win,o);
+        const q=ui3ToItemSpace(o,{x:loc.x+sh.x,y:loc.y+sh.y});
+        if(q.x>=Number(o.x)&&q.x<Number(o.x)+(Number(o.w)||0)
+            &&q.y>=Number(o.y)
+            &&q.y<Number(o.y)+(Number(o.h)||0))
+          return {body,wid:body.windowId,item:o};
+      }
+      return {body,wid:body.windowId,item:null};
+    }
+    return null;
+  }
+  function linkedIds177(o){
+    const ids=(typeof ui3WindowIdsOf==='function')
+      ?ui3WindowIdsOf(o):(o&&o.windowId?[o.windowId]:[]);
+    return ids.filter(id=>ui3Windows.some(w=>w.id===id));
+  }
+  function isWindowGui177(o){
+    return !!(o&&o.gui&&!o.windowBody&&!o.targetPageId
+      &&linkedIds177(o).length);
+  }
+
+  // ---------- item 6: interior multi-selection state ----------
+  function pruneInnerSel177(){
+    if(!innerSel177.length)return;
+    const bs=bodies177();
+    innerSel177=innerSel177.filter(e=>{
+      const body=bs.find(b=>b.windowId===e.wid);
+      if(!body){lastPrune177={id:e.item.id,why:'no-body'};return false;}
+      const win=winOf177(e.wid);
+      const ok=!!(win&&win.data
+        &&(win.data.items||[]).includes(e.item));
+      if(!ok)lastPrune177={id:e.item.id,why:'not-in-win',
+        winItems:win&&win.data?(win.data.items||[]).map(o=>o.id):null};
+      return ok;
+    });
+  }
+  function applyInnerSel177(){
+    pruneInnerSel177();
+    if(!innerSel177.length)return false;
+    selectedItems=innerSel177.map(e=>e.item);
+    selected=selectedItems[selectedItems.length-1];
+    return true;
+  }
+  function clearInnerSel177(){
+    innerSel177=[];
+  }
+  function setInnerSel177(list){
+    const seen=new Set();
+    innerSel177=[];
+    for(const e of list){
+      if(!e||!e.item||e.item.windowBody||e.item.locked)continue;
+      if(seen.has(e.item))continue;
+      seen.add(e.item);
+      innerSel177.push({wid:e.wid,item:e.item});
+    }
+    applyInnerSel177();
+  }
+  function toggleInnerSel177(hit){
+    const members=hit.item.groupId
+      ?((winOf177(hit.wid).data.items||[])
+          .filter(m=>m.groupId===hit.item.groupId
+            &&!m.windowBody&&!m.locked))
+      :[hit.item];
+    const on=members.every(m=>
+      innerSel177.some(e=>e.item===m));
+    if(on){
+      innerSel177=innerSel177.filter(e=>!members.includes(e.item));
+      if(innerSel177.length)applyInnerSel177();
+      else{
+        const body=bodies177().find(b=>b.windowId===hit.wid);
+        if(body){selected=body;selectedItems=[body];}
+      }
+    }else{
+      setInnerSel177(innerSel177.concat(
+        members.map(m=>({wid:hit.wid,item:m}))));
+    }
+    redraw();
+  }
+  // interior parts intersecting a page-space band rect; parts
+  // outside the displayed bodies are never candidates
+  function bandInnerParts177(box){
+    const out=[];
+    for(const body of bodies177()){
+      const win=winOf177(body.windowId);
+      if(!win||!win.data)continue;
+      const br=drawnRect177(body);
+      for(const o of (win.data.items||[])){
+        if(!o||o.windowBody||o.locked)continue;
+        const r=innerPageRect177(body,o);
+        if(!r||!(r.w>0)||!(r.h>0))continue;
+        const cx=r.x+r.w/2,cy=r.y+r.h/2;
+        if(cx<br.x||cx>br.x+br.w||cy<br.y||cy>br.y+br.h)
+          continue; // clipped away inside the body: not shown
+        if(r.x<box.x+box.w&&r.x+r.w>box.x
+            &&r.y<box.y+box.h&&r.y+r.h>box.y)
+          out.push({wid:body.windowId,item:o});
+      }
+    }
+    return out;
+  }
+
+  // ---------- items 1 + 6 outlines: post-redraw drawing ----------
+  function postDraw177(){
+    const bs=bodies177();
+    highlightIds177=bs.map(b=>b.windowId);
+    pruneInnerSel177();
+    if(!bs.length)return;
+    const scale=canvas.getBoundingClientRect().width/ui3LW||1;
+    const pad=4/scale;
+    ctx.save();
+    ctx.setTransform(ui3BitmapScale,0,0,ui3BitmapScale,0,0);
+    // item 1: green ring on EVERY displayed body (same style as
+    // the fixed175a single ring, which this covers)
+    for(const body of bs){
+      const r=drawnRect177(body);
+      ctx.save();
+      if(Number(body.angle)){
+        const cx=r.x+r.w/2,cy=r.y+r.h/2;
+        ctx.translate(cx,cy);
+        ctx.rotate(Number(body.angle)*Math.PI/180);
+        ctx.translate(-cx,-cy);
+      }
+      const rad=Math.min(r.w,r.h)
+        *Math.max(0,Math.min(100,Number(body.rounding)||0))/200;
+      ctx.strokeStyle=GREEN177;
+      ctx.lineWidth=1.5/scale;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(r.x-pad,r.y-pad,
+        r.w+pad*2,r.h+pad*2,rad+pad);
+      else ctx.rect(r.x-pad,r.y-pad,r.w+pad*2,r.h+pad*2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // item 6: blue outlines on the multi-selected interior parts
+    for(const e of innerSel177){
+      const body=bs.find(b=>b.windowId===e.wid);
+      if(!body)continue;
+      const r=innerPageRect177(body,e.item);
+      if(!r)continue;
+      const br=drawnRect177(body);
+      ctx.save();
+      ctx.beginPath();ctx.rect(br.x,br.y,br.w,br.h);ctx.clip();
+      const ang=(Number(body.angle)||0)
+        +(Number(e.item.angle)||0);
+      if(ang){
+        const cx=r.x+r.w/2,cy=r.y+r.h/2;
+        ctx.translate(cx,cy);
+        ctx.rotate(ang*Math.PI/180);
+        ctx.translate(-cx,-cy);
+      }
+      ctx.strokeStyle=BLUE177;
+      ctx.lineWidth=2/scale;
+      ctx.setLineDash([]);
+      ctx.strokeRect(r.x,r.y,r.w,r.h);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  if(typeof redraw==='function'){
+    const origRedraw177=redraw;
+    redraw=function(){
+      const r=origRedraw177();
+      try{
+        // the fixed163 heal inside origRedraw strips non-body
+        // selections; restore the interior multi-selection
+        if(innerSel177.length)applyInnerSel177();
+        postDraw177();
+      }catch(_){}
+      return r;
+    };
+  }
+  if(typeof updateSelectionControls==='function'){
+    const origUpdate177=updateSelectionControls;
+    updateSelectionControls=function(){
+      const r=origUpdate177();
+      try{if(innerSel177.length)applyInnerSel177();}catch(_){}
+      return r;
+    };
+  }
+  if(typeof showObjectMenu==='function'){
+    const origShow177=showObjectMenu;
+    showObjectMenu=function(x,y){
+      if(Date.now()<suppressMenuUntil177)return;
+      return origShow177(x,y);
+    };
+  }
+
+  // ---------- item 2: open linked body from inside a body ----------
+  function offsetNewBody177(body){
+    const page=ui3Pages.find(p=>p.id===ui3CurrentPageId);
+    const cv=(page&&page.data&&page.data.canvas)||{};
+    const pw=Math.max(1,Number(cv.width)||ui3LW||1280);
+    const ph=Math.max(1,Number(cv.height)||ui3LH||720);
+    for(let i=0;i<24;i++){
+      const clash=items.some(o=>o!==body&&o.windowBody
+        &&!ui3EditorWindowBodyHiddenId.includes(o.windowId)
+        &&Math.abs((Number(o.x)||0)-(Number(body.x)||0))<24
+        &&Math.abs((Number(o.y)||0)-(Number(body.y)||0))<24);
+      if(!clash)break;
+      body.x=(Number(body.x)||0)+36;
+      body.y=(Number(body.y)||0)+36;
+      if(body.x+(Number(body.w)||0)>pw)
+        body.x=Math.max(0,pw-(Number(body.w)||0));
+      if(body.y+(Number(body.h)||0)>ph)
+        body.y=Math.max(0,ph-(Number(body.h)||0));
+    }
+  }
+  // place a newly materialised/copied body beside its host body
+  // instead of centred over it (the ui3EnsureWindowBodyOnPage
+  // default); first candidate that fits the page without
+  // overlapping a displayed body wins, else the 36px cascade
+  function placeNewBody177(body,host){
+    if(!host){offsetNewBody177(body);return;}
+    const page=ui3Pages.find(p=>p.id===ui3CurrentPageId);
+    const cv=(page&&page.data&&page.data.canvas)||{};
+    const pw=Math.max(1,Number(cv.width)||ui3LW||1280);
+    const ph=Math.max(1,Number(cv.height)||ui3LH||720);
+    const bw=Number(body.w)||0,bh=Number(body.h)||0;
+    const hr=drawnRect177(host);
+    const cands=[
+      {x:hr.x+hr.w+24,y:hr.y},
+      {x:hr.x,y:hr.y+hr.h+24},
+      {x:hr.x-bw-24,y:hr.y},
+      {x:hr.x,y:hr.y-bh-24}
+    ];
+    const shown=bodies177();
+    for(const c of cands){
+      if(c.x<0||c.y<0||c.x+bw>pw||c.y+bh>ph)continue;
+      const clash=shown.some(o=>{
+        if(o===body)return false;
+        const r=drawnRect177(o);
+        return c.x<r.x+r.w&&c.x+bw>r.x
+          &&c.y<r.y+r.h&&c.y+bh>r.y;
+      });
+      if(!clash){body.x=c.x;body.y=c.y;return;}
+    }
+    offsetNewBody177(body);
+  }
+  function openLinked177(gui,hostBody){
+    const ids=linkedIds177(gui);
+    if(!ids.length)return null;
+    const page=ui3Pages.find(p=>p.id===ui3CurrentPageId)
+      ||ui3Pages[0];
+    if(!page)return null;
+    const opened=[],added=[];
+    for(const wid of ids){
+      const before=new Set(items);
+      if(typeof ui3EnsureWindowBodyOnPage==='function')
+        ui3EnsureWindowBodyOnPage(wid,page);
+      const body=items.find(o=>o.windowBody&&o.windowId===wid);
+      if(!body)continue;
+      if(!before.has(body)){
+        placeNewBody177(body,hostBody);added.push(wid);
+      }
+      ui3UnhideWindowBody(wid);
+      opened.push(body);
+    }
+    if(!opened.length)return null;
+    const last=opened[opened.length-1];
+    clearInnerSel177();
+    selected=last;selectedItems=[last];
+    ui3EditorWindowBodyEditingId=last.windowId;
+    lastTap={time:0,item:null};
+    const winPanel=document.getElementById('ui3WindowPanel');
+    const pagePanel=document.getElementById('ui3PagePanel');
+    if(winPanel)winPanel.hidden=false;
+    if(pagePanel)pagePanel.hidden=true;
+    try{
+      if(added.length)saveHistory();
+      else{ui3SavePageSnapshot();persistProject();}
+    }catch(_){}
+    if(typeof ui3RenderWindowList==='function'){
+      try{ui3RenderWindowList();}catch(_){}
+    }
+    if(typeof updateSelectionControls==='function'){
+      try{updateSelectionControls();}catch(_){}
+    }
+    redraw();
+    lastOpen177={guiId:gui.id||null,
+      openedIds:opened.map(b=>b.windowId),
+      addedIds:added.slice(),
+      visibleIds:bodies177().map(b=>b.windowId),
+      lockActive:typeof ui3BodyLockActive163==='function'
+        ?ui3BodyLockActive163():bodies177().length>0};
+    return lastOpen177;
+  }
+
+  // ---------- items 2 + 6: pointer gestures ----------
+  let press177=null;
+  function gestureContext177(e){
+    if(!pageContext177())return false;
+    if(e.target!==canvas)return false;
+    if(e.button!==0&&e.pointerType==='mouse')return false;
+    if(typeof tool!=='undefined'&&tool!=='select')return false;
+    if(typeof bgImageEditMode!=='undefined'&&bgImageEditMode)
+      return false;
+    if(typeof ui3ColorMode!=='undefined'&&ui3ColorMode)
+      return false;
+    if(typeof selectionUI!=='undefined'&&selectionUI.openPanel)
+      return false;
+    return bodies177().length>0;
+  }
+  window.addEventListener('pointerdown',e=>{
+    try{
+      press177=null;
+      if(!gestureContext177(e))return;
+      if(typeof pointers!=='undefined'&&pointers.size>=1)return;
+      const p=point(e);
+      const hit=innerHit177(p);
+      const body=hit?hit.body:bodyAt177(p);
+      press177={
+        id:e.pointerId,cx:e.clientX,cy:e.clientY,p,
+        t:Date.now(),moved:false,longFired:false,
+        hit,body,
+        wasSelectedBody:!!(body&&(selected===body
+          ||selectedItems.includes(body))),
+        innerWasSelected:!!(hit&&hit.item
+          &&innerSel177.some(x=>x.item===hit.item)),
+        innerOrigins:null,innerDragMoved:false,timer:null
+      };
+      const press=press177;
+      lastPress177={hitId:hit&&hit.item?hit.item.id||null:null,
+        bodyWid:body?body.windowId:null,
+        innerWasSelected:press.innerWasSelected,pressId:press.id,cx:press.cx,cy:press.cy,
+        wasSelectedBody:press.wasSelectedBody};
+      press.timer=setTimeout(()=>{
+        try{
+          if(press177!==press||press.moved)return;
+          if(!press.hit||!press.hit.item)return;
+          // host body already selected: this long-press belongs
+          // to the body (object menu via the core timer), not to
+          // the interior multi-selection toggle
+          if(press.wasSelectedBody){
+            if(lastPress177)lastPress177.bodyMenuLongPress=true;
+            return;
+          }
+          press.longFired=true;
+          if(lastPress177)lastPress177.longFired=true;
+          suppressMenuUntil177=Date.now()+400;
+          if(typeof longPressTriggered!=='undefined')
+            longPressTriggered=true;
+          ui3PendingSelect=null;preview=null;start=null;drag=null;
+          toggleInnerSel177(press.hit);
+        }catch(_){}
+      },500);
+    }catch(_){}
+  },true);
+  window.addEventListener('pointermove',e=>{
+    try{
+      if(lastPress177){lastPress177.moves=(lastPress177.moves||0)+1;
+        lastPress177.lastMove=[e.clientX,e.clientY,e.pointerId];}
+      const press=press177;
+      if(!press||press.id!==e.pointerId)return;
+      if(Math.hypot(e.clientX-press.cx,e.clientY-press.cy)>4){
+        press.moved=true;
+        if(lastPress177)lastPress177.moved=true;
+        if(press.timer){clearTimeout(press.timer);press.timer=null;}
+      }
+      if(!press.moved||press.longFired)return;
+      if(!press.innerWasSelected||!innerSel177.length)return;
+      // drag the interior multi-selection inside its window(s);
+      // take the gesture away from the core band/body drag
+      if(!press.innerOrigins){
+        press.innerOrigins=innerSel177.map(en=>({
+          wid:en.wid,item:en.item,
+          x:Number(en.item.x)||0,y:Number(en.item.y)||0}));
+        if(typeof longPressTimer!=='undefined'&&longPressTimer){
+          clearTimeout(longPressTimer);longPressTimer=null;
+        }
+      }
+      ui3PendingSelect=null;preview=null;start=null;drag=null;
+      const p=point(e);
+      const dx=p.x-press.p.x,dy=p.y-press.p.y;
+      const bs=bodies177();
+      for(const o of press.innerOrigins){
+        const body=bs.find(b=>b.windowId===o.wid);
+        const win=winOf177(o.wid);
+        if(!body||!win)continue;
+        const cv=winCanvas177(win);
+        const r=drawnRect177(body);
+        o.item.x=o.x+dx*cv.w/Math.max(1,r.w);
+        o.item.y=o.y+dy*cv.h/Math.max(1,r.h);
+      }
+      press.innerDragMoved=true;
+      redraw();
+    }catch(_){}
+  },true);
+  function release177(e,cancelled){
+    const press=press177;
+    if(!press||press.id!==e.pointerId)return;
+    press177=null;
+    if(press.timer)clearTimeout(press.timer);
+    if(cancelled||press.longFired)return;
+    const upP=point(e);
+    const isTap=!press.moved
+      &&Math.hypot(e.clientX-press.cx,e.clientY-press.cy)<10;
+    // act after the core pointerup (selection commit / band)
+    setTimeout(()=>{
+      try{
+        if(!pageContext177()||!bodies177().length)return;
+        if(press.innerDragMoved){
+          applyInnerSel177();
+          saveHistory();redraw();
+          return;
+        }
+        if(isTap){
+          if(press.hit&&press.hit.item
+              &&isWindowGui177(press.hit.item)){
+            openLinked177(press.hit.item,press.hit.body);
+          }else{
+            // tap on a body / empty canvas: host-body selection
+            // stands, interior multi-selection ends
+            clearInnerSel177();
+            redraw();
+          }
+          return;
+        }
+        // band drag: only interior parts of displayed bodies.
+        // A drag starting on the selected body moved the body.
+        if(press.wasSelectedBody&&press.body)return;
+        const box={x:Math.min(press.p.x,upP.x),
+          y:Math.min(press.p.y,upP.y),
+          w:Math.abs(upP.x-press.p.x),
+          h:Math.abs(upP.y-press.p.y)};
+        if(box.w<=1||box.h<=1)return;
+        const found=bandInnerParts177(box);
+        if(found.length)setInnerSel177(found);
+        else clearInnerSel177();
+        redraw();
+      }catch(_){}
+    },0);
+  }
+  window.addEventListener('pointerup',e=>release177(e,false),true);
+  window.addEventListener('pointercancel',
+    e=>release177(e,true),true);
+  // selecting through lists/panels ends the interior selection
+  document.addEventListener('click',e=>{
+    try{
+      if(!innerSel177.length)return;
+      if(e.target&&e.target.closest
+          &&e.target.closest('#layerList,#ui3WindowPanel,'
+            +'#ui3PagePanel,#ui3WindowStopEditBtn'))
+        clearInnerSel177();
+    }catch(_){}
+  },true);
+
+  // ---------- item 8: additive linking ----------
+  if(typeof ui3LinkWindowTrigger==='function'
+      &&typeof ui3SetWindowIds==='function'){
+    const origLink177=ui3LinkWindowTrigger;
+    ui3LinkWindowTrigger=function(o,wid,page){
+      const before=(o&&!o.windowBody&&!o.targetPageId)
+        ?linkedIds177(o):[];
+      const r=origLink177(o,wid,page);
+      if(o&&!o.windowBody&&wid){
+        const union=before.slice();
+        if(!union.includes(wid))union.push(wid);
+        ui3SetWindowIds(o,union);
+      }
+      return r;
+    };
+  }
+  // shape trigger picker, multi-link aware (based on fix157's)
+  if(typeof ui3LinkCandidates157==='function'){
+    ui3OpenShapeTriggerPicker=function(wid){
+      const w=winOf177(wid);
+      if(!w)return;
+      const countTriggers=()=>{
+        let n=0;
+        const scan=arr=>{
+          for(const o of arr||[])
+            if(o&&o.gui&&!o.windowBody
+                &&linkedIds177(o).includes(wid))n++;
+        };
+        scan(items);
+        for(const pg of ui3Pages)
+          if(!(!ui3CurrentWindowId&&pg.id===ui3CurrentPageId))
+            scan(pg.data&&pg.data.items);
+        for(const wn of ui3Windows)
+          if(wn.id!==wid&&ui3CurrentWindowId!==wn.id)
+            scan(wn.data&&wn.data.items);
+        return n;
+      };
+      const secs=ui3LinkCandidates157(wid);
+      const mkEntries=list=>list
+        .filter(c=>!c.members.some(m=>m.windowBody))
+        .map(c=>({
+          key:c.host.kind+':'+c.host.id+':'+c.index,
+          name:ui3CandidateName(c),sub:c.place,
+          group:ui3CandidateGroup(c),
+          thumb:ui3CandidateThumb(c),
+          selected:c.members.every(m=>m.gui
+            &&linkedIds177(m).includes(wid)),
+          selectedLabel:'（トリガー中）',
+          onPick:()=>{
+            const on=c.members.every(m=>m.gui
+              &&linkedIds177(m).includes(wid));
+            if(on){
+              // remove only this window; other links survive
+              for(const m of c.members)
+                ui3SetWindowIds(m,
+                  linkedIds177(m).filter(id=>id!==wid));
+            }else{
+              for(const m of c.members)
+                ui3LinkWindowTrigger(m,wid,c.page);
+            }
+            saveHistory();redraw();
+            if(typeof ui3RenderWindowTriggers==='function')
+              ui3RenderWindowTriggers();
+            return !on;
+          }
+        }));
+      ui3OpenSectionPicker({
+        title:'トリガーを選択（'+(w.name||'ウィンドウ')+'）',
+        overlayId:'ui3ShapeTriggerOverlay',
+        note:'タップでトリガーの付け外しができます。'
+          +'トリガーが1つも無いまま閉じるとウィンドウ化は取り消されます。',
+        checkboxes:false,confirmLabel:null,keepOpen:true,
+        closeLabelFn:()=>countTriggers()===0
+          ?'閉じる（ウィンドウ化を取り消す）':'閉じる',
+        onClose:()=>{
+          if(countTriggers()===0){
+            ui3DeleteWindowRegistration(wid,true);
+            if(ui3EditorWindowBodyEditingId===wid)
+              ui3EditorWindowBodyEditingId=null;
+            saveHistory();
+            if(typeof ui3RenderWindowList==='function')
+              ui3RenderWindowList();
+            if(!ui3CurrentWindowId){
+              const wp=document.getElementById('ui3WindowPanel');
+              const pp=document.getElementById('ui3PagePanel');
+              if(wp)wp.hidden=true;if(pp)pp.hidden=false;
+            }
+            redraw();
+          }
+        },
+        sections:[
+          {key:'page',label:'ページ',entries:mkEntries(secs.page)},
+          {key:'window',label:'ウィンドウ',
+            entries:mkEntries(secs.window)},
+          {key:'scroll',label:'スクロール',
+            entries:mkEntries(secs.scroll)}
+        ]
+      });
+    };
+  }
+  // trigger list: secondary links listed; unlink removes only
+  // this window (based on the core ui3RenderWindowTriggers)
+  if(typeof ui3CardLabels==='function'
+      &&typeof ui3AttachLinkCardLongPress==='function'){
+    ui3RenderWindowTriggers=function(){
+      const list=document.getElementById('ui3IncomingLinks');
+      if(!list)return;
+      list.innerHTML='';
+      ui3SavePageSnapshot();
+      const wid=ui3CurrentWindowId||ui3EditorWindowBodyEditingId;
+      const incoming=[];
+      const scan=(arr,place,owner)=>{
+        const seen=new Set();
+        (arr||[]).forEach(o=>{
+          if(o.gui!==true||o.windowBody
+              ||!linkedIds177(o).includes(wid))return;
+          const key=o.groupId?'group:'+o.groupId
+            :'item:'+(arr.indexOf(o));
+          if(seen.has(key))return;
+          seen.add(key);
+          const members=o.groupId
+            ?(arr||[]).filter(m=>m.groupId===o.groupId):[o];
+          incoming.push({place,arr,obj:o,members,
+            isGroup:!!o.groupId,
+            ownerPage:owner&&owner.page,
+            ownerWindow:owner&&owner.win});
+        });
+      };
+      ui3Pages.forEach(pg=>scan(pg.data&&pg.data.items,pg.name,
+        {page:pg}));
+      ui3Windows.forEach(wn=>{
+        if(wn.id!==wid)scan(wn.data&&wn.data.items,
+          'ウィンドウ：'+(wn.name||'ウィンドウ'),{win:wn});
+      });
+      const unlinkOnly=entry=>{
+        const idxs=new Set(entry.members
+          .map(m=>entry.arr.indexOf(m)).filter(i=>i>=0));
+        const apply=a=>{
+          if(!a)return;
+          idxs.forEach(i=>{
+            const o=a[i];
+            if(o&&!o.windowBody)
+              ui3SetWindowIds(o,
+                linkedIds177(o).filter(id=>id!==wid));
+          });
+        };
+        apply(entry.arr);
+        if(entry.ownerWindow){
+          if(ui3CurrentWindowId===entry.ownerWindow.id)
+            apply(items);
+        }else if(entry.ownerPage){
+          if(!ui3CurrentWindowId
+              &&entry.ownerPage.id===ui3CurrentPageId)
+            apply(items);
+        }
+        saveHistory();redraw();
+      };
+      incoming.forEach(entry=>{
+        const card=document.createElement('div');
+        card.className='ui3-link-card';
+        const img=document.createElement('div');
+        img.className='ui3-thumb';
+        if(entry.obj.type==='image'&&entry.obj.src){
+          img.style.backgroundImage='url('+entry.obj.src+')';
+          img.style.backgroundSize='contain';
+          img.style.backgroundRepeat='no-repeat';
+          img.style.backgroundPosition='center';
+        }else{
+          img.style.background=entry.obj.fill||'#d8d8d8';
+        }
+        card.append(img,ui3CardLabels(
+          (entry.obj.name||entry.obj.type||'オブジェクト')
+            +(entry.isGroup?'（グループ）':''),
+          entry.place));
+        ui3AttachLinkCardLongPress(card,()=>{
+          unlinkOnly(entry);
+          ui3RenderWindowTriggers();
+        });
+        list.appendChild(card);
+      });
+      const add=document.createElement('button');
+      add.className='ui3-link-card';
+      add.innerHTML='<strong style="font-size:24px">＋</strong>'
+        +'<span>追加</span>';
+      add.onclick=ui3OpenWindowTriggerPicker;
+      list.appendChild(add);
+    };
+  }
+
+  window.__ui3Fix177a={
+    openLinked:openLinked177,
+    bandInnerParts:bandInnerParts177,
+    innerHit:innerHit177,
+    state:()=>({
+      highlightIds:highlightIds177.slice(),
+      visibleBodyIds:bodies177().map(b=>b.windowId),
+      editingId:ui3EditorWindowBodyEditingId,
+      currentWindowId:ui3CurrentWindowId,
+      lockActive:typeof ui3BodyLockActive163==='function'
+        ?ui3BodyLockActive163():false,
+      bodies:bodies177().map(b=>({wid:b.windowId,
+        x:Number(b.x)||0,y:Number(b.y)||0,
+        w:Number(b.w)||0,h:Number(b.h)||0})),
+      innerSel:innerSel177.map(e=>({wid:e.wid,
+        id:e.item.id||null,name:e.item.name||null,
+        x:Number(e.item.x)||0,y:Number(e.item.y)||0})),
+      selectedId:selected?selected.id||null:null,
+      selectedWindowId:selected&&selected.windowBody
+        ?selected.windowId:null,
+      selectedIds:selectedItems.map(o=>o.id||null),
+      lastOpen:lastOpen177,lastPress:lastPress177,lastPrune:lastPrune177
+    })
+  };
+})();
+
+// ---------- fixed177 subsystem C: menus / pickers ----------
+// Items 7, 9, 10, 11 only. Insert AFTER fix175a_module.js (last),
+// inside the main IIFE like every other module. No core patch and
+// no edit to tsunagari/help/build176 is needed:
+//  (7) GUI化解除 on a part carrying BOTH window-gui and scroll
+//      asks which to remove （スクロール / ウィンドウGUI / 両方）,
+//      in the same dialog shape as the tsunagari unlink dialog.
+//      The click is intercepted on window in the capture phase:
+//      scroll_module's document-capture listener strips .scroll
+//      before the core onclick runs, so a button-level or
+//      document-level listener registered here would be too late.
+//      Window capture runs before document capture regardless of
+//      registration order, so stopPropagation there keeps both
+//      settings intact until the user chooses. Parts without the
+//      stacked pair keep the exact fixed176 behaviour.
+//  (9) 遷移先設定 dialog (ui3OpenTransitionTargetPicker, fix160)
+//      gains a ✕ button at the top-right, in a sticky header row
+//      so it stays reachable while the page list scrolls. It
+//      replaces the bottom 閉じる button (which fix166's observer
+//      was turning into a full-width ✕ at the bottom anyway);
+//      outside-tap close is unchanged.
+//  (10) Own inline SVG icons for that dialog's buttons
+//      （ページ複製 / ページ制作 / 遷移設定を解除, plus the ✕), drawn
+//      in the fixed172 system: 24 viewBox shown at 20px, stroke
+//      1.8, round caps/joins, currentColor, muted icon colour,
+//      red only for the destructive 解除 (fixed172 semantics).
+//      Label text stays exact (icon span carries no text); the
+//      only label change is '＋ ページ制作' -> 'ページ制作', the
+//      plus moving into the icon. Nothing compares that label.
+//  (11) ウィンドウ選択 picker: the ウィンドウ一覧 group's expanded
+//      entries get the fixed167 nested look (64x36 thumb, indent,
+//      dashed guide line, 13/11px labels) instead of the big
+//      112x64 thumbnail. fixed167 exempted winlist on purpose
+//      (windows themselves); Shion's fixed177 item reverses that
+//      for this picker only, so the CSS is scoped to an overlay
+//      class added when the picker title is ウィンドウを選択.
+//      保存/複製 container entries are untouched.
+(function(){
+  'use strict';
+
+  // ---------- shared icon set (fixed172 stroke system) ----------
+  const ICONS177={
+    copy:'<rect x="9" y="9" width="11" height="11" rx="2"/>'
+      +'<path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    unlink:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5"/>'
+      +'<path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6L12.5 17.5"/>'
+      +'<path d="M4 20L20 4"/>',
+    pagePlus:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'
+      +'<path d="M12 11v6M9 14h6"/>',
+    close:'<path d="M6 6l12 12M18 6L6 18"/>',
+    scroll:'<path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7"/>'
+      +'<path d="M7 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2"/>'
+      +'<path d="M12 8v8M9.5 13.5L12 16l2.5-2.5"/>',
+    window:'<rect x="4" y="4" width="16" height="16" rx="2"/>'
+      +'<path d="M4 9h16"/>'
+      +'<circle cx="7" cy="6.5" r="0.9" fill="currentColor" stroke="none"/>'
+  };
+  function iconSpan177(name){
+    const span=document.createElement('span');
+    span.className='u177c-ico';
+    span.setAttribute('aria-hidden','true');
+    span.innerHTML='<svg viewBox="0 0 24 24">'
+      +(ICONS177[name]||'')+'</svg>';
+    return span;
+  }
+  // Icon + label, label text exact (no whitespace text nodes), so
+  // textContent comparisons elsewhere keep working.
+  function decorate177(btn,icon,label,color){
+    if(!btn||btn.dataset.u177c)return btn;
+    btn.dataset.u177c=icon;
+    btn.classList.add('u177c-btn');
+    if(color)btn.classList.add('u177c-'+color);
+    const lab=document.createElement('span');
+    lab.className='u177c-lab';
+    lab.textContent=label;
+    btn.textContent='';
+    btn.append(iconSpan177(icon),lab);
+    if(!btn.getAttribute('aria-label'))
+      btn.setAttribute('aria-label',label);
+    return btn;
+  }
+
+  const style177=document.createElement('style');
+  style177.id='ui3-fixed177c-style';
+  style177.textContent=[
+    '.u177c-btn{display:inline-flex;align-items:center;gap:6px}',
+    '.u177c-ico{width:20px;height:20px;flex:0 0 20px;line-height:0;'
+      +'color:var(--u166-muted,#a8a8a8)}',
+    '.u177c-ico svg{width:20px;height:20px;fill:none;'
+      +'stroke:currentColor;stroke-width:1.8;stroke-linecap:round;'
+      +'stroke-linejoin:round}',
+    '.u177c-red{color:var(--u166-red,#e06666)}',
+    '.u177c-red .u177c-ico{color:inherit}',
+    // (9) sticky header row holding title + ✕
+    '.u177c-trans-head{position:sticky;top:-12px;z-index:5;flex:none;'
+      +'display:flex;align-items:center;gap:8px;'
+      +'margin:-12px -12px 0;padding:12px 12px 8px;background:#262626}',
+    '.u177c-trans-head>strong{flex:1;min-width:0}',
+    '.u177c-trans-x{flex:0 0 auto;width:40px;height:40px;min-width:40px;'
+      +'min-height:40px;padding:8px;border-radius:8px;'
+      +'display:inline-flex;align-items:center;justify-content:center;'
+      +'background:transparent;border:1px solid #5a5a5e;color:#eee;'
+      +'cursor:pointer}',
+    '.u177c-trans-x .u177c-ico{color:inherit}',
+    // (11) ウィンドウ一覧 expanded entries: fixed167 nested look.
+    // !important because fix157's paint() rewrites the row inline
+    // cssText on toggle and the thumb carries inline 112x64.
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'{margin-left:20px;border-left:2px dashed #6a6a6e}',
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'>[data-ui3-entry]{margin-left:10px;padding-top:5px!important;'
+      +'padding-bottom:5px!important}',
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'>[data-ui3-entry]>div:first-child'
+      +'{flex:0 0 64px!important;width:64px!important}',
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'>[data-ui3-entry]>div:first-child canvas'
+      +'{width:64px!important;height:36px!important}',
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'>[data-ui3-entry]>div:nth-child(2)>div:first-child'
+      +'{font-size:13px!important}',
+    '.u177c-winselect [data-ui3-group-entries="winlist"]'
+      +'>[data-ui3-entry]>div:nth-child(2)>div:nth-child(2)'
+      +'{font-size:11px!important}'
+  ].join('\n');
+  document.head.appendChild(style177);
+
+  // ---------- item 7: GUI化解除 choice for window-gui + scroll ----------
+  function isWindowGui177(o){
+    return !!(o&&o.gui&&!o.windowBody
+      &&(o.windowGui||o.windowId
+        ||(Array.isArray(o.windowIds)&&o.windowIds.length)));
+  }
+  function isBoth177(o){
+    return !!(o&&o.scroll&&isWindowGui177(o));
+  }
+  // Same target expansion as the core guiUnlink handler /
+  // ui3ApplyGuiState: group members included, locked and window
+  // bodies excluded.
+  function unlinkTargets177(){
+    const base=selectedItems.length?selectedItems
+      :(selected?[selected]:[]);
+    return [...new Set(base.flatMap(o=>
+      o&&o.groupId?groupMembers(o):[o]))]
+      .filter(o=>o&&items.includes(o)&&!o.locked&&!o.windowBody);
+  }
+  function stripScroll177(t){
+    if(!t||!t.scroll)return;
+    delete t.scroll;
+    if(typeof ui3ScrollRestoreFrameDesign==='function')
+      ui3ScrollRestoreFrameDesign(t);
+    if(typeof ui3ScrollExpand!=='undefined'&&ui3ScrollExpand
+        &&ui3ScrollExpand.kind==='item'
+        &&ui3ScrollExpand.item===t)
+      ui3ScrollExpand=null;
+  }
+  function stripWindowGui177(t){
+    if(!isWindowGui177(t))return;
+    delete t.windowId;
+    delete t.windowIds;
+    delete t.windowGui;
+    // the remembered pre-window role (tsunagari) ends with the
+    // window-gui itself; leaving it would resurrect that role on a
+    // later connect/disconnect cycle
+    delete t.ui3TsuPrior172;
+    // a part that also carries a transition keeps it (and gui)
+    if(!t.targetPageId)t.gui=false;
+  }
+  function applyUnlink177(targets,mode){
+    // mode: 'scroll' | 'window' | 'both'
+    const live=targets.filter(o=>items.includes(o));
+    if(!live.length)return;
+    if(mode==='both'){
+      // exact fixed176 path: core gui removal for every target
+      // (transition/plain gui included) + scroll strip
+      ui3ApplyGuiState(live,false);
+      for(const t of live){
+        delete t.windowIds;
+        delete t.ui3TsuPrior172;
+        stripScroll177(t);
+      }
+    }else if(mode==='scroll'){
+      for(const t of live)stripScroll177(t);
+    }else{
+      for(const t of live)stripWindowGui177(t);
+    }
+    // text comes back only once nothing GUI-ish remains
+    // (fix148's sweep has exactly that condition)
+    if(typeof ui3ReviveTextSweep==='function')ui3ReviveTextSweep();
+    if(typeof ui3GuiSub!=='undefined'&&ui3GuiSub)
+      ui3GuiSub.hidden=true;
+    hideObjectMenu();
+    saveHistory();
+    if(typeof updateSelectionControls==='function')
+      updateSelectionControls();
+    redraw();
+  }
+  // Dialog shape mirrors the tsunagari unlink dialog: dim overlay,
+  // panel, full-width choice buttons, キャンセル last, outside tap
+  // closes, brief pointer guard so the opening tap cannot press a
+  // choice button under the finger.
+  function openUnlinkChoice177(targets){
+    const old=document.getElementById('ui3GuiUnlinkChoice177');
+    if(old)old.remove();
+    const wrap=document.createElement('div');
+    wrap.id='ui3GuiUnlinkChoice177';
+    wrap.setAttribute('data-ui3-gui-unlink-choice','1');
+    wrap.style.cssText='position:fixed;inset:0;z-index:1000005;'
+      +'background:#000a;display:flex;align-items:center;'
+      +'justify-content:center;padding:14px;box-sizing:border-box';
+    const panel=document.createElement('div');
+    panel.style.cssText='width:min(440px,100%);max-width:100%;'
+      +'max-height:82dvh;overflow-x:hidden;overflow-y:auto;'
+      +'background:#2b2b2e;color:#eee;border:1px solid #777;'
+      +'border-radius:12px;padding:14px;display:flex;'
+      +'flex-direction:column;gap:8px;box-sizing:border-box';
+    const h=document.createElement('strong');
+    h.textContent='GUI化解除：どちらを解除しますか？';
+    h.style.cssText='flex:none;min-width:0;white-space:normal;'
+      +'overflow-wrap:anywhere;word-break:break-word';
+    panel.appendChild(h);
+    const note=document.createElement('div');
+    note.textContent='スクロールとウィンドウGUIの両方が設定されています。';
+    note.style.cssText='flex:none;font-size:13px;color:#bbb';
+    panel.appendChild(note);
+    const choices=[
+      {mode:'scroll',icon:'scroll',label:'スクロールだけ解除'},
+      {mode:'window',icon:'window',label:'ウィンドウGUIだけ解除'},
+      {mode:'both',icon:'unlink',label:'両方解除',color:'red'},
+      {mode:null,icon:'close',label:'キャンセル'}
+    ];
+    for(const c of choices){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.setAttribute('data-ui3-unlink-choice',c.mode||'cancel');
+      btn.style.cssText='display:flex;align-items:center;gap:10px;'
+        +'text-align:left;padding:10px 8px;border-radius:8px;'
+        +'font-size:15px;flex:none;min-width:0;max-width:100%;'
+        +'box-sizing:border-box;white-space:normal;min-height:44px';
+      decorate177(btn,c.icon,c.label,c.color);
+      btn.onclick=()=>{
+        wrap.remove();
+        if(c.mode)applyUnlink177(targets,c.mode);
+      };
+      panel.appendChild(btn);
+    }
+    wrap.addEventListener('pointerdown',e=>{
+      if(e.target===wrap)wrap.remove();
+    });
+    wrap.appendChild(panel);
+    document.body.appendChild(wrap);
+    wrap.style.pointerEvents='none';
+    setTimeout(()=>{wrap.style.pointerEvents='';},300);
+    return wrap;
+  }
+  window.addEventListener('click',e=>{
+    const btn=e.target&&e.target.closest
+      ?e.target.closest('#guiUnlinkBtn'):null;
+    if(!btn)return;
+    let targets=null;
+    try{targets=unlinkTargets177();}catch(_){return;}
+    if(!targets.some(isBoth177))return; // fixed176 path untouched
+    e.preventDefault();
+    e.stopPropagation();
+    openUnlinkChoice177(targets);
+  },true);
+
+  // ---------- items 9+10: 遷移先設定 dialog ✕ + icons ----------
+  if(typeof ui3OpenTransitionTargetPicker==='function'){
+    const origTransition177=ui3OpenTransitionTargetPicker;
+    ui3OpenTransitionTargetPicker=function(){
+      const r=origTransition177();
+      try{decorateTransition177();}catch(_){}
+      return r;
+    };
+  }
+  function decorateTransition177(){
+    const overlay=document.getElementById('ui3TransitionTargetOverlay');
+    if(!overlay||overlay.dataset.u177c)return;
+    overlay.dataset.u177c='1';
+    const panel=overlay.firstElementChild;
+    if(!panel)return;
+    // (9) header row: existing title + ✕ at the top-right
+    const title=[...panel.children]
+      .find(el=>el.tagName==='STRONG');
+    if(title&&!panel.querySelector('.u177c-trans-x')){
+      const head=document.createElement('div');
+      head.className='u177c-trans-head';
+      panel.insertBefore(head,title);
+      head.appendChild(title);
+      const x=document.createElement('button');
+      x.type='button';
+      x.className='u177c-trans-x';
+      x.setAttribute('aria-label','閉じる');
+      x.title='閉じる';
+      x.appendChild(iconSpan177('close'));
+      x.onclick=()=>overlay.remove();
+      head.appendChild(x);
+    }
+    // (10) icons by exact current label; page entry buttons carry
+    // thumbnails and are left alone
+    const byLabel177={
+      'ページ複製':['copy','ページ複製',null],
+      '＋ ページ制作':['pagePlus','ページ制作',null],
+      '遷移設定を解除':['unlink','遷移設定を解除','red']
+    };
+    for(const btn of panel.querySelectorAll(':scope > button')){
+      const label=(btn.textContent||'').trim();
+      // (9) bottom 閉じる goes away; the header ✕ replaces it.
+      // Removing it synchronously also keeps fix166's observer
+      // from turning it into a second, full-width ✕.
+      if(label==='閉じる'){btn.remove();continue;}
+      const spec=byLabel177[label];
+      if(spec)decorate177(btn,spec[0],spec[1],spec[2]);
+    }
+  }
+
+  // ---------- item 11: ウィンドウ一覧 nested entries ----------
+  if(typeof ui3OpenSectionPicker==='function'){
+    const origPicker177=ui3OpenSectionPicker;
+    ui3OpenSectionPicker=function(opts){
+      const overlay=origPicker177(opts);
+      try{
+        if(overlay&&opts&&opts.title==='ウィンドウを選択')
+          overlay.classList.add('u177c-winselect');
+      }catch(_){}
+      return overlay;
+    };
+  }
+
+  window.__ui3Fix177c={
+    version:'fixed177c',
+    isWindowGui177,isBoth177,unlinkTargets177
   };
 })();
 
