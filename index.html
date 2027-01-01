@@ -3974,7 +3974,7 @@ async function ui3ZipExport(){
 // Muse's mailbox in fixed142/143), so his main address never appears in
 // the tool. The sender's address does reach the mailbox (it is ordinary
 // email) — the form's privacy note says what it is used for.
-// v2.6 (fixed177) is replaced by the build script.
+// v2.6 (fixed178) is replaced by the build script.
 (function(){
   const REPORT_TO='ui3exclusive@gmail.com';
   const screen=document.getElementById('projectScreen');
@@ -4047,7 +4047,7 @@ async function ui3ZipExport(){
       const text=body.value.trim();
       if(!text){alert('内容を書いてください');body.focus();return;}
       const subj='[LAYER]['+kind+'] '+(subject.value.trim()||'（タイトルなし）');
-      const full=text+'\n\n---\nLAYER (v2.6 (fixed177))\n'+navigator.userAgent;
+      const full=text+'\n\n---\nLAYER (v2.6 (fixed178))\n'+navigator.userAgent;
       const a=document.createElement('a');
       a.href='mailto:'+REPORT_TO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(full);
       document.body.appendChild(a);
@@ -15467,30 +15467,16 @@ function ui3ExportBaseName172(){
 // lastTap is reset so the opening tap cannot pair with a second
 // tap into the core double-tap-enter-window gesture.
 //
-// Item 6: multi-select during page window editing works on the
-// parts INSIDE the displayed bodies only; parts outside the
-// bodies (plain page parts, parts of hidden bodies) are never
-// selected. Band drag (the core band gesture, which the lock
-// used to empty) selects every interior part whose drawn rect
-// intersects the band, across all displayed bodies. Long-press
-// on an interior part toggles it in the multi-selection instead
-// of opening the object menu -- except when the host body is
-// already the selection: then the long-press is the body's own
-// menu gesture (トリガー選択 / ウィンドウ化解除 / 保存 live
-// there, and interior parts cover most of a body, so toggling
-// would make that menu unreachable in single-body editing, the
-// fixed155/fixed157 flow). Tapping empty interior clears the
-// body selection first, after which interior long-press toggles
-// as usual. The selection is drawn as blue
-// outlines inside the bodies, mirrored into
-// selected/selectedItems (protected from the fixed163 heal,
-// which would strip non-body selections), and dragging a
-// selected interior part moves the whole multi-selection inside
-// its window(s). Tapping a body / empty canvas, switching page
-// or window, hiding a body, or entering test mode clears or
-// prunes it. Dragging a selected BODY still moves the body
-// (that gesture is not a band), and single-tap interior parts
-// still select the host body, as before.
+// Item 6, corrected by fixed178: multi-select during page
+// window editing selects the displayed window BODIES only;
+// interior parts are never referenced (fixed177 selected the
+// interior parts, which Shion rejected on device). Band drag
+// selects every displayed body intersecting the band; the
+// selection lives in selected/selectedItems (bodies are page
+// items, so the core multi-selection frame, group drag and
+// the edit bar all work as usual). Long-press keeps the body
+// object menu. Dragging a selected body moves the whole
+// multi-selection via the core group drag.
 //
 // Item 8: trigger selection from a windowized window
 // (ui3OpenShapeTriggerPicker) to an already-linked window-gui
@@ -15688,28 +15674,16 @@ function ui3ExportBaseName172(){
     }
     redraw();
   }
-  // interior parts intersecting a page-space band rect; parts
-  // outside the displayed bodies are never candidates
-  function bandInnerParts177(box){
-    const out=[];
-    for(const body of bodies177()){
-      const win=winOf177(body.windowId);
-      if(!win||!win.data)continue;
-      const br=drawnRect177(body);
-      for(const o of (win.data.items||[])){
-        if(!o||o.windowBody||o.locked)continue;
-        const r=innerPageRect177(body,o);
-        if(!r||!(r.w>0)||!(r.h>0))continue;
-        const cx=r.x+r.w/2,cy=r.y+r.h/2;
-        if(cx<br.x||cx>br.x+br.w||cy<br.y||cy>br.y+br.h)
-          continue; // clipped away inside the body: not shown
-        if(r.x<box.x+box.w&&r.x+r.w>box.x
-            &&r.y<box.y+box.h&&r.y+r.h>box.y)
-          out.push({wid:body.windowId,item:o});
-      }
-    }
-    return out;
+  // displayed bodies intersecting a page-space band rect
+  // (fixed178: bodies only, interior parts never referenced)
+  function bandBodies178(box){
+    return bodies177().filter(body=>{
+      const r=drawnRect177(body);
+      return r.x<box.x+box.w&&r.x+r.w>box.x
+        &&r.y<box.y+box.h&&r.y+r.h>box.y;
+    });
   }
+  function bandInnerParts177(box){return [];}
 
   // ---------- items 1 + 6 outlines: post-redraw drawing ----------
   function postDraw177(){
@@ -15936,66 +15910,16 @@ function ui3ExportBaseName172(){
         bodyWid:body?body.windowId:null,
         innerWasSelected:press.innerWasSelected,pressId:press.id,cx:press.cx,cy:press.cy,
         wasSelectedBody:press.wasSelectedBody};
-      press.timer=setTimeout(()=>{
-        try{
-          if(press177!==press||press.moved)return;
-          if(!press.hit||!press.hit.item)return;
-          // host body already selected: this long-press belongs
-          // to the body (object menu via the core timer), not to
-          // the interior multi-selection toggle
-          if(press.wasSelectedBody){
-            if(lastPress177)lastPress177.bodyMenuLongPress=true;
-            return;
-          }
-          press.longFired=true;
-          if(lastPress177)lastPress177.longFired=true;
-          suppressMenuUntil177=Date.now()+400;
-          if(typeof longPressTriggered!=='undefined')
-            longPressTriggered=true;
-          ui3PendingSelect=null;preview=null;start=null;drag=null;
-          toggleInnerSel177(press.hit);
-        }catch(_){}
-      },500);
     }catch(_){}
   },true);
   window.addEventListener('pointermove',e=>{
     try{
-      if(lastPress177){lastPress177.moves=(lastPress177.moves||0)+1;
-        lastPress177.lastMove=[e.clientX,e.clientY,e.pointerId];}
       const press=press177;
       if(!press||press.id!==e.pointerId)return;
       if(Math.hypot(e.clientX-press.cx,e.clientY-press.cy)>4){
         press.moved=true;
         if(lastPress177)lastPress177.moved=true;
-        if(press.timer){clearTimeout(press.timer);press.timer=null;}
       }
-      if(!press.moved||press.longFired)return;
-      if(!press.innerWasSelected||!innerSel177.length)return;
-      // drag the interior multi-selection inside its window(s);
-      // take the gesture away from the core band/body drag
-      if(!press.innerOrigins){
-        press.innerOrigins=innerSel177.map(en=>({
-          wid:en.wid,item:en.item,
-          x:Number(en.item.x)||0,y:Number(en.item.y)||0}));
-        if(typeof longPressTimer!=='undefined'&&longPressTimer){
-          clearTimeout(longPressTimer);longPressTimer=null;
-        }
-      }
-      ui3PendingSelect=null;preview=null;start=null;drag=null;
-      const p=point(e);
-      const dx=p.x-press.p.x,dy=p.y-press.p.y;
-      const bs=bodies177();
-      for(const o of press.innerOrigins){
-        const body=bs.find(b=>b.windowId===o.wid);
-        const win=winOf177(o.wid);
-        if(!body||!win)continue;
-        const cv=winCanvas177(win);
-        const r=drawnRect177(body);
-        o.item.x=o.x+dx*cv.w/Math.max(1,r.w);
-        o.item.y=o.y+dy*cv.h/Math.max(1,r.h);
-      }
-      press.innerDragMoved=true;
-      redraw();
     }catch(_){}
   },true);
   function release177(e,cancelled){
@@ -16011,11 +15935,6 @@ function ui3ExportBaseName172(){
     setTimeout(()=>{
       try{
         if(!pageContext177()||!bodies177().length)return;
-        if(press.innerDragMoved){
-          applyInnerSel177();
-          saveHistory();redraw();
-          return;
-        }
         if(isTap){
           if(press.hit&&press.hit.item
               &&isWindowGui177(press.hit.item)){
@@ -16028,17 +15947,24 @@ function ui3ExportBaseName172(){
           }
           return;
         }
-        // band drag: only interior parts of displayed bodies.
-        // A drag starting on the selected body moved the body.
+        // band drag: displayed BODIES only (fixed178).
+        // A drag starting on a selected body moved the
+        // multi-selection (core group drag), not a band.
         if(press.wasSelectedBody&&press.body)return;
         const box={x:Math.min(press.p.x,upP.x),
           y:Math.min(press.p.y,upP.y),
           w:Math.abs(upP.x-press.p.x),
           h:Math.abs(upP.y-press.p.y)};
         if(box.w<=1||box.h<=1)return;
-        const found=bandInnerParts177(box);
-        if(found.length)setInnerSel177(found);
-        else clearInnerSel177();
+        clearInnerSel177();
+        const found=bandBodies178(box);
+        if(found.length){
+          selectedItems=found.slice();
+          selected=found[found.length-1];
+          ui3EditorWindowBodyEditingId=selected.windowId;
+        }
+        if(typeof updateSelectionControls==='function')
+          updateSelectionControls();
         redraw();
       }catch(_){}
     },0);
@@ -16249,6 +16175,7 @@ function ui3ExportBaseName172(){
   window.__ui3Fix177a={
     openLinked:openLinked177,
     bandInnerParts:bandInnerParts177,
+    bandBodies:bandBodies178,
     innerHit:innerHit177,
     state:()=>({
       highlightIds:highlightIds177.slice(),
@@ -16405,8 +16332,34 @@ function ui3ExportBaseName172(){
       &&(o.windowGui||o.windowId
         ||(Array.isArray(o.windowIds)&&o.windowIds.length)));
   }
+  function isTransition177(o){
+    return !!(o&&o.gui&&!o.windowBody&&o.targetPageId);
+  }
   function isBoth177(o){
-    return !!(o&&o.scroll&&isWindowGui177(o));
+    return !!(o&&o.scroll&&(isWindowGui177(o)||isTransition177(o)));
+  }
+  // fixed178: the transparent text-carry shape scrollize puts
+  // inside the frame (fix154) must go when the scroll is
+  // stripped via GUI化解除, or it stays as a duplicate shape
+  // (Shion's video). Unedited carry is removed (frame text
+  // revives); an edited carry stays as a plain part and the
+  // stash revival is dropped, as in fix154's toggle path.
+  function carryOf177(t){
+    const ids=(t&&t.scroll&&Array.isArray(t.scroll.members))
+      ?t.scroll.members:[];
+    return items.find(o=>o&&o.ui3TextCarry&&ids.includes(o.id))
+      ||null;
+  }
+  function dropCarry177(t,carry){
+    if(!carry)return;
+    if(carry.text===(t.ui3SavedText||t.text)){
+      const i=items.indexOf(carry);if(i>=0)items.splice(i,1);
+      if(selected===carry){selected=t;selectedItems=[t];}
+      selectedItems=selectedItems.filter(o=>o!==carry);
+    }else{
+      delete carry.ui3TextCarry;
+      t.text='';delete t.ui3SavedText;
+    }
   }
   // Same target expansion as the core guiUnlink handler /
   // ui3ApplyGuiState: group members included, locked and window
@@ -16420,7 +16373,14 @@ function ui3ExportBaseName172(){
   }
   function stripScroll177(t){
     if(!t||!t.scroll)return;
+    const carry=carryOf177(t);
     delete t.scroll;
+    dropCarry177(t,carry);
+    // transition gui shapes show their text: revive it now
+    // (the sweep only revives fully plain parts)
+    if(isTransition177(t)&&t.ui3SavedText&&!t.text){
+      t.text=t.ui3SavedText;delete t.ui3SavedText;
+    }
     if(typeof ui3ScrollRestoreFrameDesign==='function')
       ui3ScrollRestoreFrameDesign(t);
     if(typeof ui3ScrollExpand!=='undefined'&&ui3ScrollExpand
@@ -16440,6 +16400,11 @@ function ui3ExportBaseName172(){
     // a part that also carries a transition keeps it (and gui)
     if(!t.targetPageId)t.gui=false;
   }
+  function stripTransition177(t){
+    if(!isTransition177(t))return;
+    delete t.targetPageId;
+    if(!isWindowGui177(t))t.gui=false;
+  }
   function applyUnlink177(targets,mode){
     // mode: 'scroll' | 'window' | 'both'
     const live=targets.filter(o=>items.includes(o));
@@ -16455,6 +16420,8 @@ function ui3ExportBaseName172(){
       }
     }else if(mode==='scroll'){
       for(const t of live)stripScroll177(t);
+    }else if(mode==='transition'){
+      for(const t of live)stripTransition177(t);
     }else{
       for(const t of live)stripWindowGui177(t);
     }
@@ -16474,6 +16441,8 @@ function ui3ExportBaseName172(){
   // closes, brief pointer guard so the opening tap cannot press a
   // choice button under the finger.
   function openUnlinkChoice177(targets){
+    const hasWin=targets.some(isWindowGui177);
+    const hasTrans=targets.some(isTransition177);
     const old=document.getElementById('ui3GuiUnlinkChoice177');
     if(old)old.remove();
     const wrap=document.createElement('div');
@@ -16494,12 +16463,16 @@ function ui3ExportBaseName172(){
       +'overflow-wrap:anywhere;word-break:break-word';
     panel.appendChild(h);
     const note=document.createElement('div');
-    note.textContent='スクロールとウィンドウGUIの両方が設定されています。';
+    note.textContent=hasWin
+      ?'スクロールとウィンドウGUIの両方が設定されています。'
+      :'スクロールと遷移GUIの両方が設定されています。';
     note.style.cssText='flex:none;font-size:13px;color:#bbb';
     panel.appendChild(note);
     const choices=[
       {mode:'scroll',icon:'scroll',label:'スクロールだけ解除'},
-      {mode:'window',icon:'window',label:'ウィンドウGUIだけ解除'},
+      hasWin
+        ?{mode:'window',icon:'window',label:'ウィンドウGUIだけ解除'}
+        :{mode:'transition',icon:'unlink',label:'遷移だけ解除'},
       {mode:'both',icon:'unlink',label:'両方解除',color:'red'},
       {mode:null,icon:'close',label:'キャンセル'}
     ];
@@ -16533,7 +16506,28 @@ function ui3ExportBaseName172(){
     if(!btn)return;
     let targets=null;
     try{targets=unlinkTargets177();}catch(_){return;}
-    if(!targets.some(isBoth177))return; // fixed176 path untouched
+    if(!targets.some(isBoth177)){
+      // scroll-only (or plain gui): core path runs, but the
+      // text-carry duplicate must still be cleaned (fixed178)
+      const withScroll=targets.filter(t=>t&&t.scroll)
+        .map(t=>({t,carry:carryOf177(t)}))
+        .filter(x=>x.carry);
+      if(withScroll.length)setTimeout(()=>{
+        let changed=false;
+        for(const x of withScroll){
+          if(!x.t.scroll&&items.includes(x.carry)){
+            dropCarry177(x.t,x.carry);changed=true;
+          }
+        }
+        if(changed){
+          if(typeof ui3ReviveTextSweep==='function')
+            ui3ReviveTextSweep();
+          try{ui3SavePageSnapshot();persistProject();}catch(_){}
+          redraw();
+        }
+      },0);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     openUnlinkChoice177(targets);
@@ -16604,7 +16598,7 @@ function ui3ExportBaseName172(){
 
   window.__ui3Fix177c={
     version:'fixed177c',
-    isWindowGui177,isBoth177,unlinkTargets177
+    isWindowGui177,isTransition177,isBoth177,unlinkTargets177
   };
 })();
 
